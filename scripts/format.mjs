@@ -9,9 +9,13 @@ const files = execFileSync("git", ["ls-files", "--cached", "--deduplicate", "-z"
 
 if (files.length > 0) {
   const prettier = fileURLToPath(import.meta.resolve("prettier/bin/prettier.cjs"));
-  const result = spawnSync(process.execPath, [prettier, process.argv[2], "--ignore-unknown", "--", ...files], {
-    stdio: "inherit",
-  });
-  if (result.error) throw result.error;
-  process.exitCode = result.status ?? 1;
+  const { error, status } = spawnSync(
+    process.execPath,
+    [prettier, process.argv[2], "--ignore-unknown", "--", ...files],
+    {
+      stdio: "inherit",
+    },
+  );
+  if (error) throw error;
+  process.exitCode = status ?? 1;
 }

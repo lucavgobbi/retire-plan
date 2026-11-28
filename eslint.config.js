@@ -22,7 +22,7 @@ export default defineConfig([
     rules: { "@typescript-eslint/no-unused-vars": ["error", { ignoreRestSiblings: true }] },
   },
   {
-    files: ["*.config.{js,mjs,ts,mts}", "**/*.config.{js,mjs,ts,mts}", "scripts/**/*.{js,mjs,ts,mts}"],
+    files: ["**/*.config.{js,mjs,ts,mts}", "scripts/**/*.{js,mjs,ts,mts}"],
     languageOptions: { globals: globals.nodeBuiltin },
   },
   {

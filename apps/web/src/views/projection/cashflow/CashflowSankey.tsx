@@ -258,6 +258,8 @@ export function CashflowSankey({
     options.includes(range.endYear) && (startYear === undefined || range.endYear >= startYear)
       ? range.endYear
       : options.at(-1);
+  const startIndex = startYear === undefined ? 0 : options.indexOf(startYear);
+  const endIndex = endYear === undefined ? options.length - 1 : options.indexOf(endYear);
   const data = useMemo(
     () =>
       startYear === undefined || endYear === undefined
@@ -282,37 +284,43 @@ export function CashflowSankey({
         {startYear !== undefined && endYear !== undefined && (
           <fieldset className="cashflow-range no-print">
             <legend>Diagram years</legend>
-            <label>
-              Start year{" "}
-              <select
-                value={startYear}
+            <label className="cashflow-range-control">
+              <span>
+                Beginning year <output>{startYear}</output>
+              </span>
+              <input
+                type="range"
+                aria-label="Beginning year"
+                aria-valuetext={String(startYear)}
+                min={0}
+                max={endIndex}
+                step={1}
+                value={startIndex}
+                disabled={options.length < 2}
                 onChange={(event) => {
-                  const year = Number(event.currentTarget.value);
-                  if (options.includes(year) && year <= endYear) onRangeChange({ startYear: year, endYear });
+                  const year = options[Number(event.currentTarget.value)];
+                  if (year !== undefined) onRangeChange({ startYear: year, endYear });
                 }}
-              >
-                {options.map((year) => (
-                  <option value={year} key={year} disabled={year > endYear}>
-                    {year}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
-            <label>
-              End year{" "}
-              <select
-                value={endYear}
+            <label className="cashflow-range-control">
+              <span>
+                End year <output>{endYear}</output>
+              </span>
+              <input
+                type="range"
+                aria-label="End year"
+                aria-valuetext={String(endYear)}
+                min={startIndex}
+                max={options.length - 1}
+                step={1}
+                value={endIndex}
+                disabled={options.length < 2}
                 onChange={(event) => {
-                  const year = Number(event.currentTarget.value);
-                  if (options.includes(year) && year >= startYear) onRangeChange({ startYear, endYear: year });
+                  const year = options[Number(event.currentTarget.value)];
+                  if (year !== undefined) onRangeChange({ startYear, endYear: year });
                 }}
-              >
-                {options.map((year) => (
-                  <option value={year} key={year} disabled={year < startYear}>
-                    {year}
-                  </option>
-                ))}
-              </select>
+              />
             </label>
           </fieldset>
         )}
