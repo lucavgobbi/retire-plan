@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "baseScenario": {
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.05,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": [
+      "tfsa",
+      "nonreg",
+      "rrsp"
+    ]
+  },
+  "plans": [
+    {
+      "meta": {
+        "id": "6fb851fd-8acb-4d4d-88a4-211a492dc7de",
+        "name": "Sample plan",
+        "updatedAt": "2026-11-12T04:35:16.704Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1989,
+          "currentAge": 37,
+          "province": "ON",
+          "endAge": 90
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 268200,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.25,
+              "cash": 0.05
+            },
+            "name": "RBC RRSP"
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 130000,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.25,
+              "cash": 0.05
+            },
+            "name": "RBC TFSA"
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 49221,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.25,
+              "cash": 0.05
+            },
+            "name": "Stocks"
+          },
+          {
+            "id": "account-82b4f440-642d-4dee-ac44-8a1992094574",
+            "type": "rrsp",
+            "balance": 17000,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.25,
+              "cash": 0.05
+            },
+            "name": "Manulife RRSP"
+          },
+          {
+            "id": "account-9db242f0-70f8-4802-a594-4f4c90dd4a21",
+            "type": "nonreg",
+            "balance": 296620,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.25,
+              "cash": 0.05
+            },
+            "name": "RBC Non-reg"
+          }
+        ],
+        "assets": [
+          {
+            "id": "home",
+            "kind": "primary-home",
+            "name": "Home",
+            "value": 800000,
+            "appreciationRate": 0.015
+          }
+        ],
+        "debts": [
+          {
+            "id": "mortgage",
+            "kind": "mortgage",
+            "rate": 0.0409,
+            "termYears": 25,
+            "amortizationYears": 24,
+            "balance": 585645,
+            "monthlyPayment": 1750,
+            "paymentFrequency": "biweekly"
+          }
+        ],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "annualAmount": 250000,
+            "startAge": 37,
+            "raiseRate": 0.02,
+            "endAge": 45,
+            "name": "Stripe"
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 40000,
+            "startAge": 37,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 7000
+          },
+          {
+            "id": "rrsp",
+            "priority": 2,
+            "target": "rrsp"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "sample",
+      "name": "Golden sample",
+      "basePlanId": "6fb851fd-8acb-4d4d-88a4-211a492dc7de",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.01
+        },
+        "withdrawalOrder": [
+          "tfsa",
+          "nonreg",
+          "rrsp"
+        ]
+      }
+    }
+  ]
+}

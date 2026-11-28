@@ -50,6 +50,24 @@ export function ProjectionView() {
   const selectedScenario =
     storedScenarioId === "" ? null : (scenarios.find((item) => item.id === storedScenarioId) ?? null);
   const effectiveScenarioId = selectedScenario?.id ?? null;
+  const profile = workspace.workspace.plan.profile;
+  const hasIncomeEndingAtRetirement = workspace.workspace.plan.incomes.some(
+    (income) => income.kind === "employment" && income.endAtRetirement === true,
+  );
+  const retirementAge = selectedScenario?.overrides.retirementAge ?? workspace.baseScenario.retirementAge;
+  const retirementYear = profile.birthYear + retirementAge;
+  const retirementAgeMin = Math.min(profile.currentAge, retirementAge);
+  const retirementAgeMax = Math.max(profile.currentAge, profile.endAge, retirementAge);
+  const setRetirementAge = (age: number) => {
+    if (selectedScenario) {
+      dispatch({
+        type: "scenario/update",
+        delta: { ...selectedScenario, overrides: { ...selectedScenario.overrides, retirementAge: age } },
+      });
+    } else {
+      workspace.setBaseScenario({ retirementAge: age });
+    }
+  };
   const { run, runProjection, stale, isRunning, runCancelled, cancelRun } = useProjectionRun(
     planId,
     effectiveScenarioId,
@@ -153,6 +171,30 @@ export function ProjectionView() {
           </>
         )}
       </header>
+      <fieldset className="projection-retirement-control no-print">
+        <legend>Retirement age</legend>
+        <label>
+          <span>
+            Age <output>{retirementAge}</output> · Year <output>{retirementYear}</output>
+          </span>
+          <input
+            type="range"
+            aria-label="Retirement age"
+            aria-valuetext={`Age ${retirementAge}, ${retirementYear}`}
+            min={retirementAgeMin}
+            max={retirementAgeMax}
+            step={1}
+            value={retirementAge}
+            disabled={!hasIncomeEndingAtRetirement || isRunning}
+            onChange={(event) => setRetirementAge(Number(event.currentTarget.value))}
+          />
+        </label>
+        <small>
+          {hasIncomeEndingAtRetirement
+            ? "Until-retirement income ends the year before this age. Run projection to refresh results."
+            : "Set an employment income to end at retirement on the Plan tab to enable this control."}
+        </small>
+      </fieldset>
 
       {activeTab !== "compare" &&
         (!run ? (

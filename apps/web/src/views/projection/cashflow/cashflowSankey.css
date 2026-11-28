@@ -25,6 +25,8 @@
   flex-wrap: wrap;
   gap: 0.5rem 1rem;
   min-width: 0;
+  flex: 1 1 360px;
+  justify-content: flex-end;
   border: 0;
   margin: 0;
   padding: 0;
@@ -36,7 +38,27 @@
   font-size: 0.82rem;
 }
 
-.cashflow-range label,
+.cashflow-range-control {
+  display: grid;
+  flex: 1 1 180px;
+  gap: 0.25rem;
+  min-width: 140px;
+}
+.cashflow-range-control span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.cashflow-range-control output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.cashflow-range-control input[type="range"] {
+  width: 100%;
+  min-width: 130px;
+  margin: 0;
+}
 .cashflow-show-accounts {
   display: flex;
   align-items: center;

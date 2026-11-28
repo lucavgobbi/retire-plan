@@ -1,7 +1,7 @@
 export const ROUTES = ["Plan", "Projection", "Scenarios", "Compare", "Assumptions"] as const;
 export type Route = (typeof ROUTES)[number];
 
-export function RouteContent({ route }: { route: Exclude<Route, "Compare"> }) {
+export function RouteContent({ route }: { route: Route }) {
   switch (route) {
     case "Plan":
       return <PlanView />;
@@ -9,6 +9,8 @@ export function RouteContent({ route }: { route: Exclude<Route, "Compare"> }) {
       return <ProjectionView />;
     case "Scenarios":
       return <ScenariosView />;
+    case "Compare":
+      return <CompareView />;
     case "Assumptions":
       return <AssumptionsView />;
   }
@@ -17,3 +19,4 @@ import { PlanView } from "./views/plan/PlanView";
 import { ProjectionView } from "./views/projection/ProjectionView";
 import { ScenariosView } from "./views/scenarios/ScenariosView";
 import { AssumptionsView } from "./views/assumptions/AssumptionsView";
+import { CompareView } from "./views/compare/CompareView";

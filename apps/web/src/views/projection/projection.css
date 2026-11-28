@@ -31,6 +31,44 @@
   max-width: 100%;
 }
 
+.projection-retirement-control {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 560px);
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.projection-retirement-control legend {
+  color: #52606d;
+  font-size: 0.82rem;
+}
+
+.projection-retirement-control label {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.projection-retirement-control label > span {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-retirement-control output {
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-retirement-control input[type="range"] {
+  width: 100%;
+  margin: 0;
+}
+
+.projection-retirement-control small {
+  color: #52606d;
+  font-size: 0.78rem;
+}
+
 .projection-controls h2 {
   margin: 0;
   font-size: 1.1rem;

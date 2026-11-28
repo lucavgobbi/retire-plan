@@ -169,22 +169,18 @@ function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onC
 
 export function AppShell({ provider, sample = false }: { provider?: StorageProvider; sample?: boolean }) {
   const { workspace, activeRunId, dispatch } = useWorkspace();
-  const [route, setRoute] = useState<Exclude<Route, "Compare">>("Plan");
+  const [route, setRoute] = useState<Route>("Plan");
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const activeRoute = route === "Projection" && workspace.projectionActiveTab === "compare" ? "Compare" : route;
   const navigate = (next: Route) => {
-    if (next === "Compare") {
-      dispatch({ type: "projection/setActiveTab", tab: "compare" });
-      setRoute("Projection");
-      return;
-    }
     if (next === "Projection" && workspace.projectionActiveTab === "compare") {
       dispatch({ type: "projection/setActiveTab", tab: "charts" });
     }
     setRoute(next);
   };
   useEffect(() => {
-    if (activeRunId !== null) setRoute("Projection");
+    if (activeRunId !== null && routeRef.current !== "Compare") setRoute("Projection");
   }, [activeRunId]);
   useEffect(() => {
     if (route !== "Projection" || activeRunId === null) return;
@@ -234,7 +230,7 @@ export function AppShell({ provider, sample = false }: { provider?: StorageProvi
           <button
             key={name}
             type="button"
-            aria-current={name === activeRoute ? "page" : undefined}
+            aria-current={name === route ? "page" : undefined}
             onClick={() => navigate(name)}
           >
             {name}
