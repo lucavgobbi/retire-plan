@@ -29,9 +29,14 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run build -w apps/web
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/retire-plan
+          cp -R apps/web/dist/. _site/retire-plan/
+          cp pages-root.html _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist
+          path: _site
 
   deploy:
     needs: build
