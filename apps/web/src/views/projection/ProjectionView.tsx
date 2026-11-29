@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ProjectionActiveTab } from "../../domain/types";
 import { useProjectionRun, useRuns, useWorkspace } from "../../store/api";
 import { DashboardSection } from "./DashboardSection";
@@ -9,18 +9,20 @@ import { FailBanner } from "./FailBanner";
 import { RunAnalysisSummary } from "./RunAnalysisSummary";
 import { CashflowSankey } from "./cashflow/CashflowSankey";
 import { resolveSankeyRange, runYearRange } from "./sankeyRange";
-import { CompareView } from "../compare/CompareView";
 import "./projection.css";
 
-const PROJECTION_TABS: { id: ProjectionActiveTab; label: string }[] = [
+type ProjectionTab = Extract<ProjectionActiveTab, "charts" | "cashflow">;
+
+const PROJECTION_TABS: { id: ProjectionTab; label: string }[] = [
   { id: "charts", label: "Charts" },
   { id: "cashflow", label: "Cashflow" },
-  { id: "compare", label: "Compare" },
 ];
 
 export function ProjectionView() {
   const [jumpAge, setJumpAge] = useState<number | null>(null);
   const [jumpKey, setJumpKey] = useState(0);
+  const retirementAgeChangedBySlider = useRef(false);
+  const retirementRefreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const workspace = useWorkspace();
   const runs = useRuns();
   const { validationErrors, runError, resetRuns, dispatch } = workspace;
@@ -72,11 +74,39 @@ export function ProjectionView() {
     planId,
     effectiveScenarioId,
   );
+  const runProjectionRef = useRef(runProjection);
+  const cancelRunRef = useRef(cancelRun);
+  const isRunningRef = useRef(isRunning);
+
+  useEffect(() => {
+    runProjectionRef.current = runProjection;
+    cancelRunRef.current = cancelRun;
+    isRunningRef.current = isRunning;
+  }, [runProjection, cancelRun, isRunning]);
+
+  useEffect(() => {
+    if (!retirementAgeChangedBySlider.current) return;
+    retirementAgeChangedBySlider.current = false;
+    if (!hasIncomeEndingAtRetirement || retirementRefreshTimer.current !== null) return;
+
+    retirementRefreshTimer.current = setTimeout(() => {
+      retirementRefreshTimer.current = null;
+      if (isRunningRef.current) cancelRunRef.current();
+      void runProjectionRef.current();
+    }, 150);
+  }, [retirementAge, hasIncomeEndingAtRetirement]);
+
+  useEffect(
+    () => () => {
+      if (retirementRefreshTimer.current !== null) clearTimeout(retirementRefreshTimer.current);
+    },
+    [],
+  );
 
   // Subtabs: persisted workspace preference (absent = Charts). Switching tabs only
   // changes which mounted panel is exposed — it never dispatches a run.
-  const activeTab = workspace.workspace.projectionActiveTab ?? "charts";
-  const setActiveTab = (tab: ProjectionActiveTab) => {
+  const activeTab = workspace.workspace.projectionActiveTab === "cashflow" ? "cashflow" : "charts";
+  const setActiveTab = (tab: ProjectionTab) => {
     if (tab === activeTab) return;
     if (tab === "charts") setJumpAge(null);
     dispatch({ type: "projection/setActiveTab", tab });
@@ -104,160 +134,163 @@ export function ProjectionView() {
       data-active-tab={activeTab}
     >
       <header className="projection-controls no-print">
-        <h2>Projection</h2>
-        {validationErrors.length > 0 && (
-          <p className="hint">
-            Fix {validationErrors.length} plan validation {validationErrors.length === 1 ? "error" : "errors"} on the
-            Plan tab before running.
-          </p>
-        )}
-        {activeTab !== "compare" && (
+        <label className="projection-scenario-control">
+          <span className="projection-visually-hidden">Scenario to run</span>
+          <select
+            aria-label="Scenario to run"
+            value={effectiveScenarioId ?? ""}
+            disabled={isRunning}
+            onChange={(event) => {
+              // Persist the RAW option value: "" is the explicit base choice,
+              // a non-empty value the saved scenario's own id.
+              workspace.dispatch({ type: "projection/setScenarioId", scenarioId: event.currentTarget.value });
+            }}
+          >
+            <option value="">Baseline — working plan with base scenario</option>
+            {workspace.workspace.scenarios.map((scenario) => (
+              <option key={scenario.id} value={scenario.id}>
+                {scenario.name || scenario.id}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => {
+            void runProjection();
+          }}
+          disabled={validationErrors.length > 0 || isRunning}
+          aria-label="Run projection"
+        >
+          Run
+        </button>
+        {(runs.length > 0 || isRunning) && (
           <>
-            <label className="field">
-              Run{" "}
-              <select
-                aria-label="Scenario to run"
-                value={effectiveScenarioId ?? ""}
-                disabled={isRunning}
-                onChange={(event) => {
-                  // Persist the RAW option value: "" is the explicit base choice,
-                  // a non-empty value the saved scenario's own id.
-                  workspace.dispatch({ type: "projection/setScenarioId", scenarioId: event.currentTarget.value });
-                }}
-              >
-                <option value="">Baseline — working plan with base scenario</option>
-                {workspace.workspace.scenarios.map((scenario) => (
-                  <option key={scenario.id} value={scenario.id}>
-                    {scenario.name || scenario.id}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                void runProjection();
-              }}
-              disabled={validationErrors.length > 0 || isRunning}
-            >
-              Run projection
+            <span id="reset-runs-hint" className="projection-visually-hidden">
+              Clears generated runs and results only; your plan, scenarios, base settings and preferences are kept.
+            </span>
+            <button type="button" onClick={resetRuns} aria-describedby="reset-runs-hint" aria-label="Reset runs">
+              Reset
             </button>
-            {(runs.length > 0 || isRunning) && (
-              <div className="reset-runs">
-                <button type="button" onClick={resetRuns} aria-describedby="reset-runs-hint">
-                  Reset runs
-                </button>
-                <p id="reset-runs-hint" className="hint">
-                  Clears generated runs and results only; your plan, scenarios, base settings and preferences are kept.
-                </p>
-              </div>
-            )}
-            {isRunning && (
-              <>
-                <p role="status" aria-live="polite">
-                  Projection running in the background…
-                </p>
-                <button type="button" onClick={cancelRun}>
-                  Cancel projection
-                </button>
-              </>
-            )}
-            {runCancelled && <p role="status">Projection cancelled.</p>}
-            {runError && (
-              <p role="alert" className="run-error">
-                The projection could not run: {runError}
-              </p>
-            )}
           </>
         )}
+        <div className="projection-quick-preview">
+          <label className="projection-quick-preview-control">
+            <span>
+              Quick preview{" "}
+              <output>
+                Age {retirementAge} · {retirementYear}
+              </output>
+            </span>
+            <input
+              type="range"
+              aria-label="Quick preview retirement age"
+              aria-valuetext={`Age ${retirementAge}, ${retirementYear}`}
+              min={retirementAgeMin}
+              max={retirementAgeMax}
+              step={1}
+              value={retirementAge}
+              disabled={!hasIncomeEndingAtRetirement}
+              onChange={(event) => {
+                const age = Number(event.currentTarget.value);
+                if (age === retirementAge) return;
+                retirementAgeChangedBySlider.current = true;
+                setRetirementAge(age);
+              }}
+            />
+          </label>
+          <small>Overrides the retirement year used by this projection.</small>
+        </div>
       </header>
-      <fieldset className="projection-retirement-control no-print">
-        <legend>Retirement age</legend>
-        <label>
-          <span>
-            Age <output>{retirementAge}</output> · Year <output>{retirementYear}</output>
-          </span>
-          <input
-            type="range"
-            aria-label="Retirement age"
-            aria-valuetext={`Age ${retirementAge}, ${retirementYear}`}
-            min={retirementAgeMin}
-            max={retirementAgeMax}
-            step={1}
-            value={retirementAge}
-            disabled={!hasIncomeEndingAtRetirement || isRunning}
-            onChange={(event) => setRetirementAge(Number(event.currentTarget.value))}
-          />
-        </label>
-        <small>
-          {hasIncomeEndingAtRetirement
-            ? "Until-retirement income ends the year before this age. Run projection to refresh results."
-            : "Set an employment income to end at retirement on the Plan tab to enable this control."}
-        </small>
-      </fieldset>
-
-      {activeTab !== "compare" &&
-        (!run ? (
-          <p className="hint empty-state">
-            Run the projection to see charts, the year-by-year table and the cashflow diagram.
-          </p>
-        ) : (
-          <>
-            {/* Shared run context stays ABOVE the tablist so both subtabs describe
-              the same run: stamp, stale notice, fail banner and analysis summary. */}
-            <p className="hint run-stamp">
-              Results for <strong>{run.scenario.name}</strong>
-              {effectiveScenarioId === null
-                ? " (baseline)"
-                : selectedScenario?.name === run.scenario.name
-                  ? ""
-                  : " (saved scenario)"}{" "}
-              · {new Date(run.createdAt).toLocaleString()}.
-              {stale && (
-                <>
-                  {" "}
-                  <strong>Plan or scenario changed since this run —</strong> re-run to refresh.
-                </>
-              )}
+      {(validationErrors.length > 0 || isRunning || runCancelled || runError) && (
+        <div className="projection-feedback no-print">
+          {validationErrors.length > 0 && (
+            <p className="hint">
+              Fix {validationErrors.length} plan validation {validationErrors.length === 1 ? "error" : "errors"} on the
+              Plan tab before running.
             </p>
-            {failureAge !== null && (
-              <FailBanner
-                summary={run.result.summary}
-                onJump={(age) => {
-                  setActiveTab("cashflow");
-                  setJumpAge(age);
-                  setJumpKey((key) => key + 1);
-                }}
-              />
+          )}
+          {isRunning && (
+            <>
+              <p role="status" aria-live="polite">
+                Projection running in the background…
+              </p>
+              <button type="button" onClick={cancelRun}>
+                Cancel projection
+              </button>
+            </>
+          )}
+          {runCancelled && <p role="status">Projection cancelled.</p>}
+          {runError && (
+            <p role="alert" className="run-error">
+              The projection could not run: {runError}
+            </p>
+          )}
+        </div>
+      )}
+
+      {!run ? (
+        <p className="hint empty-state">
+          Run the projection to see charts, the year-by-year table and the cashflow diagram.
+        </p>
+      ) : (
+        <>
+          {/* Shared run context stays ABOVE the tablist so both subtabs describe
+              the same run: stamp, stale notice, fail banner and analysis summary. */}
+          <p className="hint run-stamp">
+            Results for <strong>{run.scenario.name}</strong>
+            {effectiveScenarioId === null
+              ? " (baseline)"
+              : selectedScenario?.name === run.scenario.name
+                ? ""
+                : " (saved scenario)"}{" "}
+            · Retirement age override: {run.scenario.retirementAge} (year {birthYear + run.scenario.retirementAge}) ·{" "}
+            {new Date(run.createdAt).toLocaleString()}.
+            {stale && (
+              <>
+                {" "}
+                <strong>Plan or scenario changed since this run —</strong> re-run to refresh.
+              </>
             )}
-            {/* Run summary region (ALL modes that have one): RunAnalysisSummary —
+          </p>
+          {failureAge !== null && (
+            <FailBanner
+              summary={run.result.summary}
+              onJump={(age) => {
+                setActiveTab("cashflow");
+                setJumpAge(age);
+                setJumpKey((key) => key + 1);
+              }}
+            />
+          )}
+          {/* Run summary region (ALL modes that have one): RunAnalysisSummary —
               deterministic = "Tax strategy planning comparison", MC = "Monte Carlo
               ensemble", historical = "Historical rolling-window results" — in ONE
               native collapsible, PERSISTED (projectionRunSummaryCollapsed: true =
               collapsed, false = expanded; the field's absence is also expanded).
               onToggle writes the actual state only when it differs — the toggle
               never fires on mount, so nothing clobbers the stored preference. */}
-            {(run.analysis !== undefined || run.result.withdrawalPlan !== undefined) && (
-              <details
-                className="run-summary-collapse"
-                open={!summaryCollapsed}
-                onToggle={(event) => {
-                  const collapsed = !event.currentTarget.open;
-                  if (collapsed === summaryCollapsed) return;
-                  workspace.dispatch({ type: "projection/setRunSummaryCollapsed", collapsed });
-                }}
-              >
-                <summary>Run analysis</summary>
-                <RunAnalysisSummary run={run} />
-                {run.analysis && (
-                  <p className="hint">
-                    Year table audit counts and failures describe the representative path shown below.
-                  </p>
-                )}
-              </details>
-            )}
-          </>
-        ))}
+          {(run.analysis !== undefined || run.result.withdrawalPlan !== undefined) && (
+            <details
+              className="run-summary-collapse"
+              open={!summaryCollapsed}
+              onToggle={(event) => {
+                const collapsed = !event.currentTarget.open;
+                if (collapsed === summaryCollapsed) return;
+                workspace.dispatch({ type: "projection/setRunSummaryCollapsed", collapsed });
+              }}
+            >
+              <summary>Run analysis</summary>
+              <RunAnalysisSummary run={run} />
+              {run.analysis && (
+                <p className="hint">
+                  Year table audit counts and failures describe the representative path shown below.
+                </p>
+              )}
+            </details>
+          )}
+        </>
+      )}
 
       <ProjectionTabs
         prefix="projection"
@@ -316,15 +349,6 @@ export function ProjectionView() {
           ) : (
             <p className="hint">No projection years are available for the cashflow diagram.</p>
           ))}
-      </div>
-      <div
-        role="tabpanel"
-        id="projection-panel-compare"
-        aria-labelledby="projection-tab-compare"
-        className="projection-panel"
-        hidden={activeTab !== "compare"}
-      >
-        {activeTab === "compare" && <CompareView />}
       </div>
     </section>
   );

@@ -168,28 +168,25 @@ function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onC
 }
 
 export function AppShell({ provider, sample = false }: { provider?: StorageProvider; sample?: boolean }) {
-  const { workspace, activeRunId, dispatch } = useWorkspace();
+  const { workspace, activeRunId } = useWorkspace();
   const [route, setRoute] = useState<Route>("Plan");
   const routeRef = useRef(route);
   routeRef.current = route;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const navigate = (next: Route) => {
-    if (next === "Projection" && workspace.projectionActiveTab === "compare") {
-      dispatch({ type: "projection/setActiveTab", tab: "charts" });
-    }
     setRoute(next);
   };
   useEffect(() => {
     if (activeRunId !== null && routeRef.current !== "Compare") setRoute("Projection");
   }, [activeRunId]);
   useEffect(() => {
-    if (route !== "Projection" || activeRunId === null) return;
+    if (route !== "Projection") return;
     const target =
       document.querySelector<HTMLElement>("#projection-panel-cashflow:not([hidden]) #projection-year-table") ??
       document.getElementById("projection-results");
     target?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     target?.focus({ preventScroll: true });
-  }, [route, activeRunId]);
+  }, [route]);
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
