@@ -15,6 +15,7 @@ export interface PlanMeta {
   name: string;
   updatedAt: string;
 }
+// Keep the legacy value so saved workspaces still load; Compare is now a main view.
 export type ProjectionActiveTab = "charts" | "cashflow" | "compare";
 export interface ProjectionComparison {
   /** The empty ID denotes the plan's base scenario. */

@@ -7,86 +7,87 @@
   flex-direction: column;
   gap: 12px;
 }
-
 .projection-controls {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-/* Toolbar-local field layout: the "Run" label sits inline with the select on the
-   same baseline as the Run/Cancel buttons (the global .field stacks label above
-   control, which misaligns the dropdown in a toolbar row). Each control wraps as
-   one unit on mobile, so the label never shifts the input baseline. */
-.projection-controls .field {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
+.projection-scenario-control {
+  flex: 0 1 300px;
+  min-width: min(100%, 190px);
   margin: 0;
 }
-.projection-controls .field > select {
-  width: auto;
-  min-width: min(240px, 100%);
-  max-width: 100%;
+.projection-scenario-control select {
+  display: block;
+  width: 100%;
+  height: 42px;
 }
 
-.projection-retirement-control {
+.projection-quick-preview {
   display: grid;
-  gap: 0.25rem;
-  width: min(100%, 560px);
-  border: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  flex: 1 1 280px;
+  min-width: min(100%, 240px);
+  margin: 0;
+}
+
+.projection-quick-preview-control {
+  display: grid;
+  grid-template-columns: max-content minmax(100px, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
+.projection-quick-preview-control > span {
+  white-space: nowrap;
+}
+
+.projection-quick-preview output {
+  color: #52606d;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.projection-quick-preview input[type="range"] {
+  width: 100%;
   margin: 0;
   padding: 0;
 }
 
-.projection-retirement-control legend {
-  color: #52606d;
-  font-size: 0.82rem;
-}
-
-.projection-retirement-control label {
-  display: grid;
-  gap: 0.15rem;
-}
-
-.projection-retirement-control label > span {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.projection-retirement-control output {
-  font-variant-numeric: tabular-nums;
-}
-
-.projection-retirement-control input[type="range"] {
-  width: 100%;
-  margin: 0;
-}
-
-.projection-retirement-control small {
+.projection-quick-preview small {
   color: #52606d;
   font-size: 0.78rem;
+  font-weight: 400;
+}
+
+.projection-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.projection-feedback {
+  display: grid;
+  gap: 4px;
+}
+
+.projection-feedback > * {
+  margin: 0;
 }
 
 .projection-controls h2 {
   margin: 0;
   font-size: 1.1rem;
-}
-
-/* Reset runs sits beside the run controls; its hint is scoped to the action so
-   the workspace-preservation promise stays visible without crowding the row. */
-.projection-controls .reset-runs {
-  display: flex;
-  align-items: center;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.projection-controls .reset-runs .hint {
-  margin: 0;
-  flex: 1 1 260px;
-  min-width: 0;
 }
 
 .projection-tablist {
@@ -735,12 +736,7 @@ table.projection-table thead th[data-group-parity="odd"] {
     font-size: 20px;
   }
   .projection-controls {
-    align-items: flex-start;
-  }
-  .projection-controls .hint,
-  .projection-controls .run-error {
-    flex-basis: 100%;
-    margin: 0;
+    align-items: center;
   }
 }
 
@@ -801,12 +797,5 @@ table.projection-table thead th[data-group-parity="odd"] {
     position: static;
     width: auto;
     box-shadow: none;
-  }
-}
-
-@media print {
-  .projection-view[data-active-tab="compare"] > .projection-panel[hidden],
-  #projection-panel-compare[hidden] {
-    display: none;
   }
 }

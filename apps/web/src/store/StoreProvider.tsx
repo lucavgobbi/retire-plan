@@ -128,7 +128,7 @@ export function StoreProvider({
         if (currentRun.current?.kind === "comparison") cancelCurrentRun();
         setComparisonRun((previous) => (previous ? { status: "changed" } : null));
       }
-      if (action.type === "projection/setActiveTab" && action.tab !== "compare") cancelComparison();
+      if (action.type === "projection/setActiveTab") cancelComparison();
       if (action.type === "workspace/loaded" || action.type === "run/reset") {
         setComparisonRun(null);
         cancelCurrentRun();
@@ -209,8 +209,6 @@ export function StoreProvider({
         const scenario = resolveScenario(delta, baseScenario);
         validateScenarioForRun(scenario);
         dispatch({ type: "projection/setScenarioId", scenarioId: delta?.id ?? "" });
-        if (state.workspace.projectionActiveTab === "compare")
-          dispatch({ type: "projection/setActiveTab", tab: "charts" });
         currentRun.current = { kind: "projection", controller };
         setIsRunning(true);
         setRunCancelled(false);
