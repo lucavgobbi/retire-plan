@@ -10,6 +10,7 @@ import type {
 } from "../../domain/types";
 import { NumberTextInput } from "../../components/NumberTextInput";
 import { FormSection } from "../../components/FormSection";
+import { deepEqual } from "../../domain/deepEqual";
 import { PayrollOptions } from "../../components/PayrollOptions";
 import { InlineEditorPanel } from "../../components/InlineEditorPanel";
 import { TAX_MINIMIZING_STRATEGY_HELP } from "../../content/assumptions";
@@ -300,7 +301,7 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
           : {}),
       overrides,
     };
-    if (JSON.stringify(nextDelta) === JSON.stringify(lastApplied.current)) return;
+    if (deepEqual(nextDelta, lastApplied.current)) return;
     workspace.dispatch({ type: appliedId.current ? "scenario/update" : "scenario/add", delta: nextDelta });
     appliedId.current = nextDelta.id;
     lastApplied.current = nextDelta;

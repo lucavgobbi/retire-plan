@@ -28,6 +28,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run typecheck -w packages/engine -w apps/web
+      - run: npm test -w packages/engine -w apps/web
       - run: npm run build -w apps/web
       - name: Assemble Pages site
         run: |

@@ -39,14 +39,14 @@ describe("local workspace integration", () => {
     await screen.findByRole("figure", { name: "Net worth chart" });
     fireEvent.click(screen.getByRole("tab", { name: "Cashflow" }));
     expect(screen.getByRole("table").textContent).not.toContain("NaN");
-    const startYear = screen.getByRole<HTMLSelectElement>("combobox", { name: "Start year" });
-    const selectedStart = startYear.options[1]!.value;
-    fireEvent.change(startYear, { target: { value: selectedStart } });
+    const startYear = screen.getByRole<HTMLInputElement>("slider", { name: "Beginning year" });
+    fireEvent.change(startYear, { target: { value: "1" } });
+    const selectedStart = startYear.getAttribute("aria-valuetext")!;
     const showAccounts = screen.getByRole<HTMLInputElement>("checkbox", { name: "Show accounts" });
     expect(showAccounts.checked).toBe(false);
     fireEvent.click(showAccounts);
     expect(showAccounts.checked).toBe(true);
-    expect(startYear.value).toBe(selectedStart);
+    expect(startYear.getAttribute("aria-valuetext")).toBe(selectedStart);
     await waitFor(
       async () => {
         const loaded = await provider.load();
@@ -66,7 +66,9 @@ describe("local workspace integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Projection" }));
     expect(screen.getByRole("tab", { name: "Cashflow", selected: true })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
-    expect((await screen.findByRole<HTMLSelectElement>("combobox", { name: "Start year" })).value).toBe(selectedStart);
+    expect((await screen.findByRole("slider", { name: "Beginning year" })).getAttribute("aria-valuetext")).toBe(
+      selectedStart,
+    );
     const restoredShowAccounts = screen.getByRole<HTMLInputElement>("checkbox", { name: "Show accounts" });
     expect(restoredShowAccounts.checked).toBe(true);
     fireEvent.click(restoredShowAccounts);
@@ -176,7 +178,7 @@ describe("local workspace integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run Retire three years earlier" }));
     await waitFor(() => expect(JSON.parse(screen.getByTestId("run-records").textContent ?? "[]")).toHaveLength(2));
     fireEvent.click(screen.getByRole("button", { name: "Compare" }));
-    expect(screen.getByRole("tab", { name: "Compare", selected: true })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page");
     fireEvent.change(screen.getByRole("combobox", { name: "Alternative 1" }), {
       target: {
         value: [...screen.getByRole<HTMLSelectElement>("combobox", { name: "Alternative 1" }).options].find(
@@ -191,6 +193,9 @@ describe("local workspace integration", () => {
     );
     expect(screen.getByRole("region", { name: "Resolved scenario assumptions" }).textContent).toContain("Age 62");
     expect(JSON.parse(screen.getByTestId("run-records").textContent ?? "[]")).toHaveLength(2);
+    // Running a comparison keeps the user on Compare.
+    expect(screen.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Projection" }).getAttribute("aria-current")).toBeNull();
   });
 
   it.each(["Plan", "Scenarios", "saved Compare"] as const)(
@@ -209,18 +214,15 @@ describe("local workspace integration", () => {
       fireEvent.click(nav.getByRole("button", { name: "Projection" }));
       expect(nav.getByRole("button", { name: "Projection" }).getAttribute("aria-current")).toBe("page");
       const tabs = within(screen.getByRole("tablist", { name: "Projection view" }));
-      const charts = tabs.getByRole("tab", { name: "Charts", selected: true });
+      expect(tabs.getByRole("tab", { name: "Charts", selected: true })).toBeTruthy();
       expect(screen.getByRole("tabpanel", { name: "Charts" }).id).toBe("projection-panel-charts");
       expect(document.getElementById("projection-panel-cashflow")?.hidden).toBe(true);
       fireEvent.click(tabs.getByRole("tab", { name: "Cashflow" }));
       expect(document.getElementById("projection-panel-charts")?.hidden).toBe(true);
       expect(screen.getByRole("tabpanel", { name: "Cashflow" }).id).toBe("projection-panel-cashflow");
+      expect(tabs.queryByRole("tab", { name: "Compare" })).toBeNull();
       fireEvent.keyDown(tabs.getByRole("tab", { name: "Cashflow" }), { key: "ArrowRight" });
-      expect(document.activeElement).toBe(tabs.getByRole("tab", { name: "Compare", selected: true }));
-      expect(nav.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page");
-      expect(document.getElementById("projection-panel-cashflow")?.hidden).toBe(true);
-      fireEvent.keyDown(tabs.getByRole("tab", { name: "Compare" }), { key: "Home" });
-      expect(document.activeElement).toBe(charts);
+      expect(document.activeElement).toBe(tabs.getByRole("tab", { name: "Charts", selected: true }));
       expect(screen.queryByRole("tablist", { name: "Comparison view" })).toBeNull();
     },
   );

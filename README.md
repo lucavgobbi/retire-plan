@@ -51,10 +51,10 @@ npm run typecheck -w apps/web
 npm run build -w apps/web
 ```
 
-The root `npm test` runs the engine suite only. Tooling uses Vitest **4.1.12** and Vite **6.4.6**. Current verification covers **288 engine tests**, **428 web tests**, both typechecks, and the production build. See the [web review](docs/validation/web-review.md) for the earlier Safari smoke check covering launch, run, projection, compare, and reload. That check did not exercise browser JSON file actions. The completed status is tracked in the [Phase 2 progress ledger](docs/superpowers/plans/2026-11-10-web-ui.md#8-progress-status).
+The root `npm test` runs the engine and web suites. Tooling uses Vitest **4.1.12** and Vite **6.4.6**. Current verification covers **308 engine tests**, **464 web tests**, both typechecks, and the production build. See the [web review](docs/validation/web-review.md) for the earlier Safari smoke check covering launch, run, projection, compare, and reload. That check did not exercise browser JSON file actions. The completed status is tracked in the [Phase 2 progress ledger](docs/superpowers/plans/2026-11-10-web-ui.md#8-progress-status).
 
 ## Scope and assumptions
 
 The engine uses 2026 tax parameters and documented future-year assumptions. Optional employee CPP, CPP2, and EI payroll deductions model one Ontario employer per year and default to off. Ontario health premiums remain outside the model. [Modeling assumptions](docs/assumptions.md) · [External cross-check and limitations](docs/validation/cross-check.md)
 
-Phase 1 validation and Phase 2 implementation/verification are complete in the working tree. Monte Carlo and historical UI, CSV/print/PDF exports, per-year overrides, and multi-plan management remain queued for Phase 3. Current closeout changes are uncommitted.
+Phase 1 validation and Phase 2 implementation/verification are complete in the working tree. Monte Carlo and historical UI, CSV/print/PDF exports, per-year overrides, and multi-plan management remain queued for Phase 3.

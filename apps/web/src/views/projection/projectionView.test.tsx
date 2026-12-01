@@ -447,18 +447,17 @@ describe("Projection subtabs", () => {
     renderView();
     const charts = screen.getByRole("tab", { name: "Charts" });
     const cashflow = screen.getByRole("tab", { name: "Cashflow" });
-    const compare = screen.getByRole("tab", { name: "Compare" });
     expect(screen.getByRole("tabpanel", { name: "Charts" }).id).toBe(charts.getAttribute("aria-controls"));
     expect(screen.queryByRole("tabpanel", { name: "Cashflow" })).toBeNull();
     expect(cashflow.tabIndex).toBe(-1);
     charts.focus();
     for (const [from, key, to] of [
-      [charts, "ArrowLeft", compare],
-      [compare, "ArrowLeft", cashflow],
-      [cashflow, "ArrowRight", compare],
-      [compare, "ArrowRight", charts],
-      [charts, "End", compare],
-      [compare, "Home", charts],
+      [charts, "ArrowLeft", cashflow],
+      [cashflow, "ArrowLeft", charts],
+      [charts, "ArrowRight", cashflow],
+      [cashflow, "ArrowRight", charts],
+      [charts, "End", cashflow],
+      [cashflow, "Home", charts],
     ] as const) {
       fireEvent.keyDown(from, { key });
       expect(document.activeElement).toBe(to);
@@ -478,25 +477,26 @@ describe("Projection subtabs", () => {
     selectProjectionTab("Cashflow");
     const table = screen.getByRole("region", { name: "Year-by-year projection results" });
     const diagram = screen.getByRole("region", { name: "Cashflow diagram" });
-    const start = within(diagram).getByRole<HTMLSelectElement>("combobox", { name: "Start year" });
-    const end = within(diagram).getByRole<HTMLSelectElement>("combobox", { name: "End year" });
-    expect([start.value, end.value]).toEqual(["2026", "2037"]);
+    const start = within(diagram).getByRole<HTMLInputElement>("slider", { name: "Beginning year" });
+    const end = within(diagram).getByRole<HTMLInputElement>("slider", { name: "End year" });
+    const years = () => [start, end].map((slider) => slider.getAttribute("aria-valuetext"));
+    expect(years()).toEqual(["2026", "2037"]);
     fireEvent.click(within(table).getByRole("button", { name: /expand ages 45–54/i }));
     fireEvent.click(within(table).getByRole("button", { name: "Show details for age 45" }));
     openProjectionSettings("Table settings");
     expect(screen.queryByRole("checkbox", { name: "Tax by component" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Interest" }));
-    expect([start.value, end.value]).toEqual(["2026", "2037"]);
+    expect(years()).toEqual(["2026", "2037"]);
 
-    fireEvent.change(start, { target: { value: "2032" } });
-    fireEvent.change(end, { target: { value: "2032" } });
+    fireEvent.change(start, { target: { value: "6" } });
+    fireEvent.change(end, { target: { value: "6" } });
     expect(within(diagram).getByText("2032 · CAD")).toBeTruthy();
     expect(table.querySelectorAll(".yearly-row")).toHaveLength(12);
     expect(within(table).getByRole("button", { name: "Hide details for age 45" })).toBeTruthy();
     const showAccounts = within(diagram).getByRole<HTMLInputElement>("checkbox", { name: "Show accounts" });
     fireEvent.click(showAccounts);
     expect(showAccounts.checked).toBe(true);
-    expect([start.value, end.value]).toEqual(["2032", "2032"]);
+    expect(years()).toEqual(["2032", "2032"]);
     expect(within(table).getByRole("button", { name: "Hide details for age 45" })).toBeTruthy();
     expect(within(table).queryByRole("columnheader", { name: "Interest" })).toBeNull();
     table.scrollLeft = 120;
@@ -509,7 +509,7 @@ describe("Projection subtabs", () => {
     selectProjectionTab("Cashflow");
     expect(screen.getByRole("region", { name: "Year-by-year projection results" })).toBe(table);
     expect([table.scrollLeft, table.scrollTop]).toEqual([120, 40]);
-    expect([start.value, end.value]).toEqual(["2032", "2032"]);
+    expect(years()).toEqual(["2032", "2032"]);
     expect(within(table).getByRole("button", { name: "Hide details for age 45" })).toBeTruthy();
     expect(within(table).queryByRole("columnheader", { name: "Interest" })).toBeNull();
   });
@@ -531,9 +531,9 @@ describe("Projection subtabs", () => {
       </StoreProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
-    const start = await screen.findByRole<HTMLSelectElement>("combobox", { name: "Start year" });
-    const end = screen.getByRole<HTMLSelectElement>("combobox", { name: "End year" });
-    expect([start.value, end.value]).toEqual(["2026", "2027"]);
+    const start = await screen.findByRole<HTMLInputElement>("slider", { name: "Beginning year" });
+    const end = screen.getByRole<HTMLInputElement>("slider", { name: "End year" });
+    expect([start, end].map((slider) => slider.getAttribute("aria-valuetext"))).toEqual(["2026", "2027"]);
     expect(JSON.parse(screen.getByTestId("saved-range").textContent!)).toEqual({ startYear: 2020, endYear: 2050 });
   });
 });
