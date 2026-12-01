@@ -6,6 +6,7 @@ export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 export interface AutosaveOptions {
   storage?: StorageProvider;
   delayMs?: number;
+  enabled?: boolean;
 }
 export interface AutosaveResult {
   status: AutosaveStatus;
@@ -30,6 +31,7 @@ export function suspendAutosave(provider: StorageProvider): (replacement?: Works
 export function useAutosave(workspace: Workspace, options: AutosaveOptions = {}): AutosaveResult {
   const provider = options.storage ?? storage;
   const delayMs = options.delayMs ?? 800;
+  const enabled = options.enabled ?? true;
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
@@ -69,6 +71,7 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
   }, [provider]);
 
   const requestSave = useCallback(() => {
+    if (!enabled) return;
     const ws = workspaceRef.current;
     const serialized = JSON.stringify(ws);
     if (paused.current || (expectedJson.current !== null && serialized !== expectedJson.current)) return;
@@ -95,12 +98,13 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
         setError(cause instanceof Error ? cause.message : String(cause));
         setStatus("error");
       });
-  }, [provider]);
+  }, [enabled, provider]);
 
   useEffect(() => {
     const serialized = JSON.stringify(workspace);
     if (expectedJson.current === serialized) expectedJson.current = null;
     if (
+      !enabled ||
       paused.current ||
       expectedJson.current !== null ||
       completedJson.current === serialized ||
@@ -111,7 +115,7 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
     return () => {
       if (timer.current !== null) clearTimeout(timer.current);
     };
-  }, [workspace, delayMs, requestSave, revision]);
+  }, [workspace, delayMs, enabled, requestSave, revision]);
 
   const saveNow = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);

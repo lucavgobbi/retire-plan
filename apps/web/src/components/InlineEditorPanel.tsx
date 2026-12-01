@@ -11,7 +11,7 @@ export function InlineEditorPanel({
 }: {
   title: string;
   children: ReactNode;
-  onClose: () => void;
+  onClose?: () => void;
   onRemove?: () => void;
   className?: string;
 }) {
@@ -22,7 +22,7 @@ export function InlineEditorPanel({
 
   const close = () => {
     const row = panelRef.current?.closest<HTMLElement>("[data-inline-edit-row]");
-    onClose();
+    onClose?.();
     window.requestAnimationFrame(() => row?.querySelector<HTMLElement>("[data-inline-edit-trigger]")?.focus());
   };
 
@@ -36,7 +36,7 @@ export function InlineEditorPanel({
               Remove
             </button>
           )}
-          <button type="button" aria-label="Close editor" onClick={close}>
+          <button type="button" aria-label="Close editor" onClick={close} disabled={!onClose}>
             Close editor
           </button>
         </div>

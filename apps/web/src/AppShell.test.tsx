@@ -8,10 +8,16 @@ import { makeSampleWorkspace } from "./data/samplePlan";
 import { createMemoryStorageProvider } from "./storage";
 import type { StorageProvider } from "./storage";
 
+async function dismissFirstLaunchSetup() {
+  const wizard = await screen.findByRole("dialog", { name: "Setup wizard" });
+  fireEvent.click(within(wizard).getByRole("button", { name: "Cancel" }));
+}
+
 describe("local workspace integration", () => {
   it("loads the sample, runs a projection, and persists profile and Sankey edits across reload", async () => {
     const provider = createMemoryStorageProvider();
     const first = render(<App storageProvider={provider} />);
+    await dismissFirstLaunchSetup();
     await screen.findByText(/Sample plan — edit the example/);
     fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: String(new Date().getFullYear() - 46) } });
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
@@ -335,6 +341,7 @@ describe("local workspace integration", () => {
   it("hides routine save confirmation while edits still persist without draft gating", async () => {
     const provider = createMemoryStorageProvider();
     render(<App storageProvider={provider} />);
+    await dismissFirstLaunchSetup();
     await screen.findByLabelText("Birth year");
     expect(screen.queryByText("Saved on this device")).toBeNull();
     fireEvent.change(screen.getByLabelText("Birth year"), { target: { value: String(new Date().getFullYear() - 46) } });
@@ -366,6 +373,8 @@ describe("local workspace integration", () => {
       },
     };
     render(<App storageProvider={provider} />);
+    await dismissFirstLaunchSetup();
+    fireEvent.click(screen.getByRole("button", { name: "Keep sample plan" }));
     expect((await screen.findByRole("alert", { name: "Workspace save error" })).textContent).toContain(
       "Could not save locally: storage is full",
     );
@@ -378,6 +387,7 @@ describe("local workspace integration", () => {
   it("normalizes an old export before import and continues autosaving later edits", async () => {
     const provider = createMemoryStorageProvider();
     render(<App storageProvider={provider} />);
+    await dismissFirstLaunchSetup();
     await screen.findByLabelText("Birth year");
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     const old = makeSampleWorkspace({ id: "old-export", name: "Old export" });
