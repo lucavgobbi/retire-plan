@@ -5,7 +5,13 @@ import { makeSampleWorkspace } from "./data/samplePlan";
 import type { RecoveryOutcome, StorageProvider } from "./storage";
 import type { Workspace } from "./store/api";
 
-export type ReadyState = { kind: "ready"; workspace: Workspace; sample: boolean; persist: boolean; firstLaunch?: boolean };
+export type ReadyState = {
+  kind: "ready";
+  workspace: Workspace;
+  sample: boolean;
+  persist: boolean;
+  firstLaunch?: boolean;
+};
 export type BootState = { kind: "loading" } | ReadyState | RecoveryOutcome | { kind: "error"; message: string };
 
 /** Pre-workspace screen: shown while loading, and when the saved workspace needs recovery or failed to open. */
