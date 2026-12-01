@@ -6,6 +6,8 @@ import { runScenario } from "../../domain/run";
 import { StoreProvider, useWorkspace } from "../../store/api";
 import type { SimulationRunner } from "../../store/simulationWorkerProtocol";
 import { ProjectionView } from "../projection/ProjectionView";
+import { CompareView } from "./CompareView";
+import { useState } from "react";
 import { makeSamplePlan, makeWorkspace } from "../projection/testFixtures";
 
 const NOW = () => "2026-01-01T00:00:00Z";
@@ -37,9 +39,19 @@ function mount(workspace = fixture(), runner?: SimulationRunner, edit?: Action) 
     const { dispatch } = useWorkspace();
     return edit ? <button onClick={() => dispatch(edit)}>Edit workspace</button> : null;
   }
+  function Routes() {
+    const [route, setRoute] = useState<"Projection" | "Compare">("Compare");
+    return (
+      <>
+        <button onClick={() => setRoute("Projection")}>Go to Projection</button>
+        <button onClick={() => setRoute("Compare")}>Go to Compare</button>
+        {route === "Compare" ? <CompareView /> : <ProjectionView />}
+      </>
+    );
+  }
   return render(
     <StoreProvider initialWorkspace={workspace} now={NOW} simulationRunner={runner}>
-      <ProjectionView />
+      <Routes />
       <Edit />
     </StoreProvider>,
   );
@@ -51,7 +63,7 @@ async function outcomes() {
   if (!summary.closest("details")?.open) fireEvent.click(summary);
   return screen.getByRole("region", { name: "Side-by-side scenario outcomes" });
 }
-const projectionTabs = () => within(screen.getByRole("tablist", { name: "Projection view" }));
+const goTo = (name: "Projection" | "Compare") => fireEvent.click(screen.getByRole("button", { name: `Go to ${name}` }));
 const comparisonTabs = () => within(screen.getByRole("tablist", { name: "Comparison view" }));
 const cells = (region: HTMLElement, row: RegExp) =>
   within(within(region).getByRole("rowheader", { name: row }).closest("tr")!)
@@ -106,11 +118,14 @@ describe("Compare tab", () => {
     const alternative = within(cashflowPanel.getByRole("region", { name: "Earlier retirement" }));
     expect(baseline.getByRole("group", { name: "Cashflow Sankey diagram" })).toBeTruthy();
     expect(alternative.getByRole("group", { name: "Cashflow Sankey diagram" })).toBeTruthy();
-    fireEvent.change(baseline.getByLabelText("Start year"), { target: { value: "2044" } });
-    expect(alternative.getByLabelText<HTMLSelectElement>("Start year").value).toBe("2044");
+    const beginning = (scope: typeof baseline) =>
+      scope.getByRole<HTMLInputElement>("slider", { name: "Beginning year" });
+    const firstYear = Number(beginning(baseline).getAttribute("aria-valuetext"));
+    fireEvent.change(beginning(baseline), { target: { value: String(2044 - firstYear) } });
+    expect(beginning(alternative).getAttribute("aria-valuetext")).toBe("2044");
     expect(baseline.getByText(/Employer match → RRSP/, { selector: "strong" })).toBeTruthy();
     expect(alternative.queryByText(/Employer match → RRSP/)).toBeNull();
-    fireEvent.change(baseline.getByLabelText("Start year"), { target: { value: "2048" } });
+    fireEvent.change(beginning(baseline), { target: { value: String(2048 - firstYear) } });
     fireEvent.click(alternative.getByRole("checkbox", { name: "Show accounts" }));
     expect(baseline.getByRole<HTMLInputElement>("checkbox", { name: "Show accounts" }).checked).toBe(true);
     expect(baseline.getByRole("button", { name: /CPP to Cashflow pool, \$8,000/ })).toBeTruthy();
@@ -121,7 +136,7 @@ describe("Compare tab", () => {
     const fullColumnCount = comparisonTable.getAllByRole("columnheader").length;
     fireEvent.click(tableToggle);
     expect(comparisonTable.getAllByRole("columnheader").length).toBeLessThan(fullColumnCount);
-    expect(baseline.getByLabelText<HTMLSelectElement>("Start year").value).toBe("2048");
+    expect(beginning(baseline).getAttribute("aria-valuetext")).toBe("2048");
     fireEvent.click(tableToggle);
     expect(alternative.queryByRole("button", { name: /CPP to Cashflow pool/ })).toBeNull();
     const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
@@ -130,10 +145,10 @@ describe("Compare tab", () => {
     expect(comparisonTabs().getByRole("tab", { name: "Charts", selected: true })).toBe(document.activeElement);
     expect(await screen.findByRole("group", { name: "Income sources" })).toBeTruthy();
     fireEvent.click(comparisonTabs().getByRole("tab", { name: "Cashflow" }));
-    fireEvent.click(projectionTabs().getByRole("tab", { name: "Charts" }));
+    goTo("Projection");
     expect(screen.getByRole("button", { name: "Run projection" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Reset runs" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    goTo("Compare");
     expect(await outcomes()).toBeTruthy();
     expect(comparisonTabs().getByRole("tab", { name: "Cashflow", selected: true })).toBeTruthy();
   });
@@ -190,10 +205,10 @@ describe("Compare tab", () => {
     const runner = vi.fn<SimulationRunner>(async (plan, scenario) => runScenario(plan, scenario));
     mount(fixture(), runner, { type: "plan/setProfile", patch: { endAge: 66 } });
 
-    fireEvent.click(projectionTabs().getByRole("tab", { name: "Charts" }));
+    goTo("Projection");
     fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
     await screen.findByRole("figure", { name: "Net worth chart" });
-    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    goTo("Compare");
     run();
     expect(await outcomes()).toBeTruthy();
     expect(runner.mock.calls.map(([, scenario]) => scenario.id)).toEqual(["base", "early"]);
@@ -206,7 +221,7 @@ describe("Compare tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset runs" }));
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Alternative 1" }).value).toBe("scenario:early");
-    fireEvent.click(projectionTabs().getByRole("tab", { name: "Charts" }));
+    goTo("Projection");
     expect(screen.queryByRole("figure", { name: "Net worth chart" })).toBeNull();
   });
 
@@ -282,7 +297,7 @@ describe("Compare tab", () => {
       run();
       const signal = runner.mock.calls[0]?.[2];
       if (reason === "unmount") view.unmount();
-      else if (reason === "leave tab") fireEvent.click(projectionTabs().getByRole("tab", { name: "Charts" }));
+      else if (reason === "leave tab") goTo("Projection");
       else
         fireEvent.click(
           screen.getByRole("button", {

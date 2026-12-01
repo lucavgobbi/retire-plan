@@ -1,3 +1,4 @@
+import { trapTab } from "./tabbable";
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { createEmptyWorkspace, StoreProvider, useWorkspace, type ScenarioBase, type Workspace } from "../store/api";
@@ -110,29 +111,7 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
       event.preventDefault();
       if (!saving) onCancel();
     }
-    if (event.key !== "Tab") return;
-    const controls = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>(
-        "button, input, select, textarea, a[href], summary, [tabindex='0']",
-      ),
-    ).filter((element) => {
-      if (element.matches(":disabled, input[type='hidden'], [tabindex='-1']") || element.closest("[hidden]"))
-        return false;
-      for (
-        let details = element.closest("details");
-        details;
-        details = details.parentElement?.closest("details") ?? null
-      ) {
-        if (!details.open && element !== details.querySelector("summary")) return false;
-      }
-      return true;
-    });
-    const next = event.shiftKey ? controls.at(-1) : controls[0];
-    const edge = event.shiftKey ? controls[0] : controls.at(-1);
-    if (document.activeElement === edge || !controls.some((control) => control === document.activeElement)) {
-      event.preventDefault();
-      (next ?? stepTitle.current)?.focus();
-    }
+    trapTab(event, event.currentTarget, stepTitle.current);
   };
 
   return (

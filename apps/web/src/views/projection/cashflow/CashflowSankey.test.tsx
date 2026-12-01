@@ -136,7 +136,7 @@ describe("CashflowSankey", () => {
     fireEvent.click(screen.getByText("Cashflow breakdown"));
     expect(breakdownTotal("Sources")).toBe("$30,000.00");
     expect(within(screen.getByRole("button", { name: /^Employment to/ })).getByText("$30,000.00")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText("End year"), { target: { value: "2027" } });
+    fireEvent.change(screen.getByRole("slider", { name: "End year" }), { target: { value: "1" } });
     expect(onRangeChange).toHaveBeenCalledWith({ startYear: 2026, endYear: 2027 });
     rerender(
       <CashflowSankey
@@ -149,12 +149,13 @@ describe("CashflowSankey", () => {
     );
     expect(screen.getByText("2027 · CAD")).toBeTruthy();
     expect(within(screen.getByRole("button", { name: /^Employment to/ })).getByText("$10,000.00")).toBeTruthy();
-    expect(
-      (within(screen.getByLabelText("Start year")).getByRole("option", { name: "2028" }) as HTMLOptionElement).disabled,
-    ).toBe(true);
-    expect(
-      (within(screen.getByLabelText("End year")).getByRole("option", { name: "2026" }) as HTMLOptionElement).disabled,
-    ).toBe(true);
+    const start = screen.getByRole<HTMLInputElement>("slider", { name: "Beginning year" });
+    const end = screen.getByRole<HTMLInputElement>("slider", { name: "End year" });
+    // Start cannot pass the end year, and the end cannot precede the start.
+    expect(start.max).toBe("1");
+    expect(start.getAttribute("aria-valuetext")).toBe("2027");
+    expect(end.min).toBe("1");
+    expect(end.getAttribute("aria-valuetext")).toBe("2027");
   });
 
   it("exposes the same source, destination and amount by mouse, keyboard and tap", () => {

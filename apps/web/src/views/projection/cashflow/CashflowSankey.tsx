@@ -286,7 +286,7 @@ export function CashflowSankey({
             <legend>Diagram years</legend>
             <label className="cashflow-range-control">
               <span>
-                Beginning year <output>{startYear}</output>
+                Beginning year <span className="cashflow-range-value">{startYear}</span>
               </span>
               <input
                 type="range"
@@ -305,7 +305,7 @@ export function CashflowSankey({
             </label>
             <label className="cashflow-range-control">
               <span>
-                End year <output>{endYear}</output>
+                End year <span className="cashflow-range-value">{endYear}</span>
               </span>
               <input
                 type="range"

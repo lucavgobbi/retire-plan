@@ -10,7 +10,8 @@
     "node": "^20.19.0 || ^22.13.0 || >=24"
   },
   "scripts": {
-    "test": "npm test -w packages/engine",
+    "test": "npm test -w packages/engine -w apps/web",
+    "typecheck": "npm run typecheck -w packages/engine -w apps/web",
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "npm run lint -- --fix",
     "format": "node scripts/format.mjs --write",

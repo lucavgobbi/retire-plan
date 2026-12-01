@@ -40,6 +40,19 @@ function updateSection<K extends SectionKey>(workspace: Workspace, section: K, a
   return { ...workspace, plan: { ...workspace.plan, [section]: next } };
 }
 
+/** Sets an optional workspace preference; `null` strips the key so autosave/export stop carrying the default. */
+function withOptional<K extends keyof Workspace>(
+  state: StoreState,
+  key: K,
+  value: NonNullable<Workspace[K]> | null,
+): StoreState {
+  if (value === null) {
+    const { [key]: _removed, ...rest } = state.workspace;
+    return { ...state, workspace: rest as Workspace };
+  }
+  return { ...state, workspace: { ...state.workspace, [key]: value } };
+}
+
 export function reducer(state: StoreState, action: Action): StoreState {
   const workspace = state.workspace;
   switch (action.type) {
@@ -111,56 +124,25 @@ export function reducer(state: StoreState, action: Action): StoreState {
       };
     case "workspace/loaded":
       return { workspace: normalizeComparisonPreference(structuredClone(action.workspace)), runs: [] };
-    case "projection/setHiddenColumns": {
-      if (action.hiddenColumnIds === null) {
-        // Default = the field's absence; strip the key so autosave/export stop carrying it.
-        const { hiddenProjectionColumns: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, hiddenProjectionColumns: [...action.hiddenColumnIds] } };
-    }
-    case "projection/setHiddenCharts": {
-      if (action.hiddenChartIds === null) {
-        const { hiddenProjectionCharts: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, hiddenProjectionCharts: [...action.hiddenChartIds] } };
-    }
-    case "projection/setScenarioId": {
-      if (action.scenarioId === null) {
-        const { projectionScenarioId: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, projectionScenarioId: action.scenarioId } };
-    }
-    case "projection/setRunSummaryCollapsed": {
-      if (action.collapsed === null) {
-        const { projectionRunSummaryCollapsed: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, projectionRunSummaryCollapsed: action.collapsed } };
-    }
+    case "projection/setHiddenColumns":
+      return withOptional(state, "hiddenProjectionColumns", action.hiddenColumnIds && [...action.hiddenColumnIds]);
+    case "projection/setHiddenCharts":
+      return withOptional(state, "hiddenProjectionCharts", action.hiddenChartIds && [...action.hiddenChartIds]);
+    case "projection/setScenarioId":
+      return withOptional(state, "projectionScenarioId", action.scenarioId);
+    case "projection/setRunSummaryCollapsed":
+      return withOptional(state, "projectionRunSummaryCollapsed", action.collapsed);
     case "projection/setComparisonActiveTab":
       return { ...state, workspace: { ...workspace, projectionComparisonActiveTab: action.tab } };
-    case "projection/setActiveTab": {
-      if (action.tab === null) {
-        const { projectionActiveTab: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, projectionActiveTab: action.tab } };
-    }
+    case "projection/setActiveTab":
+      return withOptional(state, "projectionActiveTab", action.tab);
     case "projection/setComparison":
       return {
         ...state,
         workspace: normalizeComparisonPreference({ ...workspace, projectionComparison: action.selection }),
       };
-    case "projection/setSankeyRange": {
-      if (action.range === null) {
-        const { projectionSankeyRange: _removed, ...rest } = workspace;
-        return { ...state, workspace: rest };
-      }
-      return { ...state, workspace: { ...workspace, projectionSankeyRange: { ...action.range } } };
-    }
+    case "projection/setSankeyRange":
+      return withOptional(state, "projectionSankeyRange", action.range && { ...action.range });
     case "projection/setSankeyShowAccounts":
       return { ...state, workspace: { ...workspace, projectionSankeyShowAccounts: action.showAccounts } };
     case "run/store":

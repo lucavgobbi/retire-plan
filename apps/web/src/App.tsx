@@ -1,174 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ROUTES, RouteContent, type Route } from "./routes";
-import { StoreProvider, useWorkspace, type Workspace } from "./store/api";
-import { storage, suspendAutosave, useAutosave, type StorageProvider, type RecoveryOutcome } from "./storage";
+import { StoreProvider, useWorkspace } from "./store/api";
+import { storage, type StorageProvider } from "./storage";
 import { makeSampleWorkspace } from "./data/samplePlan";
-import { ambientDom, downloadRawRowJson, downloadWorkspaceJson, useExportImport } from "./content/planFileUi";
-import { BaseScenarioSettings } from "./components/BaseScenarioSettings";
-import { FormSection } from "./components/FormSection";
+import { AutosaveStatus } from "./components/AutosaveStatus";
+import { SettingsDialog } from "./components/SettingsDialog";
 import { SetupWizard } from "./components/SetupWizard";
-import { createEmptyWorkspace } from "./domain/defaults";
-import { withCurrentAge } from "./domain/age";
-import type { ScenarioBase } from "./domain/types";
-import "./settingsDialog.css";
-
-function FileControls({ provider }: { provider: StorageProvider }) {
-  const { workspace } = useWorkspace();
-  const file = useExportImport({ storage: provider });
-  const [error, setError] = useState<string | null>(null);
-  const perform = (operation: () => Promise<void>) => {
-    void operation().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
-  };
-  const candidate = file.candidate;
-  return (
-    <FormSection
-      title="Workspace files"
-      description="Import a workspace JSON file or export a backup."
-      className="file-controls"
-    >
-      <div className="toolbar">
-        <strong>{workspace.meta?.name ?? "Untitled plan"}</strong>
-        <button
-          type="button"
-          onClick={() => {
-            const dom = ambientDom();
-            if (dom) downloadWorkspaceJson(workspace, dom);
-          }}
-        >
-          Export JSON
-        </button>
-        <label className="file-input-label">
-          Import JSON{" "}
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={file.busy}
-            onChange={(event) => {
-              const chosen = event.currentTarget.files?.[0];
-              if (chosen) perform(() => file.importFile(chosen));
-              event.currentTarget.value = "";
-            }}
-          />
-        </label>
-      </div>
-      {(error || file.errors) && (
-        <div role="alert">
-          {error}
-          {file.errors?.map((message) => (
-            <p key={message}>{message}</p>
-          ))}
-        </div>
-      )}
-      {file.rejectedSourceText !== null && (
-        <details>
-          <summary>Inspect original JSON</summary>
-          <textarea aria-label="JSON for inspection" readOnly rows={6} value={file.rejectedSourceText} />
-          <button
-            type="button"
-            onClick={() => {
-              if (!navigator.clipboard) {
-                setError("Select the JSON text above and copy it with your keyboard.");
-                return;
-              }
-              void navigator.clipboard
-                .writeText(file.rejectedSourceText ?? "")
-                .then(() => setError(null))
-                .catch(() => setError("Select the JSON text above and copy it with your keyboard."));
-            }}
-          >
-            Copy JSON for inspection
-          </button>
-        </details>
-      )}
-      {candidate && (
-        <div className="import-preview" role="region" aria-label="Import preview">
-          <h2>Review import</h2>
-          <p>
-            {candidate.fileName} · {candidate.preview.planName} · {candidate.preview.profile} ·{" "}
-            {candidate.preview.scenarioCount} scenarios · schema {candidate.preview.importedVersion}
-          </p>
-          <p>
-            Validated. Replace “{workspace.meta?.name ?? "Untitled plan"}” (updated{" "}
-            {workspace.meta?.updatedAt ?? "not saved"}; {workspace.scenarios.length} scenarios)? A backup will be saved
-            first.
-          </p>
-          <div className="toolbar">
-            <button type="button" disabled={file.busy} onClick={() => perform(file.confirmReplace)}>
-              Replace workspace
-            </button>
-            <button type="button" disabled={file.busy} onClick={file.cancelPreview}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      {file.notice && (
-        <div className="banner" role="status">
-          {file.notice}{" "}
-          <button type="button" disabled={file.busy} onClick={() => perform(file.restorePrevious)}>
-            Restore previous
-          </button>
-          <button type="button" onClick={file.dismissNotice}>
-            Dismiss
-          </button>
-        </div>
-      )}
-    </FormSection>
-  );
-}
-
-function AutosaveStatus({ provider, enabled }: { provider: StorageProvider; enabled: boolean }) {
-  const { workspace } = useWorkspace();
-  const autosave = useAutosave(workspace, { storage: provider, enabled });
-  if (!autosave.error) return null;
-  return (
-    <div className="save-status save-error" aria-label="Workspace save error" role="alert">
-      Could not save locally: {autosave.error}{" "}
-      <button type="button" onClick={autosave.saveNow}>
-        Retry save
-      </button>
-    </div>
-  );
-}
-
-/** Modal settings dialog: plan file controls plus base projection settings. */
-function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onClose: () => void }) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    panelRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="dialog-overlay settings-dialog-overlay" onClick={onClose}>
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-dialog-title"
-        tabIndex={-1}
-        className="dialog-panel settings-dialog-panel"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="dialog-header settings-dialog-header">
-          <div>
-            <p className="eyebrow">WORKSPACE</p>
-            <h2 id="settings-dialog-title">Settings</h2>
-            <p className="settings-dialog-intro">Set the defaults your scenarios inherit and manage workspace files.</p>
-          </div>
-          <button type="button" aria-label="Close settings" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        {provider && <FileControls provider={provider} />}
-        <BaseScenarioSettings />
-      </div>
-    </div>
-  );
-}
+import { useSetupWizard } from "./components/useSetupWizard";
+import { BootScreen, type BootState } from "./BootScreen";
 
 export function AppShell({
   provider,
@@ -179,59 +18,29 @@ export function AppShell({
   sample?: boolean;
   firstLaunch?: boolean;
 }) {
-  const { workspace, baseScenario: effectiveBaseScenario, dispatch, activeRunId } = useWorkspace();
+  const { workspace, activeRunId } = useWorkspace();
   const [route, setRoute] = useState<Route>("Plan");
   const routeRef = useRef(route);
   routeRef.current = route;
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [wizard, setWizard] = useState<"fresh" | "rerun" | null>(firstLaunch ? "fresh" : null);
-  const [firstSample] = useState(firstLaunch ? workspace : null);
-  const [sampleAccepted, setSampleAccepted] = useState(false);
-  const wizardTrigger = useRef<HTMLButtonElement>(null);
-  const wasWizardOpen = useRef(false);
-  const sampleUntouched =
-    firstSample !== null &&
-    workspace.plan === firstSample.plan &&
-    workspace.baseScenario === firstSample.baseScenario &&
-    workspace.scenarios === firstSample.scenarios;
-  const useCleanSetup = sampleUntouched && !sampleAccepted;
-  const deferSave = wizard === "fresh" || useCleanSetup;
-  const dismissWizard = () => setWizard(null);
+  const {
+    wizard,
+    setWizard,
+    wizardTrigger,
+    sampleUntouched,
+    setSampleAccepted,
+    sampleAccepted,
+    cleanSetup,
+    deferSave,
+    dismissWizard,
+    finishWizard,
+  } = useSetupWizard({ provider, firstLaunch });
+  const settingsTrigger = useRef<HTMLButtonElement>(null);
+  const wasSettingsOpen = useRef(false);
   useLayoutEffect(() => {
-    if (!wizard && wasWizardOpen.current) wizardTrigger.current?.focus();
-    wasWizardOpen.current = wizard !== null;
-  }, [wizard]);
-  async function finishWizard(plan: Workspace["plan"], baseScenario: ScenarioBase) {
-    const startingFresh = wizard === "fresh";
-    if (
-      !startingFresh &&
-      JSON.stringify(plan) === JSON.stringify(workspace.plan) &&
-      JSON.stringify(baseScenario) === JSON.stringify(effectiveBaseScenario)
-    ) {
-      dismissWizard();
-      return;
-    }
-    const next = startingFresh
-      ? {
-          ...createEmptyWorkspace(),
-          meta: { id: crypto.randomUUID(), name: "My plan", updatedAt: new Date().toISOString() },
-          plan,
-          baseScenario,
-        }
-      : { ...workspace, plan, baseScenario };
-    const resume = provider ? suspendAutosave(provider) : undefined;
-    try {
-      await provider?.save(next);
-      dispatch(
-        startingFresh ? { type: "workspace/loaded", workspace: next } : { type: "plan/applySetup", plan, baseScenario },
-      );
-      resume?.(next);
-      dismissWizard();
-    } catch (error) {
-      resume?.();
-      throw error;
-    }
-  }
+    if (!settingsOpen && wasSettingsOpen.current) settingsTrigger.current?.focus();
+    wasSettingsOpen.current = settingsOpen;
+  }, [settingsOpen]);
   const navigate = (next: Route) => {
     setRoute(next);
   };
@@ -248,20 +57,21 @@ export function AppShell({
   }, [route]);
   return (
     <div className="app-shell" inert={wizard !== null} aria-hidden={wizard ? true : undefined}>
-      <a className="skip-link" href="#main">
+      <a className="skip-link" href="#main" inert={settingsOpen}>
         Skip to content
       </a>
-      <header className="app-header">
+      <header className="app-header" inert={settingsOpen}>
         <div>
           <span className="eyebrow">PRIVATE · ONTARIO · CAD</span>
           <div className="brand">RetirePlan</div>
         </div>
         <span className="local-badge">Local data only</span>
         <div className="app-setup-actions">
-          <button ref={wizardTrigger} type="button" onClick={() => setWizard(useCleanSetup ? "fresh" : "rerun")}>
+          <button ref={wizardTrigger} type="button" onClick={() => setWizard(cleanSetup ? "fresh" : "rerun")}>
             Run setup wizard
           </button>
           <button
+            ref={settingsTrigger}
             type="button"
             className="settings-button"
             aria-label="Settings"
@@ -286,7 +96,7 @@ export function AppShell({
         </div>
       </header>
       {settingsOpen && <SettingsDialog provider={provider} onClose={() => setSettingsOpen(false)} />}
-      <nav className="main-nav" aria-label="Main views">
+      <nav className="main-nav" aria-label="Main views" inert={settingsOpen}>
         {ROUTES.map((name) => (
           <button
             key={name}
@@ -298,7 +108,7 @@ export function AppShell({
           </button>
         ))}
       </nav>
-      <main id="main">
+      <main id="main" inert={settingsOpen}>
         {sample && workspace.meta?.name === "Sample plan" && (
           <div className="banner sample-plan-banner">
             <span>Sample plan — edit the example or import your own JSON workspace.</span>
@@ -312,7 +122,7 @@ export function AppShell({
         {provider && <AutosaveStatus provider={provider} enabled={!deferSave} />}
         <RouteContent route={route} />
       </main>
-      <footer className="app-footer">
+      <footer className="app-footer" inert={settingsOpen}>
         <div className="app-footer-inner">
           <span>🇨🇦 Proudly vibe coded in Toronto</span>
           <span className="app-footer-separator" aria-hidden="true">
@@ -344,14 +154,8 @@ export function AppShell({
   );
 }
 
-type BootState =
-  | { kind: "loading" }
-  | { kind: "ready"; workspace: Workspace; sample: boolean; persist: boolean; firstLaunch?: boolean }
-  | RecoveryOutcome
-  | { kind: "error"; message: string };
 export default function App({ storageProvider = storage }: { storageProvider?: StorageProvider }) {
   const [boot, setBoot] = useState<BootState>({ kind: "loading" });
-  const [recoveryError, setRecoveryError] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
     void storageProvider
@@ -375,23 +179,6 @@ export default function App({ storageProvider = storage }: { storageProvider?: S
       active = false;
     };
   }, [storageProvider]);
-  async function recover(workspace: Workspace) {
-    try {
-      const currentWorkspace = withCurrentAge(workspace, new Date().getFullYear());
-      await storageProvider.runExclusive(async (provider) => {
-        await provider.snapshot("pre-recovery");
-        await provider.save(currentWorkspace);
-      });
-      setBoot({
-        kind: "ready",
-        workspace: currentWorkspace,
-        sample: currentWorkspace.meta?.name === "Sample plan",
-        persist: true,
-      });
-    } catch (error) {
-      setRecoveryError(error instanceof Error ? error.message : String(error));
-    }
-  }
   if (boot.kind === "ready")
     return (
       <StoreProvider initialWorkspace={boot.workspace}>
@@ -402,49 +189,5 @@ export default function App({ storageProvider = storage }: { storageProvider?: S
         />
       </StoreProvider>
     );
-  if (boot.kind === "loading")
-    return (
-      <main className="app-shell">
-        <p role="status">Opening your local workspace…</p>
-      </main>
-    );
-  return (
-    <main className="app-shell">
-      <section className="panel">
-        <h1>Open your workspace</h1>
-        <p role="alert">
-          {boot.kind === "error"
-            ? boot.message
-            : "The saved workspace could not be read. Your current data has been kept."}
-        </p>
-        {recoveryError && <p role="alert">{recoveryError}</p>}
-        <div className="toolbar">
-          {boot.kind === "recoverable" && boot.offered && (
-            <button onClick={() => void recover(boot.offered!)}>Restore previous workspace</button>
-          )}
-          {boot.kind === "recoverable" && (
-            <button
-              onClick={() => {
-                void storageProvider
-                  .readRawRow()
-                  .then((row) => {
-                    const dom = ambientDom();
-                    if (dom) downloadRawRowJson(row, dom);
-                  })
-                  .catch((error) => setRecoveryError(String(error)));
-              }}
-            >
-              Download current data as JSON
-            </button>
-          )}
-          <button onClick={() => void recover(makeSampleWorkspace())}>Start with the sample plan</button>
-          <button
-            onClick={() => setBoot({ kind: "ready", workspace: makeSampleWorkspace(), sample: true, persist: false })}
-          >
-            Continue without local saving
-          </button>
-        </div>
-      </section>
-    </main>
-  );
+  return <BootScreen boot={boot} storageProvider={storageProvider} onReady={setBoot} />;
 }
