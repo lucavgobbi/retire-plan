@@ -1,12 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ROUTES, RouteContent, type Route } from "./routes";
 import { StoreProvider, useWorkspace, type Workspace } from "./store/api";
-import { storage, useAutosave, type StorageProvider, type RecoveryOutcome } from "./storage";
+import { storage, suspendAutosave, useAutosave, type StorageProvider, type RecoveryOutcome } from "./storage";
 import { makeSampleWorkspace } from "./data/samplePlan";
 import { ambientDom, downloadRawRowJson, downloadWorkspaceJson, useExportImport } from "./content/planFileUi";
 import { BaseScenarioSettings } from "./components/BaseScenarioSettings";
 import { FormSection } from "./components/FormSection";
+import { SetupWizard } from "./components/SetupWizard";
+import { createEmptyWorkspace } from "./domain/defaults";
 import { withCurrentAge } from "./domain/age";
+import type { ScenarioBase } from "./domain/types";
 import "./settingsDialog.css";
 
 function FileControls({ provider }: { provider: StorageProvider }) {
@@ -114,9 +117,9 @@ function FileControls({ provider }: { provider: StorageProvider }) {
   );
 }
 
-function AutosaveStatus({ provider }: { provider: StorageProvider }) {
+function AutosaveStatus({ provider, enabled }: { provider: StorageProvider; enabled: boolean }) {
   const { workspace } = useWorkspace();
-  const autosave = useAutosave(workspace, { storage: provider });
+  const autosave = useAutosave(workspace, { storage: provider, enabled });
   if (!autosave.error) return null;
   return (
     <div className="save-status save-error" aria-label="Workspace save error" role="alert">
@@ -167,12 +170,68 @@ function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onC
   );
 }
 
-export function AppShell({ provider, sample = false }: { provider?: StorageProvider; sample?: boolean }) {
-  const { workspace, activeRunId } = useWorkspace();
+export function AppShell({
+  provider,
+  sample = false,
+  firstLaunch = false,
+}: {
+  provider?: StorageProvider;
+  sample?: boolean;
+  firstLaunch?: boolean;
+}) {
+  const { workspace, baseScenario: effectiveBaseScenario, dispatch, activeRunId } = useWorkspace();
   const [route, setRoute] = useState<Route>("Plan");
   const routeRef = useRef(route);
   routeRef.current = route;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [wizard, setWizard] = useState<"fresh" | "rerun" | null>(firstLaunch ? "fresh" : null);
+  const [firstSample] = useState(firstLaunch ? workspace : null);
+  const [sampleAccepted, setSampleAccepted] = useState(false);
+  const wizardTrigger = useRef<HTMLButtonElement>(null);
+  const wasWizardOpen = useRef(false);
+  const sampleUntouched =
+    firstSample !== null &&
+    workspace.plan === firstSample.plan &&
+    workspace.baseScenario === firstSample.baseScenario &&
+    workspace.scenarios === firstSample.scenarios;
+  const useCleanSetup = sampleUntouched && !sampleAccepted;
+  const deferSave = wizard === "fresh" || useCleanSetup;
+  const dismissWizard = () => setWizard(null);
+  useLayoutEffect(() => {
+    if (!wizard && wasWizardOpen.current) wizardTrigger.current?.focus();
+    wasWizardOpen.current = wizard !== null;
+  }, [wizard]);
+  async function finishWizard(plan: Workspace["plan"], baseScenario: ScenarioBase) {
+    const startingFresh = wizard === "fresh";
+    if (
+      !startingFresh &&
+      JSON.stringify(plan) === JSON.stringify(workspace.plan) &&
+      JSON.stringify(baseScenario) === JSON.stringify(effectiveBaseScenario)
+    ) {
+      dismissWizard();
+      return;
+    }
+    const next = startingFresh
+      ? {
+          ...createEmptyWorkspace(),
+          meta: { id: crypto.randomUUID(), name: "My plan", updatedAt: new Date().toISOString() },
+          plan,
+          baseScenario,
+        }
+      : { ...workspace, plan, baseScenario };
+    const resume = provider ? suspendAutosave(provider) : undefined;
+    try {
+      await provider?.save(next);
+      dispatch(
+        startingFresh ? { type: "workspace/loaded", workspace: next } : { type: "plan/applySetup", plan, baseScenario },
+      );
+      resume?.(next);
+      dismissWizard();
+    } catch (error) {
+      resume?.();
+      throw error;
+    }
+  }
   const navigate = (next: Route) => {
     setRoute(next);
   };
@@ -188,7 +247,7 @@ export function AppShell({ provider, sample = false }: { provider?: StorageProvi
     target?.focus({ preventScroll: true });
   }, [route]);
   return (
-    <div className="app-shell">
+    <div className="app-shell" inert={wizard !== null} aria-hidden={wizard ? true : undefined}>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -198,28 +257,33 @@ export function AppShell({ provider, sample = false }: { provider?: StorageProvi
           <div className="brand">RetirePlan</div>
         </div>
         <span className="local-badge">Local data only</span>
-        <button
-          type="button"
-          className="settings-button"
-          aria-label="Settings"
-          title="Settings"
-          onClick={() => setSettingsOpen(true)}
-        >
-          <svg
-            aria-hidden="true"
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+        <div className="app-setup-actions">
+          <button ref={wizardTrigger} type="button" onClick={() => setWizard(useCleanSetup ? "fresh" : "rerun")}>
+            Run setup wizard
+          </button>
+          <button
+            type="button"
+            className="settings-button"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => setSettingsOpen(true)}
           >
-            <circle cx="12" cy="12" r="3.2" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
+            <svg
+              aria-hidden="true"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="3.2" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
       </header>
       {settingsOpen && <SettingsDialog provider={provider} onClose={() => setSettingsOpen(false)} />}
       <nav className="main-nav" aria-label="Main views">
@@ -236,9 +300,16 @@ export function AppShell({ provider, sample = false }: { provider?: StorageProvi
       </nav>
       <main id="main">
         {sample && workspace.meta?.name === "Sample plan" && (
-          <div className="banner">Sample plan — edit the example or import your own JSON workspace.</div>
+          <div className="banner sample-plan-banner">
+            <span>Sample plan — edit the example or import your own JSON workspace.</span>
+            {provider && sampleUntouched && !sampleAccepted && (
+              <button type="button" onClick={() => setSampleAccepted(true)}>
+                Keep sample plan
+              </button>
+            )}
+          </div>
         )}
-        {provider && <AutosaveStatus provider={provider} />}
+        {provider && <AutosaveStatus provider={provider} enabled={!deferSave} />}
         <RouteContent route={route} />
       </main>
       <footer className="app-footer">
@@ -261,13 +332,21 @@ export function AppShell({ provider, sample = false }: { provider?: StorageProvi
           </a>
         </div>
       </footer>
+      {wizard && (
+        <SetupWizard
+          startingFresh={wizard === "fresh"}
+          workspace={workspace}
+          onCancel={dismissWizard}
+          onFinish={finishWizard}
+        />
+      )}
     </div>
   );
 }
 
 type BootState =
   | { kind: "loading" }
-  | { kind: "ready"; workspace: Workspace; sample: boolean; persist: boolean }
+  | { kind: "ready"; workspace: Workspace; sample: boolean; persist: boolean; firstLaunch?: boolean }
   | RecoveryOutcome
   | { kind: "error"; message: string };
 export default function App({ storageProvider = storage }: { storageProvider?: StorageProvider }) {
@@ -285,6 +364,7 @@ export default function App({ storageProvider = storage }: { storageProvider?: S
             kind: "ready",
             workspace: outcome.kind === "fresh" ? makeSampleWorkspace() : outcome.workspace,
             sample: outcome.kind === "fresh",
+            firstLaunch: outcome.kind === "fresh",
             persist: true,
           });
       })
@@ -315,7 +395,11 @@ export default function App({ storageProvider = storage }: { storageProvider?: S
   if (boot.kind === "ready")
     return (
       <StoreProvider initialWorkspace={boot.workspace}>
-        <AppShell provider={boot.persist ? storageProvider : undefined} sample={boot.sample} />
+        <AppShell
+          provider={boot.persist ? storageProvider : undefined}
+          sample={boot.sample}
+          firstLaunch={boot.firstLaunch}
+        />
       </StoreProvider>
     );
   if (boot.kind === "loading")

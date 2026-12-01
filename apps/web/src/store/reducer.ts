@@ -43,6 +43,15 @@ function updateSection<K extends SectionKey>(workspace: Workspace, section: K, a
 export function reducer(state: StoreState, action: Action): StoreState {
   const workspace = state.workspace;
   switch (action.type) {
+    case "plan/applySetup":
+      return {
+        ...state,
+        workspace: {
+          ...workspace,
+          plan: structuredClone(action.plan),
+          baseScenario: structuredClone(action.baseScenario),
+        },
+      };
     case "plan/setProfile": {
       const profile = { ...workspace.plan.profile, ...action.patch };
       if (action.calendarYear !== undefined)

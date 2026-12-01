@@ -1,24 +1,76 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
+  "projectionComparison": {
+    "baselineId": "332a1e00-ae84-4bd6-ace1-b4998474d97c",
+    "alternativeIds": [
+      "2bab50e2-3f0f-49c1-ac0a-131bbf5f0fd1"
+    ]
+  },
   "baseScenario": {
-    "retirementAge": 65,
+    "retirementAge": 45,
     "returnAssumptions": {
       "equity": 0.05,
       "bond": 0.02,
-      "cash": 0
+      "cash": 0.01
     },
     "withdrawalOrder": [
-      "tfsa",
       "nonreg",
-      "rrsp"
-    ]
+      "rrsp",
+      "tfsa"
+    ],
+    "simMode": "deterministic",
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "tax-minimizing"
   },
+  "hiddenProjectionColumns": [
+    "income.employment",
+    "income.cpp",
+    "income.oas",
+    "income.gis",
+    "income.other",
+    "income.total",
+    "payroll.cppBase",
+    "payroll.cppAdditional",
+    "payroll.cpp2",
+    "payroll.ei",
+    "payroll.total",
+    "cash.interest",
+    "cash.total",
+    "tax.taxableIncome",
+    "tax.federal",
+    "tax.provincial",
+    "tax.surtax",
+    "tax.oasClawback",
+    "tax.marginalRate",
+    "tax.total",
+    "withdrawals.total",
+    "contributions.total",
+    "expenses",
+    "shortfall",
+    "balances.total",
+    "netWorth",
+    "tfsaRoom",
+    "rrspRoom"
+  ],
+  "projectionScenarioId": "2bab50e2-3f0f-49c1-ac0a-131bbf5f0fd1",
+  "projectionRunSummaryCollapsed": true,
+  "projectionActiveTab": "cashflow",
+  "projectionComparisonActiveTab": "cashflow",
+  "projectionSankeyRange": {
+    "startYear": 2045,
+    "endYear": 2065
+  },
+  "projectionSankeyShowAccounts": true,
   "plans": [
     {
       "meta": {
         "id": "6fb851fd-8acb-4d4d-88a4-211a492dc7de",
         "name": "Sample plan",
-        "updatedAt": "2026-11-12T04:35:16.704Z"
+        "updatedAt": "2026-11-29T03:26:32.548Z"
       },
       "plan": {
         "profile": {
@@ -31,7 +83,7 @@
           {
             "id": "rrsp",
             "type": "rrsp",
-            "balance": 268200,
+            "balance": 281000,
             "assetMix": {
               "equity": 0.7,
               "bond": 0.25,
@@ -55,9 +107,9 @@
             "type": "nonreg",
             "balance": 49221,
             "assetMix": {
-              "equity": 0.7,
-              "bond": 0.25,
-              "cash": 0.05
+              "equity": 1,
+              "bond": 0,
+              "cash": 0
             },
             "name": "Stocks"
           },
@@ -82,6 +134,13 @@
               "cash": 0.05
             },
             "name": "RBC Non-reg"
+          },
+          {
+            "id": "account-d9bb09c2-3414-45f4-9eb1-af65aab2aa70",
+            "name": "Cash",
+            "type": "cash",
+            "balance": 70000,
+            "interestRate": 0.01
           }
         ],
         "assets": [
@@ -112,8 +171,43 @@
             "annualAmount": 250000,
             "startAge": 37,
             "raiseRate": 0.02,
-            "endAge": 45,
-            "name": "Stripe"
+            "name": "Stripe",
+            "bonusRate": 0.13,
+            "endAtRetirement": true,
+            "employmentContribution": {
+              "accountId": "account-82b4f440-642d-4dee-ac44-8a1992094574",
+              "personal": {
+                "mode": "fixed",
+                "value": 5000
+              },
+              "company": {
+                "mode": "match",
+                "value": 1
+              }
+            }
+          },
+          {
+            "id": "income-9f4ce88a-4a3b-42d6-943a-3502344f63e5",
+            "name": "RSU",
+            "kind": "other",
+            "annualAmount": 300000,
+            "startAge": 40,
+            "raiseRate": 0,
+            "endAge": 40
+          },
+          {
+            "id": "income-6a206cbb-2aa3-4ce2-806e-3091439a8546",
+            "kind": "oas",
+            "annualAmount": 7000,
+            "startAge": 70,
+            "raiseRate": 0.01
+          },
+          {
+            "id": "income-f581d43f-8631-4504-83ce-6a5225b4b1ea",
+            "kind": "cpp",
+            "annualAmount": 8000,
+            "startAge": 65,
+            "raiseRate": 0.01
           }
         ],
         "expenses": [
@@ -122,6 +216,14 @@
             "name": "Living",
             "annualAmount": 40000,
             "startAge": 37,
+            "inflationRate": 0.02,
+            "endAge": 47
+          },
+          {
+            "id": "expense-184ed09a-4bba-4e81-81ff-b43035cb2078",
+            "name": "Better Living",
+            "annualAmount": 65000,
+            "startAge": 47,
             "inflationRate": 0.02
           }
         ],
@@ -143,22 +245,43 @@
   ],
   "scenarios": [
     {
-      "id": "sample",
-      "name": "Golden sample",
+      "id": "332a1e00-ae84-4bd6-ace1-b4998474d97c",
+      "name": "Stop working at 45",
       "basePlanId": "6fb851fd-8acb-4d4d-88a4-211a492dc7de",
       "simMode": "deterministic",
+      "benefits": {
+        "cpp": false,
+        "oas": false,
+        "gis": false
+      },
+      "payroll": {
+        "cpp": false,
+        "ei": false,
+        "cppOptOut65to69": false
+      },
+      "withdrawalStrategy": "tax-minimizing",
       "overrides": {
-        "retirementAge": 65,
-        "returnAssumptions": {
-          "equity": 0.04,
-          "bond": 0.02,
-          "cash": 0.01
-        },
-        "withdrawalOrder": [
-          "tfsa",
-          "nonreg",
-          "rrsp"
-        ]
+        "retirementAge": 45
+      }
+    },
+    {
+      "id": "2bab50e2-3f0f-49c1-ac0a-131bbf5f0fd1",
+      "name": "Stop working at 46",
+      "basePlanId": "6fb851fd-8acb-4d4d-88a4-211a492dc7de",
+      "simMode": "deterministic",
+      "benefits": {
+        "cpp": false,
+        "oas": false,
+        "gis": false
+      },
+      "payroll": {
+        "cpp": false,
+        "ei": false,
+        "cppOptOut65to69": false
+      },
+      "withdrawalStrategy": "tax-minimizing",
+      "overrides": {
+        "retirementAge": 46
       }
     }
   ]

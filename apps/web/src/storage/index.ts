@@ -5,4 +5,10 @@ export { buildPlanFile, parsePlanFile, planFileToText, workspaceToText } from ".
 export { storage, startFresh, createStorageProvider, DB_NAME, DB_VERSION } from "./db";
 export type { LoadOutcome, RecoveryOutcome, LoadResult, StorageProvider, RowDb } from "./core";
 export { createMemoryStorageProvider } from "./memory";
-export { useAutosave, type AutosaveStatus, type AutosaveOptions, type AutosaveResult } from "./useAutosave";
+export {
+  suspendAutosave,
+  useAutosave,
+  type AutosaveStatus,
+  type AutosaveOptions,
+  type AutosaveResult,
+} from "./useAutosave";

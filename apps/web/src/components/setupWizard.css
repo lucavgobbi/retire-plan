@@ -1,0 +1,262 @@
+.app-setup-actions,
+.sample-plan-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-setup-actions .settings-button {
+  margin-left: 0;
+}
+
+.sample-plan-banner {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+body:has(.setup-wizard[open]) {
+  overflow: hidden;
+}
+
+.setup-wizard[open] {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: min(46rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgb(23 43 38 / 25%);
+}
+
+.setup-wizard::backdrop {
+  background: rgb(23 43 38 / 45%);
+}
+
+.setup-wizard-header,
+.setup-wizard-footer {
+  flex: none;
+  padding: 1rem 1.4rem;
+}
+
+.setup-wizard-header {
+  border-bottom: 1px solid var(--border);
+}
+
+.setup-wizard-header h2,
+.setup-wizard-progress,
+.setup-wizard-saving {
+  margin: 0;
+}
+
+.setup-wizard-header > p,
+.setup-wizard .plan-help {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.setup-wizard-progress {
+  font-size: 0.82rem;
+  font-weight: 700;
+  width: fit-content;
+}
+
+.setup-progress-bar {
+  display: block;
+  width: 100%;
+  height: 0.55rem;
+  margin-top: 0.5rem;
+  accent-color: var(--accent);
+}
+
+.setup-question {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.3rem, 4vw, 1.75rem);
+  line-height: 1.2;
+}
+
+.setup-lead {
+  color: var(--muted);
+  line-height: 1.5;
+  margin: 0 0 1rem;
+}
+
+.setup-questions {
+  display: grid;
+  gap: 1rem;
+}
+
+.setup-questions > .setup-lead {
+  margin: 0;
+}
+
+.setup-field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.setup-field label,
+.setup-field > span {
+  font-weight: 700;
+}
+
+.setup-field p,
+.setup-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.setup-field input,
+.setup-field select {
+  width: min(100%, 24rem);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.setup-add-answer,
+.setup-note + .setup-quick-entry,
+.setup-note + .setup-add-answer {
+  margin-top: 0.75rem;
+}
+
+.setup-quick-entry,
+.setup-review {
+  padding: 1rem;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.setup-entry-actions,
+.setup-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1rem;
+}
+
+.setup-review {
+  margin: 0;
+  justify-content: space-between;
+}
+
+.setup-review dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.setup-review dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+}
+
+.setup-details {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.setup-details > summary {
+  width: fit-content;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.setup-details[open] > summary {
+  margin-bottom: 1rem;
+}
+
+.setup-wizard-editors {
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.setup-wizard-scroll {
+  min-height: min(9rem, 35dvh);
+  padding: 1rem 1.4rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.setup-wizard .form-field > small {
+  font-weight: 400;
+}
+
+.setup-wizard .plan-panel {
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.setup-wizard .plan-panel > h2,
+.setup-wizard .plan-section-heading h2,
+.setup-wizard .base-settings-heading h2 {
+  margin-top: 0;
+  font-size: 1.2rem;
+}
+
+.setup-wizard-footer {
+  border-top: 1px solid var(--border);
+}
+
+.setup-wizard-controls,
+.setup-wizard-controls > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.setup-wizard .setup-wizard-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+  min-width: 5.5rem;
+}
+
+.setup-wizard .setup-wizard-primary:hover:not(:disabled) {
+  background: #173e34;
+}
+
+.setup-wizard-saving {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 600px) {
+  .app-shell .app-header {
+    flex-wrap: wrap;
+    gap: 0.65rem;
+  }
+
+  .app-setup-actions {
+    margin-left: auto;
+  }
+
+  .setup-wizard[open] {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .setup-wizard-header,
+  .setup-wizard-scroll,
+  .setup-wizard-footer {
+    padding: 0.8rem;
+  }
+}
+
+@media print {
+  .setup-wizard[open],
+  .app-setup-actions {
+    display: none;
+  }
+}

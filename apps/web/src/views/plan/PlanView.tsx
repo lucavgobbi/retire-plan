@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import type {
   AccountPlan,
   AssetPlan,
@@ -18,11 +18,37 @@ import "./planView.css";
 
 type Tab = "Profile" | "Accounts" | "Assets & debts" | "Income" | "Expenses" | "Savings";
 const TABS: Tab[] = ["Profile", "Accounts", "Assets & debts", "Income", "Expenses", "Savings"];
+const SetupStepContext = createContext(false);
 
 function makeId(prefix: string): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? `${prefix}-${crypto.randomUUID()}`
     : `${prefix}-${Date.now()}`;
+}
+
+function PlanField({
+  label,
+  optional,
+  help,
+  children,
+}: {
+  label: string;
+  optional?: boolean;
+  help?: string;
+  children: (accessibility: { "aria-labelledby"?: string; "aria-describedby"?: string }) => ReactNode;
+}) {
+  const id = useId();
+  const description = useContext(SetupStepContext) ? help : undefined;
+  return (
+    <label className="plan-field">
+      <span className="field-label" id={id}>
+        {label}
+        {optional && <span className="plan-optional"> · optional</span>}
+      </span>
+      {children(description ? { "aria-labelledby": id, "aria-describedby": `${id}-help` } : {})}
+      {description && <small id={`${id}-help`}>{description}</small>}
+    </label>
+  );
 }
 
 function TextInput({
@@ -34,6 +60,7 @@ function TextInput({
   optional = false,
   group = true,
   keepInvalidDraft = false,
+  help,
 }: {
   label: string;
   value: string;
@@ -43,22 +70,23 @@ function TextInput({
   optional?: boolean;
   group?: boolean;
   keepInvalidDraft?: boolean;
+  help?: string;
 }) {
+  const inSetup = useContext(SetupStepContext);
   return (
-    <label className="plan-field">
-      <span className="field-label">
-        {label}
-        {optional && <span className="plan-optional"> · optional</span>}
-      </span>
-      <NumberTextInput
-        step={step ?? "any"}
-        min={min}
-        group={group}
-        keepInvalidDraft={keepInvalidDraft}
-        value={value}
-        onChange={onChange}
-      />
-    </label>
+    <PlanField label={label} optional={optional} help={help}>
+      {(accessibility) => (
+        <NumberTextInput
+          {...accessibility}
+          step={step ?? "any"}
+          min={min}
+          group={group}
+          keepInvalidDraft={keepInvalidDraft || inSetup}
+          value={value}
+          onChange={onChange}
+        />
+      )}
+    </PlanField>
   );
 }
 
@@ -76,18 +104,17 @@ function TextField({
   optional?: boolean;
 }) {
   return (
-    <label className="plan-field">
-      <span className="field-label">
-        {label}
-        {optional && <span className="plan-optional"> · optional</span>}
-      </span>
-      <input
-        type="text"
-        value={value}
-        placeholder={placeholder}
-        onChange={(event) => onChange(event.currentTarget.value)}
-      />
-    </label>
+    <PlanField label={label} optional={optional} help={optional ? "Leave blank to use the default label." : undefined}>
+      {(accessibility) => (
+        <input
+          {...accessibility}
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          onChange={(event) => onChange(event.currentTarget.value)}
+        />
+      )}
+    </PlanField>
   );
 }
 
@@ -97,24 +124,27 @@ function SelectField<T extends string>({
   choices,
   onChange,
   labels,
+  help,
 }: {
   label: string;
   value: T;
   choices: readonly T[];
   onChange: (value: T) => void;
   labels?: Record<T, string>;
+  help?: string;
 }) {
   return (
-    <label className="plan-field">
-      <span className="field-label">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.currentTarget.value as T)}>
-        {choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {labels?.[choice] ?? choice}
-          </option>
-        ))}
-      </select>
-    </label>
+    <PlanField label={label} help={help}>
+      {(accessibility) => (
+        <select {...accessibility} value={value} onChange={(event) => onChange(event.currentTarget.value as T)}>
+          {choices.map((choice) => (
+            <option key={choice} value={choice}>
+              {labels?.[choice] ?? choice}
+            </option>
+          ))}
+        </select>
+      )}
+    </PlanField>
   );
 }
 
@@ -148,10 +178,10 @@ function optionalInteger(raw: string, label: string, errors: string[], minimum?:
   return requiredInteger(raw, label, errors, minimum);
 }
 
-function ErrorList({ errors }: { errors: string[] }) {
+function ErrorList({ errors, blocksSetup = true }: { errors: string[]; blocksSetup?: boolean }) {
   if (!errors.length) return null;
   return (
-    <div className="plan-errors" role="alert">
+    <div className="plan-errors" data-invalid-draft={blocksSetup || undefined} role="alert" tabIndex={-1}>
       {errors.map((error) => (
         <p key={error}>{error}</p>
       ))}
@@ -164,19 +194,30 @@ function ItemForm({
   title,
   children,
   errors,
+  hasInvalidEdits,
   onRemove,
   onClose,
 }: {
   title: string;
   children: ReactNode;
   errors: string[];
+  hasInvalidEdits: boolean;
   onRemove?: () => void;
   onClose: () => void;
 }) {
+  const inSetup = useContext(SetupStepContext);
   return (
-    <InlineEditorPanel title={title} className="plan-item-form" onClose={onClose} onRemove={onRemove}>
-      <div className="plan-fields">{children}</div>
-      <ErrorList errors={errors} />
+    <InlineEditorPanel
+      title={title}
+      className="plan-item-form"
+      onClose={inSetup && hasInvalidEdits ? undefined : onClose}
+      onRemove={onRemove}
+    >
+      <div className="plan-fields">
+        {children}
+        {(!inSetup || hasInvalidEdits) && <ApplyNotice errors={errors} />}
+      </div>
+      <ErrorList errors={errors} blocksSetup={hasInvalidEdits} />
     </InlineEditorPanel>
   );
 }
@@ -258,7 +299,7 @@ function useAutoApplyForm<TDraft extends object, TItem extends object>(
   toDraft: (item: TItem) => TDraft,
   readDraft: (draft: TDraft) => { errors: string[]; item: TItem },
   onApply: (item: TItem) => void,
-): { draft: TDraft; change: (patch: Partial<TDraft>) => void; errors: string[] } {
+): { draft: TDraft; change: (patch: Partial<TDraft>) => void; errors: string[]; hasInvalidEdits: boolean } {
   const [draft, setDraft] = useState(() => toDraft(stored));
   const lastApplied = useRef<TDraft>(toDraft(stored));
   const refresh = useRef(toDraft);
@@ -283,14 +324,19 @@ function useAutoApplyForm<TDraft extends object, TItem extends object>(
       onApply(parsed.item);
     }
   };
-  return { draft, change, errors: readDraft(draft).errors };
+  const { errors } = readDraft(draft);
+  const hasInvalidEdits = errors.length > 0 && JSON.stringify(draft) !== JSON.stringify(lastApplied.current);
+  return { draft, change, errors, hasInvalidEdits };
 }
 
 /** Only invalid drafts surface a notice: the actionable "not applied" warning. */
 function ApplyNotice({ errors }: { errors: string[] }) {
+  const inSetup = useContext(SetupStepContext);
   return errors.length > 0 ? (
     <p className="draft-notice" role="status">
-      These edits are not applied. Fix the errors to update the plan; the last valid values are kept.
+      {inSetup
+        ? "Fix the indicated fields to keep these edits."
+        : "These edits are not applied. Fix the errors to update the plan; the last valid values are kept."}
     </p>
   ) : null;
 }
@@ -400,17 +446,19 @@ function AccountForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(account, accountDraft, readAccountDraft, onApply);
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(account, accountDraft, readAccountDraft, onApply);
   return (
     <ItemForm
       title={draft.name.trim() || (draft.type === "cash" ? "Cash account" : `${ACCOUNT_LABELS[draft.type]} account`)}
       errors={errors}
+      hasInvalidEdits={hasInvalidEdits}
       onRemove={onRemove}
       onClose={onClose}
     >
       <TextField label="Name" value={draft.name} onChange={(name) => change({ name })} optional />
       <SelectField
         label="Account type"
+        help="Choose the account’s tax treatment or a cash account with fixed interest."
         value={draft.type}
         choices={["tfsa", "rrsp", "nonreg", "cash"] as const}
         labels={ACCOUNT_LABELS}
@@ -426,6 +474,7 @@ function AccountForm({
       />
       <TextInput
         label="Current balance ($)"
+        help="Enter the current balance in CAD."
         value={draft.balance}
         min="0"
         onChange={(balance) => change({ balance })}
@@ -433,6 +482,7 @@ function AccountForm({
       {draft.type === "cash" ? (
         <TextInput
           label="Annual interest rate (%)"
+          help="Enter the fixed rate this cash account earns each year."
           value={draft.interestRate}
           min="0"
           onChange={(interestRate) => change({ interestRate })}
@@ -442,18 +492,36 @@ function AccountForm({
           {draft.type === "nonreg" && (
             <TextInput
               label="ACB / book value ($)"
+              help="Enter the adjusted cost base in CAD. Blank uses the current balance."
               value={draft.bookValue}
               min="0"
               optional
               onChange={(bookValue) => change({ bookValue })}
             />
           )}
-          <TextInput label="Equity (%)" value={draft.equity} min="0" onChange={(equity) => change({ equity })} />
-          <TextInput label="Bonds (%)" value={draft.bond} min="0" onChange={(bond) => change({ bond })} />
-          <TextInput label="Cash (%)" value={draft.cash} min="0" onChange={(cash) => change({ cash })} />
+          <TextInput
+            label="Equity (%)"
+            help="Share invested in stocks. The three allocations must total 100%."
+            value={draft.equity}
+            min="0"
+            onChange={(equity) => change({ equity })}
+          />
+          <TextInput
+            label="Bonds (%)"
+            help="Share invested in bonds."
+            value={draft.bond}
+            min="0"
+            onChange={(bond) => change({ bond })}
+          />
+          <TextInput
+            label="Cash (%)"
+            help="Share held as cash inside this investment account."
+            value={draft.cash}
+            min="0"
+            onChange={(cash) => change({ cash })}
+          />
         </>
       )}
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -538,20 +606,35 @@ function AssetForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(asset, assetDraft, readAssetDraft, onApply);
+  const inSetup = useContext(SetupStepContext);
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(asset, assetDraft, readAssetDraft, onApply);
   return (
-    <ItemForm title={draft.name || "Asset"} errors={errors} onRemove={onRemove} onClose={onClose}>
+    <ItemForm
+      title={draft.name || "Asset"}
+      errors={errors}
+      hasInvalidEdits={hasInvalidEdits}
+      onRemove={onRemove}
+      onClose={onClose}
+    >
       <SelectField
         label="Asset kind"
+        help="Choose primary home for a principal residence, or other for a different asset."
         value={draft.kind}
         choices={["primary-home", "other"] as const}
         labels={ASSET_KIND_LABELS}
         onChange={(kind) => change({ kind })}
       />
       <TextField label="Name" value={draft.name} onChange={(name) => change({ name })} optional />
-      <TextInput label="Current value ($)" value={draft.value} min="0" onChange={(value) => change({ value })} />
+      <TextInput
+        label="Current value ($)"
+        help="Enter today’s market value in CAD."
+        value={draft.value}
+        min="0"
+        onChange={(value) => change({ value })}
+      />
       <TextInput
         label="Annual appreciation (%)"
+        help="Expected change in value each year. Use a negative rate for depreciation."
         value={draft.appreciationRate}
         onChange={(appreciationRate) => change({ appreciationRate })}
       />
@@ -563,10 +646,12 @@ function AssetForm({
         />
         Plan a sale event
       </label>
+      {inSetup && <p className="plan-help">Leave unchecked to hold this asset throughout the projection.</p>}
       {draft.hasSale && (
         <>
           <TextInput
             label="Sale age"
+            help="Your age in the calendar year you expect to sell."
             value={draft.saleAge}
             min="1"
             step="1"
@@ -574,13 +659,13 @@ function AssetForm({
           />
           <TextInput
             label="Sale costs (%)"
+            help="Share of the sale price used for fees and other selling costs."
             value={draft.saleCosts}
             min="0"
             onChange={(saleCosts) => change({ saleCosts })}
           />
         </>
       )}
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -654,24 +739,33 @@ function DebtForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(debt, debtDraft, readDebtDraft, onApply);
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(debt, debtDraft, readDebtDraft, onApply);
   return (
-    <ItemForm title="Mortgage" errors={errors} onRemove={onRemove} onClose={onClose}>
-      <TextInput label="Annual interest rate (%)" value={draft.rate} min="0" onChange={(rate) => change({ rate })} />
+    <ItemForm title="Mortgage" errors={errors} hasInvalidEdits={hasInvalidEdits} onRemove={onRemove} onClose={onClose}>
+      <TextInput
+        label="Annual interest rate (%)"
+        help="Enter the annual mortgage rate from your agreement."
+        value={draft.rate}
+        min="0"
+        onChange={(rate) => change({ rate })}
+      />
       <TextInput
         label="Mortgage balance ($)"
+        help="Enter the outstanding principal in CAD."
         value={draft.balance}
         min="0"
         onChange={(balance) => change({ balance })}
       />
       <TextInput
         label="Payment ($)"
+        help="Enter the CAD amount of each payment at the selected frequency."
         value={draft.monthlyPayment}
         min="0"
         onChange={(monthlyPayment) => change({ monthlyPayment })}
       />
       <SelectField
         label="Payment frequency"
+        help="Choose how often you make the payment shown above."
         value={draft.paymentFrequency ?? "monthly"}
         choices={["monthly", "biweekly", "weekly"] as const}
         labels={FREQUENCY_LABELS}
@@ -679,6 +773,7 @@ function DebtForm({
       />
       <TextInput
         label="Term (years)"
+        help="Enter the mortgage term in whole years."
         value={draft.termYears}
         min="1"
         step="1"
@@ -686,12 +781,12 @@ function DebtForm({
       />
       <TextInput
         label="Amortization (years)"
+        help="Enter the repayment period in whole years."
         value={draft.amortizationYears}
         min="1"
         step="1"
         onChange={(amortizationYears) => change({ amortizationYears })}
       />
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -776,6 +871,7 @@ function EmploymentContributionFields({
         <>
           <SelectField
             label="Destination RRSP account"
+            help="Choose the RRSP that receives both deposits."
             value={setup.accountId}
             choices={["", ...(missing ? [setup.accountId] : []), ...accountIds]}
             labels={Object.fromEntries([
@@ -792,6 +888,7 @@ function EmploymentContributionFields({
           )}
           <SelectField
             label="Personal contribution type"
+            help="Choose a fixed annual amount or a percentage of base salary."
             value={setup.personalMode}
             choices={["fixed", "salary-percent"] as const}
             labels={CONTRIBUTION_MODES}
@@ -803,6 +900,7 @@ function EmploymentContributionFields({
                 ? "Personal contribution ($ per year)"
                 : "Personal contribution (% of base salary)"
             }
+            help="Enter CAD per year or a percentage of base salary, as selected."
             value={setup.personalValue}
             min="0"
             keepInvalidDraft
@@ -810,6 +908,7 @@ function EmploymentContributionFields({
           />
           <SelectField
             label="Company contribution type"
+            help="Choose a personal contribution match, fixed amount, or salary percentage."
             value={setup.companyMode}
             choices={["match", "fixed", "salary-percent"] as const}
             labels={CONTRIBUTION_MODES}
@@ -825,6 +924,7 @@ function EmploymentContributionFields({
                   ? "Company contribution ($ per year)"
                   : "Company contribution (% of base salary)"
             }
+            help="Enter CAD per year, a salary percentage, or the share of your deposit the company matches."
             value={setup.companyValue}
             min="0"
             keepInvalidDraft
@@ -983,7 +1083,7 @@ function IncomeForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(
     income,
     incomeDraft,
     (draft) => readIncomeDraft(draft, rrspAccounts),
@@ -993,12 +1093,14 @@ function IncomeForm({
     <ItemForm
       title={draft.name.trim() || INCOME_LABELS[draft.kind]}
       errors={errors}
+      hasInvalidEdits={hasInvalidEdits}
       onRemove={onRemove}
       onClose={onClose}
     >
       <TextField label="Name" value={draft.name} onChange={(name) => change({ name })} optional />
       <SelectField
         label="Income type"
+        help="Choose salary, CPP, OAS, or other taxable income."
         value={draft.kind}
         choices={["employment", "cpp", "oas", "other"] as const}
         labels={INCOME_LABELS}
@@ -1018,12 +1120,14 @@ function IncomeForm({
       />
       <TextInput
         label="Annual amount ($)"
+        help="Enter the full-year amount in CAD at the starting age."
         value={draft.annualAmount}
         min="0"
         onChange={(annualAmount) => change({ annualAmount })}
       />
       <TextInput
         label="Start age"
+        help="Your age in the first year this amount applies."
         value={draft.startAge}
         min="1"
         step="1"
@@ -1051,6 +1155,7 @@ function IncomeForm({
       ) : (
         <TextInput
           label="End age"
+          help="Your age in the last year this amount applies. Blank continues through the projection."
           value={draft.endAge}
           min="1"
           step="1"
@@ -1060,6 +1165,7 @@ function IncomeForm({
       )}
       <TextInput
         label="Annual raise / indexing (%)"
+        help="Annual change in this income after its first year."
         value={draft.raiseRate}
         onChange={(raiseRate) => change({ raiseRate })}
       />
@@ -1067,6 +1173,7 @@ function IncomeForm({
         <>
           <TextInput
             label="Annual bonus (%)"
+            help="Share of base salary paid as a yearly bonus. Blank means no bonus."
             value={draft.bonusRate}
             min="0"
             optional
@@ -1081,7 +1188,6 @@ function IncomeForm({
           />
         </>
       )}
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -1128,7 +1234,7 @@ function readExpenseDraft(draft: ExpenseDraft): { errors: string[]; item: Expens
       name: draft.name.trim() === "" ? undefined : draft.name.trim(),
       annualAmount,
       startAge,
-      ...(endAge === undefined ? {} : { endAge }),
+      endAge,
       inflationRate,
     },
   };
@@ -1144,18 +1250,26 @@ function ExpenseForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(expense, expenseDraft, readExpenseDraft, onApply);
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(expense, expenseDraft, readExpenseDraft, onApply);
   return (
-    <ItemForm title={draft.name || "Expense"} errors={errors} onRemove={onRemove} onClose={onClose}>
+    <ItemForm
+      title={draft.name || "Expense"}
+      errors={errors}
+      hasInvalidEdits={hasInvalidEdits}
+      onRemove={onRemove}
+      onClose={onClose}
+    >
       <TextField label="Name" value={draft.name} onChange={(name) => change({ name })} optional />
       <TextInput
         label="Annual amount ($)"
+        help="Enter the full-year spending in CAD at the starting age."
         value={draft.annualAmount}
         min="0"
         onChange={(annualAmount) => change({ annualAmount })}
       />
       <TextInput
         label="Start age"
+        help="Your age in the first year this amount applies."
         value={draft.startAge}
         min="1"
         step="1"
@@ -1163,6 +1277,7 @@ function ExpenseForm({
       />
       <TextInput
         label="End age"
+        help="Your age in the last year this amount applies. Blank continues through the projection."
         value={draft.endAge}
         min="1"
         step="1"
@@ -1171,10 +1286,10 @@ function ExpenseForm({
       />
       <TextInput
         label="Annual inflation (%)"
+        help="Annual change in this expense after its first year."
         value={draft.inflationRate}
         onChange={(inflationRate) => change({ inflationRate })}
       />
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -1220,9 +1335,9 @@ function readSavingsDraft(draft: SavingsDraft): { errors: string[]; item: Saving
       id: draft.id,
       priority,
       target: draft.target,
-      ...(perYearCap === undefined ? {} : { perYearCap }),
-      ...(untilAge === undefined ? {} : { untilAge }),
-      ...(matchRate === undefined ? {} : { matchRate }),
+      perYearCap,
+      untilAge,
+      matchRate,
     },
   };
 }
@@ -1237,12 +1352,25 @@ function SavingsForm({
   onRemove: () => void;
   onClose: () => void;
 }) {
-  const { draft, change, errors } = useAutoApplyForm(step, savingsDraft, readSavingsDraft, onApply);
+  const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(step, savingsDraft, readSavingsDraft, onApply);
   return (
-    <ItemForm title={`Priority ${draft.priority}`} errors={errors} onRemove={onRemove} onClose={onClose}>
-      <TextInput label="Priority" value={draft.priority} min="1" onChange={(priority) => change({ priority })} />
+    <ItemForm
+      title={`Priority ${draft.priority}`}
+      errors={errors}
+      hasInvalidEdits={hasInvalidEdits}
+      onRemove={onRemove}
+      onClose={onClose}
+    >
+      <TextInput
+        label="Priority"
+        help="Lower numbers receive surplus first."
+        value={draft.priority}
+        min="1"
+        onChange={(priority) => change({ priority })}
+      />
       <SelectField
         label="Savings target"
+        help="Choose where to send available surplus."
         value={draft.target}
         choices={
           step.target === "rrsp-match"
@@ -1254,6 +1382,7 @@ function SavingsForm({
       />
       <TextInput
         label="Annual cap ($)"
+        help="Maximum CAD directed here each year. Blank means no additional cap."
         value={draft.perYearCap}
         min="0"
         optional
@@ -1261,6 +1390,7 @@ function SavingsForm({
       />
       <TextInput
         label="Active through age"
+        help="Last age this savings rule applies. Blank keeps it active through the projection."
         value={draft.untilAge}
         min="1"
         step="1"
@@ -1271,6 +1401,7 @@ function SavingsForm({
         <>
           <TextInput
             label="Employer match (%)"
+            help="Legacy company match as a share of the personal contribution."
             value={draft.matchRate}
             min="0"
             onChange={(matchRate) => change({ matchRate })}
@@ -1282,7 +1413,6 @@ function SavingsForm({
           </p>
         </>
       )}
-      <ApplyNotice errors={errors} />
     </ItemForm>
   );
 }
@@ -1304,6 +1434,7 @@ function addFromDraft<TDraft extends object, TItem extends { id: string }>(
 }
 
 function ProfileEditor() {
+  const id = useId();
   const {
     workspace,
     dispatch,
@@ -1348,8 +1479,8 @@ function ProfileEditor() {
       ? calculateCurrentAge(Number(draft.birthYear), calendarYear)
       : null;
   return (
-    <section className="plan-panel" aria-labelledby="profile-title">
-      <h2 id="profile-title">Profile and projection</h2>
+    <section className="plan-panel" aria-labelledby={id}>
+      <h2 id={id}>Profile and projection</h2>
       <p className="plan-help">
         Set the starting point and the last age to project. Valid edits apply automatically. Province is Ontario in this
         version.
@@ -1371,9 +1502,9 @@ function ProfileEditor() {
               aria-label="Current age"
               readOnly
               value={previewAge !== null && previewAge > 0 ? previewAge : ""}
-              aria-describedby="current-age-help"
+              aria-describedby={`${id}-current-age-help`}
             />
-            <small id="current-age-help">Age reached in {calendarYear}, calculated from birth year.</small>
+            <small id={`${id}-current-age-help`}>Age reached in {calendarYear}, calculated from birth year.</small>
           </label>
           <TextInput
             label="Projection end age"
@@ -1392,14 +1523,14 @@ function ProfileEditor() {
             <span className="field-label">Retirement age</span>
             <NumberTextInput
               aria-label="Retirement age"
-              aria-describedby="retirement-age-help"
+              aria-describedby={`${id}-retirement-age-help`}
               value={retirement.draft.retirementAge}
               step="1"
               min="1"
               group={false}
               onChange={(retirementAge) => retirement.change({ retirementAge })}
             />
-            <small id="retirement-age-help">
+            <small id={`${id}-retirement-age-help`}>
               Updates the base projection. Salary set to “Until retirement” ends the year before this age. Fixed end
               ages stay as entered.
             </small>
@@ -1660,21 +1791,16 @@ function AccountsEditor() {
   );
 }
 
-function AssetsDebtsEditor() {
+function AssetsEditor() {
   const { workspace, dispatch } = useWorkspace();
-  const { assets, debts } = workspace.plan;
+  const { assets } = workspace.plan;
   const assetEditors = useInlineEditors();
-  const debtEditors = useInlineEditors();
   const addAsset = () => {
     const id = addFromDraft(dispatch, "assets", newAssetDraft(), readAssetDraft);
     if (id) assetEditors.open(id);
   };
-  const addDebt = () => {
-    const id = addFromDraft(dispatch, "debts", newDebtDraft(), readDebtDraft);
-    if (id) debtEditors.open(id);
-  };
   return (
-    <section className="plan-panel">
+    <>
       <div className="plan-section-heading">
         <div>
           <h2>Assets</h2>
@@ -1702,7 +1828,21 @@ function AssetsDebtsEditor() {
         </div>
       ))}
       {!assets.length && <p className="plan-empty">No assets yet.</p>}
-      <div className="plan-section-heading plan-subsection">
+    </>
+  );
+}
+
+function DebtsEditor({ subsection = false }: { subsection?: boolean }) {
+  const { workspace, dispatch } = useWorkspace();
+  const { debts } = workspace.plan;
+  const debtEditors = useInlineEditors();
+  const addDebt = () => {
+    const id = addFromDraft(dispatch, "debts", newDebtDraft(), readDebtDraft);
+    if (id) debtEditors.open(id);
+  };
+  return (
+    <>
+      <div className={subsection ? "plan-section-heading plan-subsection" : "plan-section-heading"}>
         <div>
           <h2>Debts</h2>
           <p>Mortgage rate, term, amortization, and payment.</p>
@@ -1729,7 +1869,33 @@ function AssetsDebtsEditor() {
         </div>
       ))}
       {!debts.length && <p className="plan-empty">No mortgage added.</p>}
+    </>
+  );
+}
+
+const setupEditors = {
+  Accounts: AccountsEditor,
+  Assets: () => (
+    <section className="plan-panel">
+      <AssetsEditor />
     </section>
+  ),
+  Debts: () => (
+    <section className="plan-panel">
+      <DebtsEditor />
+    </section>
+  ),
+  Income: IncomesEditor,
+  Expenses: ExpensesEditor,
+  Savings: SavingsEditor,
+};
+
+export function SetupPlanEditor({ step }: { step: keyof typeof setupEditors }) {
+  const Editor = setupEditors[step];
+  return (
+    <SetupStepContext.Provider value={true}>
+      <Editor />
+    </SetupStepContext.Provider>
   );
 }
 
@@ -1773,7 +1939,12 @@ export function PlanView() {
       >
         {activeTab === "Profile" && <ProfileEditor />}
         {activeTab === "Accounts" && <AccountsEditor />}
-        {activeTab === "Assets & debts" && <AssetsDebtsEditor />}
+        {activeTab === "Assets & debts" && (
+          <section className="plan-panel">
+            <AssetsEditor />
+            <DebtsEditor subsection />
+          </section>
+        )}
         {activeTab === "Income" && <IncomesEditor />}
         {activeTab === "Expenses" && <ExpensesEditor />}
         {activeTab === "Savings" && <SavingsEditor />}

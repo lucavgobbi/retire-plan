@@ -19,6 +19,7 @@ type ItemAction = {
 
 export type Action =
   | { type: "plan/setProfile"; patch: Partial<Plan["profile"]>; calendarYear?: number }
+  | { type: "plan/applySetup"; plan: Plan; baseScenario: ScenarioBase }
   | ItemAction
   | { type: "plan/removeItem"; section: SectionKey; id: string }
   | { type: "scenario/add" | "scenario/update" | "scenario/remove"; delta: ScenarioDelta }
