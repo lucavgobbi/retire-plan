@@ -3,7 +3,8 @@ const TABBABLE = "button, input, select, textarea, a[href], summary, [tabindex='
 /** Visible, enabled controls inside `container` that a Tab press can land on, in DOM order. */
 export function tabbableElements(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(TABBABLE)).filter((element) => {
-    if (element.matches(":disabled, input[type='hidden'], [tabindex='-1']") || element.closest("[hidden]")) return false;
+    if (element.matches(":disabled, input[type='hidden'], [tabindex='-1']") || element.closest("[hidden]"))
+      return false;
     for (
       let details = element.closest("details");
       details;
