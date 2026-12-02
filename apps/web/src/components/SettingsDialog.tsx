@@ -8,15 +8,19 @@ import "../settingsDialog.css";
 /** Modal settings dialog: plan file controls plus base projection settings. */
 export function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     panelRef.current?.focus();
+  }, []);
+  useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
       else if (panelRef.current) trapTab(event, panelRef.current);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
   return (
     <div className="dialog-overlay settings-dialog-overlay" onClick={onClose}>
       <div
