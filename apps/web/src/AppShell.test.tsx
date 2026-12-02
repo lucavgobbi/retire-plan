@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import App, { AppShell } from "./App";
 import { StoreProvider, useRuns } from "./store/api";
@@ -193,7 +193,6 @@ describe("local workspace integration", () => {
     );
     expect(screen.getByRole("region", { name: "Resolved scenario assumptions" }).textContent).toContain("Age 62");
     expect(JSON.parse(screen.getByTestId("run-records").textContent ?? "[]")).toHaveLength(2);
-    // Running a comparison keeps the user on Compare.
     expect(screen.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("button", { name: "Projection" }).getAttribute("aria-current")).toBeNull();
   });
@@ -338,6 +337,31 @@ describe("local workspace integration", () => {
     await waitFor(() => expect(document.querySelector(".run-stamp")?.textContent).toContain("Early retirement"));
     expect((screen.getByRole("combobox", { name: /scenario to run/i }) as HTMLSelectElement).value).toBe("early");
     expect((screen.getByRole("combobox", { name: /scenario to run/i }) as HTMLSelectElement).disabled).toBe(false);
+  });
+
+  it("keeps the user on Compare when a projection completes while they are there", async () => {
+    let finish: (() => void) | undefined;
+    const emptyOutcome: RunOutcome = { result: { years: [], summary: { success: true, finalNetWorth: 0 } } };
+    const simulationRunner: SimulationRunner = () =>
+      new Promise<RunOutcome>((resolve) => {
+        finish = () => resolve(emptyOutcome);
+      });
+    render(
+      <StoreProvider initialWorkspace={makeSampleWorkspace()} simulationRunner={simulationRunner}>
+        <AppShell />
+      </StoreProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Projection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compare" }));
+    finish!();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page"),
+    );
+    // Let the completed run's effects flush before asserting the route did not move.
+    await act(async () => {});
+    expect(screen.getByRole("button", { name: "Compare" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.getByRole("button", { name: "Projection" }).getAttribute("aria-current")).toBeNull();
   });
 
   it("hides routine save confirmation while edits still persist without draft gating", async () => {

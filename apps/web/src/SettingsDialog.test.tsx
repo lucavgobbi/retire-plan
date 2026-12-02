@@ -58,6 +58,16 @@ describe("settings dialog", () => {
     expect((within(dialog).getByLabelText("Base retirement age") as HTMLInputElement).value).toBe("63");
   });
 
+  it("keeps focus in an input while editing settings re-renders the shell", () => {
+    renderShell();
+    const dialog = openSettings();
+    const age = within(dialog).getByLabelText("Base retirement age") as HTMLInputElement;
+    age.focus();
+    fireEvent.change(age, { target: { value: "63" } });
+    expect(age.value).toBe("63");
+    expect(document.activeElement).toBe(age);
+  });
+
   it("moves focus into the dialog and returns it to the gear button on close", () => {
     renderShell();
     const gear = screen.getByRole("button", { name: "Settings" });

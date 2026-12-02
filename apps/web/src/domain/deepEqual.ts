@@ -1,10 +1,18 @@
-/** Structural equality for JSON-like values; keys holding `undefined` are ignored, as in JSON.stringify. */
+/**
+ * Structural equality for plain JSON-shaped plan/scenario data (primitives, arrays, plain objects).
+ * Object keys holding `undefined` are ignored; array holes count as `undefined`. Dates and class
+ * instances are not supported. `-0` and `0` are treated as different (Object.is semantics).
+ */
 export function deepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
   if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
   if (Array.isArray(a) !== Array.isArray(b)) return false;
   if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, index) => deepEqual(item, b[index]));
+    if (a.length !== b.length) return false;
+    for (let index = 0; index < a.length; index++) {
+      if (!deepEqual(a[index], b[index])) return false;
+    }
+    return true;
   }
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
