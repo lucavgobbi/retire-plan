@@ -32,21 +32,21 @@ the plan's `cpp` / `oas` income streams.
 
 ### CPP retirement pension
 
-| Item | Value / rule |
-|---|---|
-| YBE | $3,500 (frozen) |
-| YMPE 2026 / 2027 | $74,600 / $76,700 |
-| YAMPE 2026 / 2027 | $85,000 / $87,400 (about 1.14 × YMPE) |
-| Max retirement pension at 65, Jan 2026 | $1,507.65/month |
-| Contributory period | From age 18 (or Jan 1966) to the month the pension starts (latest 70) |
-| Base component | 25% × average of pensionable earnings, each year's earnings capped at the YMPE and indexed by MPEA / YMPE(year). MPEA is the average YMPE of the start year and the 4 prior years. |
-| Child-rearing drop-out (base) | Months caring for a child under 7 with low or no earnings. Applied first, only if it helps. |
-| General drop-out (base) | Lowest 17% of the remaining months, about 8 years. The period can't fall below 120 months. |
-| Months after 65 (base) | Low months after 65 can be replaced by working months after 65. Zero months after 65 are excluded when the pension is deferred. |
-| First additional (enhancement) | Years 2019 and later. Earnings up to the YMPE × phase-in factor (2019 0.15, 2020 0.30, 2021 0.50, 2022 0.75, 2023+ 1.0). Replacement is 8.33%, averaged over the best 40 years (÷ 480 months). No general drop-out. Child-rearing uses a *drop-in* instead. |
-| Second additional (CPP2) | Years 2024 and later. Earnings between the YMPE and the YAMPE. Replacement is 33.33%, averaged over the best 40 years. |
-| Start-age adjustment | −0.6%/month before 65 (−36% at 60); +0.7%/month after 65 (+42% at 70) |
-| After start | Indexed to CPI every January. A Post-Retirement Benefit is earned if the person keeps contributing. |
+| Item                                   | Value / rule                                                                                                                                                                                                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| YBE                                    | $3,500 (frozen)                                                                                                                                                                                                                                             |
+| YMPE 2026 / 2027                       | $74,600 / $76,700                                                                                                                                                                                                                                           |
+| YAMPE 2026 / 2027                      | $85,000 / $87,400 (about 1.14 × YMPE)                                                                                                                                                                                                                       |
+| Max retirement pension at 65, Jan 2026 | $1,507.65/month                                                                                                                                                                                                                                             |
+| Contributory period                    | From age 18 (or Jan 1966) to the month the pension starts (latest 70)                                                                                                                                                                                       |
+| Base component                         | 25% × average of pensionable earnings, each year's earnings capped at the YMPE and indexed by MPEA / YMPE(year). MPEA is the average YMPE of the start year and the 4 prior years.                                                                          |
+| Child-rearing drop-out (base)          | Months caring for a child under 7 with low or no earnings. Applied first, only if it helps.                                                                                                                                                                 |
+| General drop-out (base)                | Lowest 17% of the remaining months, about 8 years. The period can't fall below 120 months.                                                                                                                                                                  |
+| Months after 65 (base)                 | Low months after 65 can be replaced by working months after 65. Zero months after 65 are excluded when the pension is deferred.                                                                                                                             |
+| First additional (enhancement)         | Years 2019 and later. Earnings up to the YMPE × phase-in factor (2019 0.15, 2020 0.30, 2021 0.50, 2022 0.75, 2023+ 1.0). Replacement is 8.33%, averaged over the best 40 years (÷ 480 months). No general drop-out. Child-rearing uses a _drop-in_ instead. |
+| Second additional (CPP2)               | Years 2024 and later. Earnings between the YMPE and the YAMPE. Replacement is 33.33%, averaged over the best 40 years.                                                                                                                                      |
+| Start-age adjustment                   | −0.6%/month before 65 (−36% at 60); +0.7%/month after 65 (+42% at 70)                                                                                                                                                                                       |
+| After start                            | Indexed to CPI every January. A Post-Retirement Benefit is earned if the person keeps contributing.                                                                                                                                                         |
 
 The enhancement formulas (first and second additional) come from CPP Act ss. 53.3–53.6.
 Before coding, check them against the Act text, especially whether the first
@@ -55,13 +55,13 @@ $1,507.65 (see Testing).
 
 ### OAS pension
 
-| Item | Value / rule |
-|---|---|
-| Max, Oct–Dec 2026 | $762.50/month (65–74), $838.75/month (75+, the +10% at 75) |
-| Residence | Years in Canada after age 18 ÷ 40 (partial pension). At least 10 years needed if living in Canada, 20 if abroad. |
-| Deferral | +0.6%/month after 65, up to +36% at 70. No GIS while deferring. |
-| Recovery tax | 15% of net world income above the threshold. Payments from Jul 2026 to Jun 2027 use 2025 income and a $93,454 threshold. The 2026-income threshold is $95,323 (full recovery at about $155,320 for 65–74). |
-| Indexing | CPI, quarterly |
+| Item              | Value / rule                                                                                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Max, Oct–Dec 2026 | $762.50/month (65–74), $838.75/month (75+, the +10% at 75)                                                                                                                                                 |
+| Residence         | Years in Canada after age 18 ÷ 40 (partial pension). At least 10 years needed if living in Canada, 20 if abroad.                                                                                           |
+| Deferral          | +0.6%/month after 65, up to +36% at 70. No GIS while deferring.                                                                                                                                            |
+| Recovery tax      | 15% of net world income above the threshold. Payments from Jul 2026 to Jun 2027 use 2025 income and a $93,454 threshold. The 2026-income threshold is $95,323 (full recovery at about $155,320 for 65–74). |
+| Indexing          | CPI, quarterly                                                                                                                                                                                             |
 
 ## Design
 
@@ -85,22 +85,28 @@ $1,507.65 (see Testing).
 `packages/engine/src/benefits/cppEstimate.ts`
 
 ```ts
-export interface CppEarningsYear { year: number; pensionableEarnings: number }
+export interface CppEarningsYear {
+  year: number;
+  pensionableEarnings: number;
+}
 export interface CppEstimateInput {
   birthYear: number;
-  history: CppEarningsYear[];            // past years (from Statement of Contributions)
+  history: CppEarningsYear[]; // past years (from Statement of Contributions)
   futureEarnings: { untilAge: number; ratioOfYmpe: number } | { untilAge: number; annual: number };
-  childRearing?: { childBirthYear: number }[];  // primary caregiver periods, < age 7
-  startAge: number;                      // 60..70, whole years for v1
-  wageGrowth: number;                    // for projecting YMPE beyond published years
+  childRearing?: { childBirthYear: number }[]; // primary caregiver periods, < age 7
+  startAge: number; // 60..70, whole years for v1
+  wageGrowth: number; // for projecting YMPE beyond published years
 }
 export interface CppEstimate {
-  monthlyAtStart: number; annualAtStart: number;     // nominal, start-year dollars
+  monthlyAtStart: number;
+  annualAtStart: number; // nominal, start-year dollars
   monthlyTodayDollars: number;
   components: { base: number; firstAdditional: number; secondAdditional: number };
   ageFactor: number;
-  monthsCounted: number; monthsDroppedGeneral: number; monthsDroppedChildRearing: number;
-  notes: string[];                       // e.g. "fewer than 120 months, drop-out limited"
+  monthsCounted: number;
+  monthsDroppedGeneral: number;
+  monthsDroppedChildRearing: number;
+  notes: string[]; // e.g. "fewer than 120 months, drop-out limited"
 }
 export function estimateCpp(input: CppEstimateInput, data: CppOasData): CppEstimate;
 export function estimateCppAllAges(input, data): CppEstimate[]; // 60..70, for comparison
@@ -114,6 +120,7 @@ estimateOas({ birthYear, residenceYearsAt65, livingInCanada, startAge, cpi }, da
 ```
 
 Implementation notes:
+
 - Work in months internally: contributory months, then the drop-outs. Output yearly.
 - The calculation runs as a sequence of small functions: `contributoryPeriod`,
   `adjustEarnings` (MPEA indexing), `applyChildRearingDropout`, `applyGeneralDropout`,
@@ -129,14 +136,14 @@ A modal stepper built on the `SetupWizard` dialog pattern (the `trapTab` focus t
 the step title focused on change, `data-invalid-draft` gating). Steps:
 
 1. **Intro.** What CPP and OAS are and what you'll need. Link to My Service Canada
-   Account → *Statement of Contributions*.
+   Account → _Statement of Contributions_.
 2. **Contribution history.** Three ways to enter it:
-   - *Paste:* a textarea that parses "year  earnings" rows copied from the Statement of
+   - _Paste:_ a textarea that parses "year earnings" rows copied from the Statement of
      Contributions. It is tolerant of `$`, commas and tabs, and shows a parsed preview
      table that can be edited.
-   - *Quick estimate:* "I started working at age __; most years I earned about __% of
+   - _Quick estimate:_ "I started working at age __; most years I earned about __% of
      the maximum (or 'at or above the max')".
-   - *Year-by-year table:* manual entry.
+   - _Year-by-year table:_ manual entry.
 3. **Future work.** "I plan to stop contributing at age __". The default comes from
    the plan's employment incomes (`endAge` / `endAtRetirement`). Earnings until then
    are prefilled from the plan's salary as a ratio of YMPE and can be edited.
