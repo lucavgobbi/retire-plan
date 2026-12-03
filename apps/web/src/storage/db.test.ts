@@ -3,6 +3,8 @@ import { IDBFactory } from "fake-indexeddb";
 import { createStorageProvider } from "./db";
 import { makeSampleWorkspace } from "../data/samplePlan";
 import { buildPlanFile, parsePlanFile } from "./exportImport";
+import { resolveBenefitLink } from "../store/benefitLink";
+import type { CppEstimateInput } from "@retire-plan/engine";
 
 describe("IndexedDB-backed provider", () => {
   it("persists projection settings locally and preserves them in an exported/imported PlanFile", async () => {
@@ -67,5 +69,78 @@ describe("IndexedDB-backed provider", () => {
     expect(count).toBe(3);
     expect(db.objectStoreNames.contains("workspace")).toBe(true);
     db.close();
+  });
+
+  describe("benefitEstimates persistence", () => {
+    const cppInput = {
+      birthYear: 1981,
+      history: [{ year: 2020, pensionableEarnings: 50000 }],
+      futureEarnings: { untilAge: 65, annual: 80000 },
+      startAge: 65,
+      wageGrowth: 0.03,
+    };
+    const oasInput = { birthYear: 1981, residenceYearsAt65: 40, livingInCanada: true, startAge: 65, cpi: 0.02 };
+
+    async function writeRow(factory: IDBFactory, row: unknown): Promise<void> {
+      const db = await new Promise<IDBDatabase>((resolve) => {
+        const request = factory.open("retire-plan");
+        request.onsuccess = () => resolve(request.result);
+      });
+      await new Promise<void>((resolve) => {
+        const tx = db.transaction("workspace", "readwrite");
+        tx.objectStore("workspace").put(row, "singleton");
+        tx.oncomplete = () => resolve();
+      });
+      db.close();
+    }
+
+    it("loads a v2 singleton row with benefitEstimates absent", async () => {
+      const factory = new IDBFactory();
+      const workspace = makeSampleWorkspace({ id: "v2-row", name: "Old", updatedAt: "2026-01-01T00:00:00.000Z" });
+      await createStorageProvider(factory).save(workspace);
+      await writeRow(factory, {
+        singleton: "singleton",
+        schemaVersion: 2,
+        workspace: JSON.parse(JSON.stringify(workspace)),
+      });
+      const loaded = await createStorageProvider(factory).load();
+      expect(loaded.kind).toBe("loaded");
+      if (loaded.kind === "loaded") expect(loaded.workspace.plan.benefitEstimates).toBeUndefined();
+    });
+
+    it("reloads both estimates and their income links through a second provider", async () => {
+      const factory = new IDBFactory();
+      const workspace = makeSampleWorkspace({ id: "v3-row", name: "New", updatedAt: "2026-01-01T00:00:00.000Z" });
+      workspace.plan.incomes.push(
+        { id: "cpp-link", kind: "cpp", annualAmount: 12000, startAge: 65, raiseRate: 0 },
+        { id: "oas-link", kind: "oas", annualAmount: 8000, startAge: 65, raiseRate: 0 },
+      );
+      workspace.plan.benefitEstimates = {
+        cpp: { input: cppInput, incomeId: "cpp-link", historyEntryMode: "quick", annualAsOfYear: 2026 },
+        oas: { input: oasInput, incomeId: "oas-link" },
+      };
+      await createStorageProvider(factory).save(workspace);
+      const loaded = await createStorageProvider(factory).load();
+      expect(loaded.kind).toBe("loaded");
+      if (loaded.kind !== "loaded") return;
+      expect(loaded.workspace.plan.benefitEstimates).toEqual(workspace.plan.benefitEstimates);
+      expect(resolveBenefitLink(loaded.workspace.plan, "cpp")?.id).toBe("cpp-link");
+      expect(resolveBenefitLink(loaded.workspace.plan, "oas")?.id).toBe("oas-link");
+    });
+
+    it("rejects sparse history and childRearing arrays before writing", async () => {
+      const factory = new IDBFactory();
+      const provider = createStorageProvider(factory);
+      const sparseInputs: CppEstimateInput[] = [
+        { ...cppInput, history: new Array(1) },
+        { ...cppInput, childRearing: new Array(1) },
+      ];
+      for (const input of sparseInputs) {
+        const workspace = makeSampleWorkspace({ id: "sparse", name: "Sparse" });
+        workspace.plan.benefitEstimates = { cpp: { input } };
+        await expect(provider.save(workspace)).rejects.toThrow(/Refused to save an invalid workspace/);
+      }
+      expect((await provider.load()).kind).toBe("fresh");
+    });
   });
 });

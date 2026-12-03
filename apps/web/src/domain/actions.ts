@@ -1,4 +1,4 @@
-import type { Plan } from "@retire-plan/engine";
+import type { CppBenefitEstimate, OasBenefitEstimate, Plan } from "@retire-plan/engine";
 import type {
   ComparisonActiveTab,
   ProjectionActiveTab,
@@ -17,9 +17,24 @@ type ItemAction = {
     | { type: "plan/updateItem"; section: K; id: string; patch: Partial<Plan[K][number]> };
 }[SectionKey];
 
+export interface StreamValues {
+  startAge: number;
+  annualAmount: number;
+  raiseRate: number;
+  name?: string;
+}
+
+export type BenefitTarget = { mode: "linked" } | { mode: "existing"; incomeId: string } | { mode: "new" };
+
 export type Action =
   | { type: "plan/setProfile"; patch: Partial<Plan["profile"]>; calendarYear?: number }
   | { type: "plan/applySetup"; plan: Plan; baseScenario: ScenarioBase }
+  | { type: "plan/saveBenefitEstimates"; estimates: NonNullable<Plan["benefitEstimates"]> }
+  | {
+      type: "plan/applyBenefitEstimates";
+      cpp?: { estimate: CppBenefitEstimate; stream: StreamValues; target: BenefitTarget };
+      oas?: { estimate: OasBenefitEstimate; stream?: StreamValues; target: BenefitTarget };
+    }
   | ItemAction
   | { type: "plan/removeItem"; section: SectionKey; id: string }
   | { type: "scenario/add" | "scenario/update" | "scenario/remove"; delta: ScenarioDelta }

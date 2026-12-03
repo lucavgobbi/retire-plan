@@ -1,4 +1,5 @@
 import type { ExpensePlan } from "@retire-plan/engine";
+import { AddMenu } from "../../../components/AddMenu";
 import { useWorkspace } from "../../../store/api";
 import { fmtMoney, fmtPercent } from "../../projection/fmt";
 import { CollectionEditor } from "../CollectionEditor";
@@ -147,9 +148,7 @@ export function ExpensesEditor() {
             <h2>Expenses</h2>
             <p>Annual spending, active years, and the inflation rate.</p>
           </div>
-          <button type="button" onClick={() => add(newExpenseDraft(workspace.plan.profile.currentAge))}>
-            Add expense
-          </button>
+          <AddMenu label="Add expense" onAdd={() => add(newExpenseDraft(workspace.plan.profile.currentAge))} />
         </div>
       )}
       renderForm={(item, handlers) => <ExpenseForm expense={item} {...handlers} />}

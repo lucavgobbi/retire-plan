@@ -270,4 +270,125 @@ describe("setup wizard", () => {
       vi.useRealTimers();
     }
   });
+
+  describe("CPP & OAS estimator entry", () => {
+    const ESTIMATOR = { name: "CPP & OAS estimator" };
+    const estimator = () => screen.findByRole("dialog", ESTIMATOR);
+    const click = (dialog: HTMLElement, name: string | RegExp) =>
+      fireEvent.click(within(dialog).getByRole("button", { name }));
+    async function addCpp() {
+      const provider = createMemoryStorageProvider();
+      render(<App storageProvider={provider} />);
+      const wizard = await findWizard();
+      enterBirth(wizard);
+      for (let i = 0; i < 4; i += 1) advance(wizard);
+      const income = step(wizard, "Income");
+      expect(income.queryByRole("button", { name: "Estimate it step by step" })).toBeNull();
+      action(wizard, "Yes, add an income source");
+      expect(income.queryByRole("button", { name: "Estimate it step by step" })).toBeNull();
+      fireEvent.change(income.getByLabelText("What kind of income is it?"), { target: { value: "cpp" } });
+      return { provider, wizard, income };
+    }
+    const toReview = (dialog: HTMLElement) => {
+      click(dialog, "Next");
+      fireEvent.click(within(dialog).getByLabelText(/Quick estimate/));
+      for (let i = 0; i < 5; i += 1) click(dialog, "Next");
+    };
+
+    it("offers the estimator when adding CPP or OAS, not for other income, and keeps the generic entries hidden", async () => {
+      const { wizard, income } = await addCpp();
+      expect(income.getByRole("button", { name: "Estimate it step by step" })).toBeTruthy();
+      fireEvent.change(income.getByLabelText("What kind of income is it?"), { target: { value: "oas" } });
+      expect(income.getByRole("button", { name: "Estimate it step by step" })).toBeTruthy();
+      fireEvent.change(income.getByLabelText("What kind of income is it?"), { target: { value: "other" } });
+      expect(income.queryByRole("button", { name: "Estimate it step by step" })).toBeNull();
+      openDetails(income);
+      expect(within(wizard).queryByRole("button", { name: "Estimate CPP & OAS step by step" })).toBeNull();
+    });
+
+    it("applies to the wizard's draft plan, returns focus to the wizard, and saves with Finish", async () => {
+      const { provider, wizard, income } = await addCpp();
+      click(wizard, "Estimate it step by step");
+      const dialog = await estimator();
+      expect(document.activeElement).toBe(within(dialog).getByText(/^Step 1 of 7/));
+      toReview(dialog);
+      click(dialog, "Apply to my plan");
+      expect(screen.queryByRole("dialog", ESTIMATOR)).toBeNull();
+      expect(income.queryByLabelText("How much do you receive in a year?")).toBeNull();
+      expect(wizard.contains(document.activeElement)).toBe(true);
+      expect(screen.getByRole("dialog", { name: "Setup wizard" })).toBeTruthy();
+      expect(income.getByText(/^2 entries in your plan\./)).toBeTruthy();
+      expect((await provider.load()).kind).toBe("fresh");
+      for (const name of ["Expenses", "Savings", "Projection settings"]) {
+        advance(wizard);
+        expect(within(wizard).getByRole("group", { name })).toBeTruthy();
+      }
+      action(wizard, "Finish");
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Setup wizard" })).toBeNull());
+      const loaded = await provider.load();
+      expect(loaded.kind).toBe("loaded");
+      if (loaded.kind !== "loaded") return;
+      const { incomes, benefitEstimates } = loaded.workspace.plan;
+      const cpp = incomes.find(({ kind }) => kind === "cpp");
+      const oas = incomes.find(({ kind }) => kind === "oas");
+      expect(incomes).toHaveLength(2);
+      expect(cpp).toMatchObject({ startAge: 65 });
+      expect(oas).toMatchObject({ startAge: 65 });
+      expect(oas?.annualAmount).toBeGreaterThan(0);
+      expect(benefitEstimates?.cpp?.incomeId).toBe(cpp?.id);
+      expect(benefitEstimates?.oas?.incomeId).toBe(oas?.id);
+    });
+
+    it("applies to the wizard's draft, not the saved workspace, so Cancel leaves the plan unchanged", async () => {
+      const provider = createMemoryStorageProvider();
+      const saved = makeSampleWorkspace();
+      await provider.save(saved);
+      render(<App storageProvider={provider} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Run setup wizard" }));
+      const wizard = await findWizard();
+      for (let i = 0; i < 4; i += 1) advance(wizard);
+      const income = step(wizard, "Income");
+      action(wizard, "Add another income source");
+      fireEvent.change(income.getByLabelText("What kind of income is it?"), { target: { value: "oas" } });
+      click(wizard, "Estimate it step by step");
+      const dialog = await estimator();
+      toReview(dialog);
+      click(dialog, "Apply to my plan");
+      expect(screen.getByRole("dialog", { name: "Setup wizard" })).toBeTruthy();
+      action(wizard, "Cancel");
+      const loaded = await provider.load();
+      expect(loaded.kind === "loaded" && loaded.workspace.plan).toEqual(saved.plan);
+    });
+
+    it("closes only the estimator on Escape and keeps the wizard and its entry", async () => {
+      const { provider, wizard, income } = await addCpp();
+      fireEvent.change(income.getByLabelText("How much do you receive in a year?"), { target: { value: "12000" } });
+      const opener = within(wizard).getByRole("button", { name: "Estimate it step by step" });
+      opener.focus();
+      fireEvent.click(opener);
+      const dialog = await estimator();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      fireEvent(dialog, new Event("cancel", { cancelable: true }));
+      expect(screen.queryByRole("dialog", ESTIMATOR)).toBeNull();
+      expect(screen.getByRole("dialog", { name: "Setup wizard" })).toBeTruthy();
+      expect(document.activeElement).toBe(opener);
+      expect(income.getByLabelText<HTMLInputElement>("How much do you receive in a year?").value).toBe("12000");
+      expect((await provider.load()).kind).toBe("fresh");
+      fireEvent.keyDown(wizard, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "Setup wizard" })).toBeNull();
+    });
+
+    it("keeps Tab inside the estimator without moving the wizard's focus", async () => {
+      const { wizard } = await addCpp();
+      click(wizard, "Estimate it step by step");
+      const dialog = await estimator();
+      const last = within(dialog).getByRole("button", { name: "Next" });
+      last.focus();
+      const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+      last.dispatchEvent(event);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+      expect(wizard.contains(document.activeElement)).toBe(false);
+    });
+  });
 });

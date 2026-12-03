@@ -16,6 +16,7 @@
   --border: #d9e1dc;
   --muted: #60706b;
   --surface: #fff;
+  --control-height: 2rem;
 }
 * {
   box-sizing: border-box;

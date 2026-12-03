@@ -1,7 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import type { AccountType, AssetPlan, IncomePlan, PaymentFrequency, SectionKey } from "../domain/types";
 import { useWorkspace } from "../store/api";
 import { SetupPlanEditor } from "../views/plan/PlanView";
+import { BenefitsTutorialLauncher, useOpenBenefitsTutorial } from "./benefitsTutorial/BenefitsTutorialLauncher";
 
 export const SETUP_TOPICS = {
   Accounts: {
@@ -161,6 +162,7 @@ function QuickEntry({
   const [accountType, setAccountType] = useState<AccountType>("tfsa");
   const [incomeKind, setIncomeKind] = useState<IncomePlan["kind"]>("employment");
   const form = useRef<HTMLFormElement>(null);
+  const openTutorial = useOpenBenefitsTutorial();
   useLayoutEffect(() => {
     form.current?.querySelector<HTMLElement>("input, select")?.focus();
   }, []);
@@ -394,6 +396,17 @@ function QuickEntry({
             min={1}
             whole
           />
+          {openTutorial && (incomeKind === "cpp" || incomeKind === "oas") && (
+            <div className="setup-field">
+              <p>
+                Not sure what to enter? The estimator works out CPP from your earnings history and OAS from your years
+                living in Canada, and adds both to your plan.
+              </p>
+              <button type="button" onClick={openTutorial}>
+                Estimate it step by step
+              </button>
+            </div>
+          )}
           <p className="setup-note">
             The quick estimate keeps the amount flat. Use the detailed income editor for raises, bonuses, employer
             contributions, or an end date.
@@ -449,7 +462,7 @@ function QuickEntry({
   );
 }
 
-export function SetupTopicQuestions({
+function TopicQuestions({
   topic,
   adding,
   onAdd,
@@ -501,5 +514,15 @@ export function SetupTopicQuestions({
         <SetupPlanEditor step={topic} />
       </details>
     </>
+  );
+}
+
+export function SetupTopicQuestions(props: ComponentProps<typeof TopicQuestions>) {
+  const body = <TopicQuestions {...props} />;
+  // Apply replaces the income being entered, so close the quick entry as well.
+  return props.topic === "Income" ? (
+    <BenefitsTutorialLauncher onApplied={props.onClose}>{body}</BenefitsTutorialLauncher>
+  ) : (
+    body
   );
 }

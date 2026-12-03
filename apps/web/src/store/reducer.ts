@@ -1,8 +1,9 @@
 import { normalizeComparisonPreference } from "../domain/comparisonSelection";
-import type { Action } from "../domain/actions";
-import type { RunRecord, SectionKey, Workspace } from "../domain/types";
+import type { Action, BenefitTarget, StreamValues } from "../domain/actions";
+import type { IncomePlan, Plan, RunRecord, SectionKey, Workspace } from "../domain/types";
 import { DEFAULT_SCENARIO_BASE } from "../domain/defaults";
 import { calculateCurrentAge } from "../domain/age";
+import { findBenefitIncome, resolveBenefitLink, type BenefitKind } from "./benefitLink";
 
 export interface StoreState {
   workspace: Workspace;
@@ -53,7 +54,108 @@ function withOptional<K extends keyof Workspace>(
   return { ...state, workspace: { ...state.workspace, [key]: value } };
 }
 
-export function reducer(state: StoreState, action: Action): StoreState {
+function clearBenefitLinks(
+  workspace: Workspace,
+  shouldClear: (kind: BenefitKind, incomeId: string) => boolean,
+): Workspace {
+  const estimates = workspace.plan.benefitEstimates;
+  if (!estimates) return workspace;
+  const next = { ...estimates };
+  let changed = false;
+  if (estimates.cpp?.incomeId !== undefined && shouldClear("cpp", estimates.cpp.incomeId)) {
+    const { incomeId: _removed, ...rest } = estimates.cpp;
+    next.cpp = rest;
+    changed = true;
+  }
+  if (estimates.oas?.incomeId !== undefined && shouldClear("oas", estimates.oas.incomeId)) {
+    const { incomeId: _removed, ...rest } = estimates.oas;
+    next.oas = rest;
+    changed = true;
+  }
+  return changed ? { ...workspace, plan: { ...workspace.plan, benefitEstimates: next } } : workspace;
+}
+
+type BenefitEstimates = NonNullable<Plan["benefitEstimates"]>;
+type ApplyBenefitEstimates = Extract<Action, { type: "plan/applyBenefitEstimates" }>;
+type StoreAction =
+  | Exclude<Action, ApplyBenefitEstimates>
+  | (ApplyBenefitEstimates & { newIncomeIds: Partial<Record<BenefitKind, string>> });
+
+function saveBenefitEstimate<T extends { incomeId?: string }>(estimate: T, previous?: T): T {
+  const copy = structuredClone(estimate);
+  if (copy.incomeId === undefined && previous?.incomeId !== undefined) copy.incomeId = previous.incomeId;
+  return copy;
+}
+
+export function resolveBenefitTarget(plan: Plan, kind: BenefitKind, target: BenefitTarget): IncomePlan | undefined {
+  if (target.mode === "linked") return resolveBenefitLink(plan, kind);
+  return target.mode === "existing" ? findBenefitIncome(plan, kind, target.incomeId) : undefined;
+}
+
+type BenefitApplyEffect =
+  | { action: "update"; income: IncomePlan; endAgeCleared: boolean }
+  | { action: "zero"; income: IncomePlan; endAgeCleared: false }
+  | { action: "create" | "none"; income?: undefined; endAgeCleared: false };
+
+export function benefitApplyEffect(
+  plan: Plan,
+  kind: BenefitKind,
+  target: BenefitTarget,
+  startAge?: number,
+): BenefitApplyEffect {
+  const income = resolveBenefitTarget(plan, kind, target);
+  if (!income) return { action: startAge === undefined ? "none" : "create", income, endAgeCleared: false };
+  if (startAge === undefined) return { action: "zero", income, endAgeCleared: false };
+  return {
+    action: "update",
+    income,
+    endAgeCleared: income.endAge !== undefined && income.endAge < startAge,
+  };
+}
+
+function applyBenefitEstimate<K extends BenefitKind>(
+  plan: Plan,
+  kind: K,
+  {
+    estimate,
+    stream,
+    target,
+  }: {
+    estimate: NonNullable<BenefitEstimates[K]>;
+    stream?: StreamValues;
+    target: BenefitTarget;
+  },
+  newIncomeId: string | undefined,
+): Plan {
+  const { income, endAgeCleared } = benefitApplyEffect(plan, kind, target, stream?.startAge);
+  const { incomeId: _oldLink, ...saved } = structuredClone(estimate);
+  let incomeId = income?.id;
+  let incomes = plan.incomes;
+  if (income) {
+    const updated = { ...income, annualAmount: 0 };
+    if (stream) {
+      updated.startAge = stream.startAge;
+      updated.annualAmount = stream.annualAmount;
+      updated.raiseRate = stream.raiseRate;
+      if (endAgeCleared) delete updated.endAge;
+    }
+    incomes = incomes.map((item) => (item === income ? updated : item));
+  } else if (stream) {
+    if (!newIncomeId) throw new Error(`Missing income ID for applying an estimate for ${kind}.`);
+    incomeId = newIncomeId;
+    for (let suffix = 2; plan.incomes.some((income) => income.id === incomeId); suffix++) {
+      incomeId = `${newIncomeId}-${suffix}`;
+    }
+    incomes = [...incomes, { id: incomeId, kind, ...stream }];
+  }
+  return {
+    ...plan,
+    incomes,
+    benefitEstimates: { ...plan.benefitEstimates, [kind]: { ...saved, ...(incomeId && { incomeId }) } },
+  };
+}
+
+export function reducer(state: StoreState, action: StoreAction): StoreState {
   const workspace = state.workspace;
   switch (action.type) {
     case "plan/applySetup":
@@ -71,16 +173,44 @@ export function reducer(state: StoreState, action: Action): StoreState {
         profile.currentAge = calculateCurrentAge(profile.birthYear, action.calendarYear);
       return { ...state, workspace: { ...workspace, plan: { ...workspace.plan, profile } } };
     }
+    case "plan/saveBenefitEstimates": {
+      const { plan } = workspace;
+      const { cpp, oas } = action.estimates;
+      if (!cpp && !oas) return state;
+      const benefitEstimates = { ...plan.benefitEstimates };
+      if (cpp) benefitEstimates.cpp = saveBenefitEstimate(cpp, benefitEstimates.cpp);
+      if (oas) benefitEstimates.oas = saveBenefitEstimate(oas, benefitEstimates.oas);
+      return { ...state, workspace: { ...workspace, plan: { ...plan, benefitEstimates } } };
+    }
+    case "plan/applyBenefitEstimates": {
+      let { plan } = workspace;
+      if (action.cpp) plan = applyBenefitEstimate(plan, "cpp", action.cpp, action.newIncomeIds.cpp);
+      if (action.oas) plan = applyBenefitEstimate(plan, "oas", action.oas, action.newIncomeIds.oas);
+      return plan === workspace.plan ? state : { ...state, workspace: { ...workspace, plan } };
+    }
     case "plan/addItem":
     case "plan/updateItem":
     case "plan/removeItem": {
-      // Exhaustive section dispatch: an added Plan collection must be handled here.
       const section = action.section;
       switch (section) {
+        case "incomes": {
+          const updated = updateSection(workspace, section, action);
+          if (action.type === "plan/addItem") return { ...state, workspace: updated };
+          const incomes = updated.plan.incomes;
+          return {
+            ...state,
+            workspace: clearBenefitLinks(
+              updated,
+              (kind, incomeId) =>
+                incomeId === action.id &&
+                (action.type === "plan/removeItem" ||
+                  incomes.some((income) => income.id === incomeId && income.kind !== kind)),
+            ),
+          };
+        }
         case "accounts":
         case "assets":
         case "debts":
-        case "incomes":
         case "expenses":
         case "savingsPolicy":
           return { ...state, workspace: updateSection(workspace, action.section, action) };

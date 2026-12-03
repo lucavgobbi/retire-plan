@@ -1,4 +1,5 @@
 import type { AccountPlan } from "@retire-plan/engine";
+import { AddMenu, addMenuOptions } from "../../../components/AddMenu";
 import { useWorkspace } from "../../../store/api";
 import { fmtMoney, fmtPercent } from "../../projection/fmt";
 import { CollectionEditor } from "../CollectionEditor";
@@ -31,6 +32,7 @@ export const ACCOUNT_LABELS: Record<AccountPlan["type"], string> = {
   nonreg: "Non-registered",
   cash: "Cash account",
 };
+const accountOptions = addMenuOptions(ACCOUNT_LABELS);
 export function accountDraft(account: AccountPlan): AccountDraft {
   if (account.type === "cash")
     return {
@@ -94,11 +96,11 @@ export function readAccountDraft(draft: AccountDraft): { errors: string[]; item:
     },
   };
 }
-export function newAccountDraft(): AccountDraft {
+export function newAccountDraft(type: AccountPlan["type"] = "tfsa"): AccountDraft {
   return {
     id: makeId("account"),
     name: "",
-    type: "tfsa",
+    type,
     balance: "0",
     bookValue: "",
     equity: "60",
@@ -248,9 +250,7 @@ export function AccountsEditor() {
             <h2>Accounts</h2>
             <p>Balances, account type, and investments. Cash accounts earn their own fixed interest rate.</p>
           </div>
-          <button type="button" onClick={() => add(newAccountDraft())}>
-            Add account
-          </button>
+          <AddMenu label="Add account" options={accountOptions} onSelect={(type) => add(newAccountDraft(type))} />
         </div>
       )}
       renderForm={(item, handlers) => <AccountForm account={item} {...handlers} />}

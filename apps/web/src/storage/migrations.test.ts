@@ -29,8 +29,27 @@ describe("PlanFile migrations", () => {
     }
   });
 
-  it("registers both older schema versions", () => {
-    expect(SCHEMA_VERSION).toBe(2);
+  it("migrates a v2 file to v3 leaving benefitEstimates absent", () => {
+    const raw = JSON.parse(JSON.stringify(validFile())) as Record<string, unknown>;
+    raw.schemaVersion = 2;
+    const result = migratePlanFile(raw);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.fromVersion).toBe(2);
+      expect(result.planFile.schemaVersion).toBe(3);
+      expect(result.planFile.plans[0]?.plan.benefitEstimates).toBeUndefined();
+    }
+  });
+
+  it("still validates benefitEstimates after a v2 → v3 migration", () => {
+    const raw = JSON.parse(JSON.stringify(validFile())) as { schemaVersion: number; plans: { plan: unknown }[] };
+    raw.schemaVersion = 2;
+    (raw.plans[0]!.plan as Record<string, unknown>).benefitEstimates = { oas: { input: { startAge: 40 } } };
+    const result = migratePlanFile(raw);
+    expect(result.ok).toBe(false);
+  });
+
+  it("registers all older schema versions", () => {
     expect(MIGRATIONS[0]).toBeDefined();
     expect(MIGRATIONS[0]?.to).toBe(1);
     expect(MIGRATIONS[1]?.to).toBe(2);

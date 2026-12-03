@@ -1,4 +1,5 @@
 import type { SavingsPolicyStep, SavingsTarget } from "@retire-plan/engine";
+import { AddMenu, addMenuOptions } from "../../../components/AddMenu";
 import { useWorkspace } from "../../../store/api";
 import { fmtMoney, fmtPercent } from "../../projection/fmt";
 import { CollectionEditor } from "../CollectionEditor";
@@ -22,6 +23,7 @@ export const SAVINGS_TARGET_LABELS: Record<SavingsTarget, string> = {
   cash: "Cash accounts",
   "mortgage-prepay": "Mortgage prepayment",
 };
+const savingsOptions = addMenuOptions(SAVINGS_TARGET_LABELS);
 export interface SavingsDraft {
   id: string;
   priority: string;
@@ -40,11 +42,11 @@ export function savingsDraft(step: SavingsPolicyStep): SavingsDraft {
     matchRate: step.matchRate === undefined ? "5" : String(step.matchRate * 100),
   };
 }
-export function newSavingsDraft(priority: number): SavingsDraft {
+export function newSavingsDraft(priority: number, target: SavingsTarget = "tfsa"): SavingsDraft {
   return {
     id: makeId("saving"),
     priority: String(priority),
-    target: "tfsa",
+    target,
     perYearCap: "",
     untilAge: "",
     matchRate: "5",
@@ -183,9 +185,11 @@ export function SavingsEditor() {
             <h2>Savings policy</h2>
             <p>Order savings steps by priority. A TFSA/RRSP contribution uses available room.</p>
           </div>
-          <button type="button" onClick={() => add(newSavingsDraft(items.length + 1))}>
-            Add savings step
-          </button>
+          <AddMenu
+            label="Add savings step"
+            options={savingsOptions}
+            onSelect={(target) => add(newSavingsDraft(items.length + 1, target))}
+          />
         </div>
       )}
       renderForm={(item, handlers) => <SavingsForm step={item} {...handlers} />}

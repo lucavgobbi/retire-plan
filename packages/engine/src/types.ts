@@ -1,5 +1,7 @@
 // Core domain types for the RetirePlan simulation engine.
 // These names/fields are the contract every later module depends on — change with care.
+import type { CppEstimateInput } from "./benefits/cppEstimate";
+import type { OasEstimateInput } from "./benefits/oasEstimate";
 
 export type AccountType = "cash" | "tfsa" | "rrsp" | "nonreg";
 
@@ -92,6 +94,34 @@ export interface SavingsPolicyStep {
   matchRate?: number;
 }
 
+/**
+ * Saved CPP estimator tutorial state. Persisted so the tutorial reopens prefilled;
+ * the simulation never reads it (the linked income stream is an ordinary IncomePlan).
+ */
+export interface CppBenefitEstimate {
+  input: CppEstimateInput;
+  /**
+   * Id of the `cpp` IncomePlan this estimate fills. A link to an income that no longer
+   * exists is allowed (never rejected on load); consumers treat it as "create new".
+   */
+  incomeId?: string;
+  /**
+   * Calendar year `input.futureEarnings.annual` was entered in (today's dollars of that year).
+   * The tutorial re-indexes it to the current year when reopened.
+   */
+  annualAsOfYear?: number;
+  /** Which history-entry step the user used, so the tutorial restores it. */
+  historyEntryMode?: "paste" | "quick" | "table";
+  /** Raw quick-estimate answers (history is derived from these when mode is "quick"). */
+  quick?: { startAge: number; ratioOfYmpe: number };
+}
+
+/** Saved OAS estimator tutorial state; same link rules as {@link CppBenefitEstimate}. */
+export interface OasBenefitEstimate {
+  input: OasEstimateInput;
+  incomeId?: string;
+}
+
 export interface Plan {
   profile: { birthYear: number; currentAge: number; province: "ON"; endAge: number };
   accounts: AccountPlan[];
@@ -100,6 +130,8 @@ export interface Plan {
   incomes: IncomePlan[];
   expenses: ExpensePlan[];
   savingsPolicy: SavingsPolicyStep[];
+  /** Optional saved CPP/OAS tutorial inputs. Ignored by the simulation. */
+  benefitEstimates?: { cpp?: CppBenefitEstimate; oas?: OasBenefitEstimate };
 }
 
 export interface ReturnSeries {
