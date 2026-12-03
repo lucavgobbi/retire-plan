@@ -115,9 +115,45 @@ GIS uses employment income net of payroll before its existing exemption. The
 RRSP room calculation continues to use gross employment income. Annual tax
 and payroll deductions reduce available cash before savings or deficit funding.
 
-The CPP pension remains the amount entered by the user. Future CPP pension
-accrual, the CPP Post-Retirement Benefit, and EI benefit payments are outside
-the payroll model. [CRA Ontario 2026 payroll tables](https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables/t4032on-jan/t4032on-january-general-information.html) · [CRA CPP elections and cutoffs](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/canada-pension-plan-cpp/starting-stopping-cpp-deductions.html) · [CRA EI credit and refund](https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-31200-employment-insurance-premiums-through-employment.html) · [Service Canada PRB eligibility](https://www.canada.ca/en/services/benefits/publicpensions/cpp/cpp-post-retirement/eligibility.html)
+The simulation still pays the CPP and OAS amounts held in the plan's income
+streams; it does not accrue CPP from simulated earnings. The CPP Post-Retirement
+Benefit and EI benefit payments are outside the payroll model. The Plan tutorial
+can estimate the entered amounts from contribution history, and its Apply step
+writes them into those streams.
+
+The CPP estimate models the base pension (25% of average pensionable earnings),
+the first additional pension (8.33%) and the second additional pension (33.33%
+of earnings between the YMPE and YAMPE). Earnings are indexed to the Maximum
+Pensionable Earnings Average (MPEA) for the year the pension starts. Base
+drop-outs apply in statutory order: child-rearing months, months after 65, then
+the 17% general drop-out, limited to 120 remaining months. The base
+child-rearing exclusion (months with a child under 7, primary caregiver) is used
+only when it raises the base pension. The enhancement credit is separate: for
+each year of a child under 7, the child-rearing amount replaces that year's
+enhancement earnings only when it is larger. The credit uses the five years
+before the child's birth year and a 36-month minimum divisor, and its larger
+earnings may fall outside the highest 480 months. Each child's lookback uses
+actual earnings, not the amounts credited for earlier children (the Act chains
+them), so closely spaced children can be slightly understated. Start-age factors are −0.6% per month
+before 65 and +0.7% per month after, for ages 60 to 70. Future YMPE and YAMPE
+grow at an editable wage-growth rate that defaults to inflation plus 1%.
+Published values run through 2027.
+
+The OAS estimate applies the residence fraction (whole years of residence after
+18, out of 40; at least 10 years of residence after 18 if living in Canada, 20 if living
+abroad, to qualify) to the bundled
+full pension, and the 0.6% per month deferral increase to age 70. Partial
+pensions use the greatest of the statutory alternatives. The 75+ amount is
+shown but the simulation does not apply the 10% increase at 75. Amounts are
+gross; GIS and recovery tax are modelled separately.
+
+Estimates use 2% inflation, because the app has no scenario-wide inflation
+setting, to convert between today's dollars and the nominal start-year amount
+stored in the stream. The calculation works in whole years, with birth, stop
+work, child-rearing periods and pension start all on January 1. Estimates are
+not entitlement decisions. Out of scope: QPP and Quebec, couples, CPP
+disability, the Post-Retirement Benefit, pension sharing and survivor
+benefits. [CPP Act, sections 46 to 53.6](https://laws-lois.justice.gc.ca/eng/acts/C-8/) · [OAS Act, sections 3 and 7.1](https://laws-lois.justice.gc.ca/eng/acts/O-9/FullText.html) · [CRA Ontario 2026 payroll tables](https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables/t4032on-jan/t4032on-january-general-information.html) · [CRA CPP elections and cutoffs](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/canada-pension-plan-cpp/starting-stopping-cpp-deductions.html) · [CRA EI credit and refund](https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-31200-employment-insurance-premiums-through-employment.html) · [Service Canada PRB eligibility](https://www.canada.ca/en/services/benefits/publicpensions/cpp/cpp-post-retirement/eligibility.html)
 
 ## Monte Carlo returns
 

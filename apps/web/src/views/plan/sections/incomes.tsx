@@ -1,5 +1,13 @@
+import { useContext } from "react";
+import { AddMenu, addMenuOptions } from "../../../components/AddMenu";
 import type { AccountPlan, EmploymentContribution, IncomePlan } from "@retire-plan/engine";
 import { useWorkspace } from "../../../store/api";
+import {
+  BenefitsTutorialLauncher,
+  HideBenefitsTutorial,
+  TUTORIAL_OPENER_ATTRIBUTE,
+  useOpenBenefitsTutorial,
+} from "../../../components/benefitsTutorial/BenefitsTutorialLauncher";
 import { fmtMoney, fmtMoneyDetail, fmtPercent, fmtPercentInput } from "../../projection/fmt";
 import { BenefitAmountGuide } from "../BenefitAmountGuide";
 import { CollectionEditor } from "../CollectionEditor";
@@ -15,6 +23,7 @@ import {
   requiredInteger,
   optionalInteger,
   makeId,
+  SetupStepContext,
 } from "../fields";
 
 export interface ContributionDraft {
@@ -224,6 +233,7 @@ export const INCOME_LABELS: Record<IncomePlan["kind"], string> = {
   oas: "OAS",
   other: "Other",
 };
+const incomeOptions = addMenuOptions(INCOME_LABELS);
 export function readIncomeDraft(
   draft: IncomeDraft,
   rrspAccounts: AccountPlan[] = [],
@@ -365,6 +375,7 @@ export function IncomeForm({
       {(draft.kind === "cpp" || draft.kind === "oas") && (
         <BenefitAmountGuide
           kind={draft.kind}
+          incomeId={income.id}
           startAge={draft.startAge}
           onUseAnnualAmount={(annualAmount) => change({ annualAmount: annualAmount.toFixed(2) })}
         />
@@ -482,7 +493,35 @@ export function IncomeSummary({
   );
 }
 
+function EstimateBenefitsButton() {
+  const openTutorial = useOpenBenefitsTutorial();
+  return (
+    openTutorial && (
+      <button type="button" {...{ [TUTORIAL_OPENER_ATTRIBUTE]: "" }} onClick={openTutorial}>
+        Estimate CPP &amp; OAS step by step
+      </button>
+    )
+  );
+}
+
 export function IncomesEditor() {
+  // The setup wizard offers the tutorial from its own Income prompt only, so the generic button and guide link stay
+  // hidden in its detailed editor, even though that prompt provides a launcher above it.
+  if (useContext(SetupStepContext)) {
+    return (
+      <HideBenefitsTutorial>
+        <IncomesCollection />
+      </HideBenefitsTutorial>
+    );
+  }
+  return (
+    <BenefitsTutorialLauncher>
+      <IncomesCollection />
+    </BenefitsTutorialLauncher>
+  );
+}
+
+function IncomesCollection() {
   const { workspace, baseScenario } = useWorkspace();
   const accounts = workspace.plan.accounts;
   const ids = accounts.map((account) => account.id);
@@ -503,15 +542,12 @@ export function IncomesEditor() {
             <p>Enter taxable income and the ages when each stream starts and ends. End age is optional.</p>
           </div>
           <div className="plan-add-buttons">
-            {(["employment", "cpp", "oas", "other"] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                onClick={() => add(newIncomeDraft(kind, workspace.plan.profile.currentAge))}
-              >
-                Add {kind}
-              </button>
-            ))}
+            <AddMenu
+              label="Add income"
+              options={incomeOptions}
+              onSelect={(kind) => add(newIncomeDraft(kind, workspace.plan.profile.currentAge))}
+            />
+            <EstimateBenefitsButton />
           </div>
         </div>
       )}

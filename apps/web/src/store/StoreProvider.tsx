@@ -144,9 +144,18 @@ export function StoreProvider({
       }
       if (action.type === "plan/setProfile") {
         rawDispatch({ ...action, calendarYear });
+      } else if (action.type === "plan/applyBenefitEstimates") {
+        // Allocate IDs once so React can replay this action with the same IDs.
+        rawDispatch({
+          ...action,
+          newIncomeIds: {
+            ...(action.cpp && { cpp: `income-${makeId()}` }),
+            ...(action.oas?.stream && { oas: `income-${makeId()}` }),
+          },
+        });
       } else rawDispatch(action);
     },
-    [calendarYear, cancelCurrentRun, cancelComparison],
+    [calendarYear, cancelCurrentRun, cancelComparison, makeId],
   );
   const validationErrors = useMemo(() => {
     const plan = state.workspace.plan;

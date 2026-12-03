@@ -14,3 +14,21 @@ export {
 export { HISTORICAL_DATASET, HISTORICAL_OBSERVATIONS } from "./returns/historicalDataset";
 export { seededRandom } from "./returns/seededRandom";
 export { loadTables, applyIndexation, type TaxYearTables } from "./tax/tables";
+export { cppOasData, yampeFor, ympeFor, type CppOasData } from "./benefits/cppOasData";
+export {
+  cppClaimAgeFactor,
+  estimateCpp,
+  estimateCppAllAges,
+  futureEarningsKind,
+  type CppEarningsYear,
+  type CppEstimate,
+  type CppEstimateInput,
+  type CppEstimateOptions,
+} from "./benefits/cppEstimate";
+export {
+  estimateOas,
+  oasRecoveryTaxFor,
+  oasRecoveryThresholdFor,
+  type OasEstimate,
+  type OasEstimateInput,
+} from "./benefits/oasEstimate";

@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { StrictMode } from "react";
+import { describe, expect, it, vi } from "vitest";
 import { createEmptyWorkspace, DEFAULT_SCENARIO_BASE } from "../domain/defaults";
 import type { RunOutcome } from "../domain/run";
 import type { Scenario, ScenarioBase } from "../domain/types";
@@ -51,6 +52,59 @@ function TargetRunProbe({ delta }: { delta?: import("../domain/types").ScenarioD
   );
 }
 const emptyOutcome = { result: { years: [], summary: { success: true, finalNetWorth: 0 } } } as RunOutcome;
+
+it("allocates each Apply income ID once before the reducer runs in StrictMode", () => {
+  const makeId = vi.fn().mockReturnValueOnce("cpp-id").mockReturnValueOnce("oas-id");
+  function ApplyProbe() {
+    const { dispatch, workspace } = useWorkspace();
+    const stream = { annualAmount: 10_000, startAge: 65, raiseRate: 0.02 };
+    return (
+      <>
+        <button
+          onClick={() =>
+            dispatch({
+              type: "plan/applyBenefitEstimates",
+              cpp: {
+                stream,
+                target: { mode: "new" },
+                estimate: {
+                  input: {
+                    birthYear: 1981,
+                    history: [],
+                    futureEarnings: { untilAge: 65, ratioOfYmpe: 1 },
+                    startAge: 65,
+                    wageGrowth: 0.03,
+                  },
+                },
+              },
+              oas: {
+                stream,
+                target: { mode: "new" },
+                estimate: {
+                  input: { birthYear: 1981, startAge: 65, cpi: 0.02, residenceYearsAt65: 40, livingInCanada: true },
+                },
+              },
+            })
+          }
+        >
+          Apply benefits
+        </button>
+        <output>{workspace.plan.incomes.map(({ id }) => id).join(", ")}</output>
+      </>
+    );
+  }
+  render(
+    <StrictMode>
+      <StoreProvider makeId={makeId}>
+        <ApplyProbe />
+      </StoreProvider>
+    </StrictMode>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Apply benefits" }));
+  expect(makeId).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("status").textContent).toBe("income-cpp-id, income-oas-id");
+});
+
 describe("store run flow", () => {
   it("persists the requested saved scenario before running and leaves plan/base values intact", async () => {
     const workspace = createEmptyWorkspace();

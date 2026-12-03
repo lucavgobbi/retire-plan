@@ -1,0 +1,242 @@
+.benefits-tutorial .tutorial-prose {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.benefits-tutorial .tutorial-prose > p,
+.benefits-tutorial .tutorial-prose > ul {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.benefits-tutorial .tutorial-prose h4 {
+  margin: 0 0 0.25rem;
+}
+
+.benefits-tutorial .tutorial-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.benefits-tutorial .tutorial-field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.benefits-tutorial .tutorial-field > label {
+  font-weight: 700;
+}
+
+.benefits-tutorial .tutorial-field small {
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 400;
+}
+
+.benefits-tutorial .tutorial-field .tutorial-field-error {
+  color: var(--danger, #a52020);
+  font-weight: 600;
+}
+
+.benefits-tutorial .tutorial-field input:not([type="range"]),
+.benefits-tutorial .tutorial-field select {
+  width: min(100%, 24rem);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.benefits-tutorial .tutorial-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: ui-monospace, monospace;
+}
+
+.benefits-tutorial .tutorial-field input[aria-invalid="true"] {
+  border-color: var(--danger, #a52020);
+}
+
+.benefits-tutorial .tutorial-choice {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-choice label,
+.benefits-tutorial .tutorial-check {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.benefits-tutorial .tutorial-quick {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1rem;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-issues {
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-issues p,
+.benefits-tutorial .tutorial-issues ul {
+  margin: 0;
+}
+
+.benefits-tutorial .tutorial-table-wrap {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.benefits-tutorial .tutorial-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.benefits-tutorial .tutorial-table caption {
+  padding-bottom: 0.3rem;
+  font-weight: 700;
+  text-align: left;
+}
+
+.benefits-tutorial .tutorial-table th,
+.benefits-tutorial .tutorial-table td {
+  padding: 0.3rem 0.5rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+
+.benefits-tutorial .tutorial-table tr[aria-current="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  font-weight: 700;
+}
+
+.benefits-tutorial .tutorial-table input {
+  width: 100%;
+  min-width: 5rem;
+  box-sizing: border-box;
+}
+
+.benefits-tutorial .tutorial-summary {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem;
+  margin: 0;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-summary dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.benefits-tutorial .tutorial-summary dd {
+  margin: 0.2rem 0 0;
+  font-weight: 700;
+}
+
+.benefits-tutorial .tutorial-summary dd small {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.benefits-tutorial .visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tutorial-link-button {
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.benefits-tutorial .tutorial-review-block {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-effect {
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--accent);
+  font-size: 0.9rem;
+}
+
+.benefits-tutorial .tutorial-effect p {
+  margin: 0.2rem 0;
+}
+
+.benefits-tutorial .tutorial-children {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  margin: 0 0 0.6rem;
+  list-style: none;
+}
+
+.benefits-tutorial .tutorial-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem 1rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-chart {
+  margin: 0;
+}
+
+.benefits-tutorial .tutorial-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.benefits-tutorial .tutorial-chart-axis {
+  stroke: var(--border);
+}
+
+.benefits-tutorial .tutorial-chart-bar {
+  fill: color-mix(in srgb, var(--accent) 65%, var(--surface));
+}
+
+.benefits-tutorial .tutorial-chart-bar-selected {
+  fill: var(--accent);
+}
+
+.benefits-tutorial .tutorial-chart-tick,
+.benefits-tutorial .tutorial-chart-value {
+  fill: var(--muted);
+  font-size: 13px;
+}
+
+.benefits-tutorial .tutorial-chart-tick-selected,
+.benefits-tutorial .tutorial-chart-value {
+  fill: currentColor;
+  font-weight: 700;
+}

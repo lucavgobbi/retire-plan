@@ -251,6 +251,41 @@ describe("parsePlanFile", () => {
     if (expanded.ok) expect(expanded.workspace.projectionRunSummaryCollapsed).toBe(false);
   });
 
+  it("round-trips benefitEstimates and a dangling link through JSON text", () => {
+    const ws = makeSampleWorkspace();
+    ws.plan.benefitEstimates = {
+      cpp: {
+        input: {
+          birthYear: 1981,
+          history: [{ year: 2005, pensionableEarnings: 40000 }],
+          futureEarnings: { untilAge: 65, ratioOfYmpe: 0.8 },
+          childRearing: [{ childBirthYear: 2012 }],
+          startAge: 65,
+          wageGrowth: 0.03,
+        },
+        incomeId: "dangling-id",
+        historyEntryMode: "quick",
+        quick: { startAge: 22, ratioOfYmpe: 0.8 },
+      },
+      oas: {
+        input: { birthYear: 1981, residenceYearsAt65: 40, livingInCanada: true, startAge: 67, cpi: 0.02 },
+      },
+    };
+    const text = workspaceToText(ws);
+    const parsed = parsePlanFile(JSON.parse(text));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.workspace.plan.benefitEstimates).toEqual(ws.plan.benefitEstimates);
+  });
+
+  it("rejects an import whose benefitEstimates are malformed", () => {
+    const file = buildPlanFile(makeSampleWorkspace());
+    const plans = file.plans.map((entry) => ({
+      ...entry,
+      plan: { ...entry.plan, benefitEstimates: { oas: { input: { startAge: 40 } } } },
+    }));
+    expect(parsePlanFile({ ...file, plans }).ok).toBe(false);
+  });
+
   it("round-trips the active projection tab and Sankey range; legacy JSON without them keeps defaults", () => {
     const ws = makeSampleWorkspace();
     ws.projectionActiveTab = "cashflow";

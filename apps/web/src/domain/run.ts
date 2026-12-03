@@ -49,7 +49,10 @@ export interface RunOutcome {
 }
 
 export function runFingerprint(plan: Plan, scenario: Scenario): string {
-  return JSON.stringify({ plan, scenario });
+  // Saved tutorial inputs never reach the simulation, so editing them must not stale a run.
+  const simulated = { ...plan };
+  delete simulated.benefitEstimates;
+  return JSON.stringify({ plan: simulated, scenario });
 }
 
 export function runDeterministic(plan: Plan, scenario: Scenario): SimulationResult {

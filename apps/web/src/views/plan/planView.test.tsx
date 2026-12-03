@@ -29,6 +29,11 @@ function renderPlan(simulationRunner?: SimulationRunner, initialWorkspace = crea
   );
 }
 
+function addMenu(buttonName: string, itemName: string) {
+  fireEvent.click(screen.getByRole("button", { name: buttonName }));
+  fireEvent.click(screen.getByRole("menuitem", { name: itemName }));
+}
+
 function planState() {
   return JSON.parse(screen.getByTestId("workspace-json").textContent ?? "{}") as ReturnType<
     typeof createEmptyWorkspace
@@ -161,7 +166,7 @@ describe("PlanView", () => {
     expect(planState().profile.birthYear).toBe(1981);
 
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add employment" }));
+    addMenu("Add income", "Employment");
     expect(planState().incomes).toHaveLength(1);
     fireEvent.change(screen.getByLabelText("Start age"), { target: { value: "45.5" } });
     expect(screen.getByRole("alert").textContent).toMatch(/start age must be a whole number/i);
@@ -171,7 +176,7 @@ describe("PlanView", () => {
   it("applies valid account edits immediately, keeps invalid mixes local, and clears optional ACB", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    addMenu("Add account", "TFSA");
     fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "nonreg" } });
     fireEvent.change(screen.getByLabelText("Current balance ($)"), { target: { value: "10000" } });
     fireEvent.change(screen.getByLabelText(/ACB \/ book value/), { target: { value: "6000" } });
@@ -196,7 +201,7 @@ describe("PlanView", () => {
   it("uses readable account type labels while retaining the engine's stored enum values", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    addMenu("Add account", "TFSA");
     const select = screen.getByLabelText("Account type");
     expect(
       within(select)
@@ -217,7 +222,7 @@ describe("PlanView", () => {
   it("edits named cash accounts with a grouped balance and fixed rate, without a market mix or ACB", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    addMenu("Add account", "TFSA");
     fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "nonreg" } });
     fireEvent.change(screen.getByLabelText(/ACB \/ book value/), { target: { value: "8000" } });
     fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "cash" } });
@@ -255,7 +260,7 @@ describe("PlanView", () => {
     );
     renderPlan(undefined, workspace);
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add employment" }));
+    addMenu("Add income", "Employment");
     fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "Day job" } });
     const setup = screen.getByRole("checkbox", { name: "Set up employment RRSP contributions" });
     fireEvent.click(setup);
@@ -368,7 +373,7 @@ describe("PlanView", () => {
   it("creates plan items immediately on add and applies edits while typing", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add asset" }));
+    addMenu("Add asset", "Primary home");
     expect(planState().assets).toHaveLength(1);
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Home" } });
     fireEvent.change(screen.getByLabelText("Current value ($)"), { target: { value: "700000" } });
@@ -389,7 +394,7 @@ describe("PlanView", () => {
     expect(planState().debts[0]).toMatchObject({ kind: "mortgage", balance: 250_000, monthlyPayment: 1_600 });
 
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add employment" }));
+    addMenu("Add income", "Employment");
     expect(planState().incomes[0]).toMatchObject({
       kind: "employment",
       annualAmount: 0,
@@ -415,7 +420,7 @@ describe("PlanView", () => {
     expect(planState().expenses[0]).toMatchObject({ name: "Living", annualAmount: 50_000, inflationRate: 0.02 });
 
     fireEvent.click(screen.getByRole("tab", { name: "Savings" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add savings step" }));
+    addMenu("Add savings step", "TFSA");
     expect(planState().savingsPolicy).toHaveLength(1);
     expect(screen.queryByRole("option", { name: /employer match/i })).toBeNull();
     fireEvent.change(screen.getByLabelText("Savings target"), { target: { value: "rrsp" } });
@@ -542,7 +547,7 @@ describe("PlanView", () => {
   it("shows engine plan validation errors inline", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    addMenu("Add account", "TFSA");
     fireEvent.change(screen.getByLabelText("Current balance ($)"), { target: { value: "-1,000" } });
     // The editor catches the invalid value before dispatching, so no invalid plan leaks into the workspace.
     expect(within(screen.getByRole("alert")).getByText(/balance must be at least 0/i)).toBeTruthy();
@@ -553,13 +558,13 @@ describe("PlanView", () => {
   it("gives accounts and incomes an optional name used as the form title", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add account" }));
+    addMenu("Add account", "TFSA");
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Cottage fund" } });
     expect(planState().accounts[0]).toMatchObject({ name: "Cottage fund" });
     expect(screen.getByRole("region", { name: "Cottage fund" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add employment" }));
+    addMenu("Add income", "Employment");
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Side gig" } });
     expect(planState().incomes[0]).toMatchObject({ name: "Side gig" });
     expect(screen.getByRole("region", { name: "Side gig" })).toBeTruthy();
@@ -568,7 +573,7 @@ describe("PlanView", () => {
   it("leaves an empty name off the stored item", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add cpp" }));
+    addMenu("Add income", "CPP");
     expect(planState().incomes[0]?.name).toBeUndefined();
   });
 
@@ -789,7 +794,7 @@ describe("PlanView", () => {
       fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
       expect("bonusRate" in planState().incomes[0]!).toBe(false);
 
-      fireEvent.click(screen.getByRole("button", { name: "Add employment" }));
+      addMenu("Add income", "Employment");
       expect("bonusRate" in planState().incomes[1]!).toBe(false);
       expect(planState().incomes[1]).toMatchObject({ kind: "employment", raiseRate: 0.02 });
     });

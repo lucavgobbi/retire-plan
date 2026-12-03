@@ -1,4 +1,5 @@
 import { useContext } from "react";
+import { AddMenu, addMenuOptions } from "../../../components/AddMenu";
 import type { AssetPlan } from "@retire-plan/engine";
 import { useWorkspace } from "../../../store/api";
 import { fmtMoney, fmtPercent } from "../../projection/fmt";
@@ -17,6 +18,7 @@ import {
 } from "../fields";
 
 export const ASSET_KIND_LABELS: Record<AssetPlan["kind"], string> = { "primary-home": "Primary home", other: "Other" };
+const assetOptions = addMenuOptions(ASSET_KIND_LABELS);
 export interface AssetDraft {
   id: string;
   kind: AssetPlan["kind"];
@@ -39,10 +41,10 @@ export function assetDraft(asset: AssetPlan): AssetDraft {
     saleCosts: asset.sellEvent ? String(asset.sellEvent.costsPct * 100) : "",
   };
 }
-export function newAssetDraft(): AssetDraft {
+export function newAssetDraft(kind: AssetPlan["kind"] = "primary-home"): AssetDraft {
   return {
     id: makeId("asset"),
-    kind: "primary-home",
+    kind,
     name: "",
     value: "0",
     appreciationRate: "2",
@@ -184,9 +186,7 @@ export function AssetsEditor() {
             <h2>Assets</h2>
             <p>Homes and other assets, including optional sale events.</p>
           </div>
-          <button type="button" onClick={() => add(newAssetDraft())}>
-            Add asset
-          </button>
+          <AddMenu label="Add asset" options={assetOptions} onSelect={(kind) => add(newAssetDraft(kind))} />
         </div>
       )}
       renderForm={(item, handlers) => <AssetForm asset={item} {...handlers} />}

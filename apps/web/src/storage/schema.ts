@@ -11,10 +11,10 @@
 //   (engine validatePlan)  →  import/parse result  {ok:false, errors:[...]}  when any
 //   layer objects. Nothing here ever mutates or wipes data (see db.ts recovery flow).
 import type { Plan, PlanMeta, PlanFile, ScenarioDelta, Workspace } from "../domain/types";
-import { HISTORICAL_DATASET, validatePlan } from "@retire-plan/engine";
+import { HISTORICAL_DATASET, futureEarningsKind, validatePlan } from "@retire-plan/engine";
 
 /** Current PlanFile JSON payload version (NOT the IndexedDB layout version; see db.ts). */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 // --- tiny shape helpers (no deps; keep in sync with domain/types.ts by review) ---
 
@@ -152,6 +152,138 @@ function isAssetMix(value: unknown, label: string, errors: string[]): boolean {
 export interface PlanShapeCheck {
   plan: Plan;
   errors: string[];
+}
+
+// --- CPP/OAS tutorial inputs (plan.benefitEstimates) ---
+
+const HISTORY_ENTRY_MODES = ["paste", "quick", "table"] as const;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2200;
+const MAX_HISTORY_YEARS = 200;
+/** Earliest CPP birth year whose age-60 claim still falls in the contributory period (starts 1966). */
+const MIN_CPP_BIRTH_YEAR = 1906;
+/** Engine's lowest valid `futureEarnings.untilAge` (CPP contributions start at 18). */
+const MIN_UNTIL_AGE = 18;
+
+function isIntegerIn(value: unknown, min: number, max: number): value is number {
+  return isInteger(value) && value >= min && value <= max;
+}
+function isNumberIn(value: unknown, min: number, max: number): value is number {
+  return isFiniteNumber(value) && value >= min && value <= max;
+}
+
+function validateCppInput(input: unknown, label: string, errors: string[]): void {
+  if (!isRecord(input)) {
+    errors.push(`${label} input must be an object.`);
+    return;
+  }
+  if (!isIntegerIn(input.birthYear, MIN_CPP_BIRTH_YEAR, MAX_YEAR))
+    errors.push(`${label} birthYear must be a whole calendar year from ${MIN_CPP_BIRTH_YEAR}.`);
+  if (!isIntegerIn(input.startAge, 60, 70)) errors.push(`${label} startAge must be a whole number from 60 to 70.`);
+  if (!isNumberIn(input.wageGrowth, -0.5, 0.5))
+    errors.push(`${label} wageGrowth must be a number between -0.5 and 0.5.`);
+  if (!Array.isArray(input.history) || input.history.length > MAX_HISTORY_YEARS) {
+    errors.push(`${label} history must be a list of at most ${MAX_HISTORY_YEARS} years.`);
+  } else {
+    const seen = new Set<number>();
+    const maxYear = new Date().getFullYear();
+    // Index loop, not forEach: forEach skips sparse-array holes, which JSON turns into null on reload.
+    for (let i = 0; i < input.history.length; i++) {
+      const entry: unknown = input.history[i];
+      const row = `${label} history entry ${i + 1}`;
+      if (!isRecord(entry)) {
+        errors.push(`${row} is not an object.`);
+        continue;
+      }
+      if (!isIntegerIn(entry.year, 1966, maxYear)) {
+        errors.push(`${row} year must be a whole year from 1966 to ${maxYear}.`);
+      } else if (seen.has(entry.year)) errors.push(`${row} repeats the year ${entry.year}.`);
+      else seen.add(entry.year);
+      // Negative values are allowed: the estimator clamps them to zero and reports a note.
+      if (!isFiniteNumber(entry.pensionableEarnings)) {
+        errors.push(`${row} pensionableEarnings must be a number.`);
+      }
+    }
+  }
+  const future = input.futureEarnings;
+  if (!isRecord(future)) {
+    errors.push(`${label} futureEarnings must be an object.`);
+  } else {
+    if (!isIntegerIn(future.untilAge, MIN_UNTIL_AGE, 120))
+      errors.push(`${label} futureEarnings.untilAge must be a whole age from ${MIN_UNTIL_AGE} to 120.`);
+    const kind = futureEarningsKind(future);
+    if (kind === null) {
+      errors.push(`${label} futureEarnings needs exactly one finite number: ratioOfYmpe or annual.`);
+    } else if (kind === "ratio" && !isNumberIn(future.ratioOfYmpe, 0, 10)) {
+      errors.push(`${label} futureEarnings.ratioOfYmpe must be a number between 0 and 10.`);
+    } else if (kind === "annual" && (!isFiniteNumber(future.annual) || future.annual < 0)) {
+      errors.push(`${label} futureEarnings.annual must be a non-negative number.`);
+    }
+  }
+  if (input.childRearing !== undefined) {
+    if (!Array.isArray(input.childRearing) || input.childRearing.length > 20) {
+      errors.push(`${label} childRearing must be a list of at most 20 children.`);
+    } else {
+      for (let i = 0; i < input.childRearing.length; i++) {
+        const child: unknown = input.childRearing[i];
+        if (!isRecord(child) || !isIntegerIn(child.childBirthYear, MIN_YEAR, MAX_YEAR)) {
+          errors.push(`${label} childRearing entry ${i + 1} needs a whole childBirthYear.`);
+        }
+      }
+    }
+  }
+}
+
+function validateOasInput(input: unknown, label: string, errors: string[]): void {
+  if (!isRecord(input)) {
+    errors.push(`${label} input must be an object.`);
+    return;
+  }
+  if (!isIntegerIn(input.birthYear, MIN_YEAR, MAX_YEAR))
+    errors.push(`${label} birthYear must be a whole calendar year.`);
+  if (!isIntegerIn(input.startAge, 65, 70)) errors.push(`${label} startAge must be a whole number from 65 to 70.`);
+  if (!isNumberIn(input.residenceYearsAt65, 0, 70)) {
+    errors.push(`${label} residenceYearsAt65 must be a number between 0 and 70.`);
+  }
+  if (typeof input.livingInCanada !== "boolean") errors.push(`${label} livingInCanada must be true or false.`);
+  if (!isNumberIn(input.cpi, -0.5, 0.5)) errors.push(`${label} cpi must be a number between -0.5 and 0.5.`);
+}
+
+function validateBenefitEstimates(value: unknown): string[] {
+  if (value === undefined) return [];
+  if (!isRecord(value)) return ['Plan "benefitEstimates" must be an object.'];
+  const errors: string[] = [];
+  for (const key of ["cpp", "oas"] as const) {
+    const entry = value[key];
+    if (entry === undefined) continue;
+    const label = `Plan benefitEstimates.${key}`;
+    if (!isRecord(entry)) {
+      errors.push(`${label} must be an object.`);
+      continue;
+    }
+    // Preserve stale links on import so the tutorial can fall back to another target.
+    if (entry.incomeId !== undefined && !isNonEmptyString(entry.incomeId)) {
+      errors.push(`${label} incomeId must be a non-empty string when present.`);
+    }
+    if (key === "oas") {
+      validateOasInput(entry.input, label, errors);
+      continue;
+    }
+    validateCppInput(entry.input, label, errors);
+    if (entry.historyEntryMode !== undefined && !isEnum(entry.historyEntryMode, HISTORY_ENTRY_MODES)) {
+      errors.push(`${label} historyEntryMode must be one of ${HISTORY_ENTRY_MODES.join(", ")}.`);
+    }
+    if (entry.annualAsOfYear !== undefined && !isIntegerIn(entry.annualAsOfYear, 1966, MAX_YEAR)) {
+      errors.push(`${label} annualAsOfYear must be a whole year from 1966 to ${MAX_YEAR}.`);
+    }
+    if (entry.quick !== undefined) {
+      const quick = entry.quick;
+      if (!isRecord(quick) || !isIntegerIn(quick.startAge, 10, 100) || !isNumberIn(quick.ratioOfYmpe, 0, 10)) {
+        errors.push(`${label} quick needs a whole startAge and a ratioOfYmpe between 0 and 10.`);
+      }
+    }
+  }
+  return errors;
 }
 
 /**
@@ -395,6 +527,7 @@ export function validatePlanShape(value: unknown): string[] {
         `version (use ${SUPPORTED_PROVINCES.join(", ")}) — the shipped tax tables are Ontario-only.`,
     );
   }
+  errors.push(...validateBenefitEstimates(value.benefitEstimates));
   if (errors.length > 0) return errors;
 
   // Engine semantic validation — NEVER let it throw on weird-but-shaped input.

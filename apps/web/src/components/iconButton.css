@@ -1,0 +1,46 @@
+button.icon-button,
+.plan-section-heading button.icon-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-width: var(--control-height);
+  min-height: var(--control-height);
+  padding: 0;
+  color: var(--accent);
+}
+button.icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+button.icon-button::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  background: #22302b;
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s;
+}
+button.icon-button:hover::after,
+button.icon-button:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+button.icon-button:disabled::after,
+button.icon-button[aria-expanded="true"]::after {
+  display: none;
+}

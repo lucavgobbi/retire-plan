@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultPlan, DEFAULT_SCENARIO_BASE } from "./defaults";
-import { runDeterministic, runScenario, type RunAnalysis as RunScenarioAnalysis } from "./run";
+import { runDeterministic, runFingerprint, runScenario, type RunAnalysis as RunScenarioAnalysis } from "./run";
 import { resolveScenario } from "./scenario";
 
 describe("deterministic domain runner", () => {
@@ -94,5 +94,38 @@ describe("deterministic domain runner", () => {
       historicalConfig: { startYear: 1871 },
     };
     expect(() => runScenario(plan, scenario)).toThrow(/precedes dataset coverage/);
+  });
+});
+
+describe("runFingerprint", () => {
+  const oasInput = { birthYear: 1981, residenceYearsAt65: 40, livingInCanada: true, startAge: 65, cpi: 0.02 };
+  const cppInput = {
+    birthYear: 1981,
+    history: [],
+    futureEarnings: { untilAge: 65, ratioOfYmpe: 1 },
+    startAge: 65,
+    wageGrowth: 0.03,
+  };
+  const scenario = resolveScenario(null, DEFAULT_SCENARIO_BASE);
+  const planWith = (amount: number, historyEntryMode: "paste" | "table") => {
+    const plan = createDefaultPlan();
+    plan.incomes = [{ id: "cpp-1", kind: "cpp", annualAmount: amount, startAge: 65, raiseRate: 0 }];
+    plan.benefitEstimates = {
+      cpp: { input: cppInput, incomeId: "cpp-1", historyEntryMode },
+      oas: { input: oasInput },
+    };
+    return plan;
+  };
+
+  it("ignores saved tutorial metadata but still tracks the linked income amount", () => {
+    expect(runFingerprint(planWith(10_000, "paste"), scenario)).toBe(
+      runFingerprint(planWith(10_000, "table"), scenario),
+    );
+    expect(runFingerprint(planWith(10_000, "paste"), scenario)).not.toBe(
+      runFingerprint(planWith(12_000, "paste"), scenario),
+    );
+    const bare = planWith(10_000, "paste");
+    delete bare.benefitEstimates;
+    expect(runFingerprint(bare, scenario)).toBe(runFingerprint(planWith(10_000, "table"), scenario));
   });
 });

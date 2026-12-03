@@ -98,6 +98,8 @@ export const MIGRATIONS: Record<number, { to: number; step: MigrationStep }> = {
   // v0 → v1: the first versioning pass renamed nothing; only stamp the version.
   0: { to: 1, step: (value) => ({ ...value, schemaVersion: 1 }) },
   1: { to: 2, step: migrateEmploymentPayload },
+  // v2 → v3: benefit estimates are optional; workspace rows carry their version outside the payload.
+  2: { to: 3, step: (value) => (Array.isArray(value.plans) ? { ...value, schemaVersion: 3 } : value) },
 };
 
 /** Human-facing reason a payload could not be interpreted at all. */

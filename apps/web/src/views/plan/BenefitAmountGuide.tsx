@@ -1,16 +1,38 @@
 import { useMemo, useState } from "react";
 import { NumberTextInput } from "../../components/NumberTextInput";
 import { fmtMoneyDetail } from "../projection/fmt";
+import { useOpenBenefitsTutorial } from "../../components/benefitsTutorial/BenefitsTutorialLauncher";
 import { estimateCppMonthlyAtStart, estimateOasMonthlyAtStart, monthlyToAnnual } from "./benefitAmounts";
 
 type BenefitKind = "cpp" | "oas";
 
+export function GisDeferralCaveat() {
+  return (
+    <p className="benefit-guide-note">
+      If you delay OAS, you cannot receive GIS during the delay, and GIS does not increase because you delayed OAS. This
+      model may still show GIS from age 65 when GIS and OAS are enabled, even if OAS income starts later; the cost of
+      deferring OAS is not fully modeled. See{" "}
+      <a
+        href="https://www.canada.ca/en/services/benefits/publicpensions/old-age-security/when-start.html"
+        target="_blank"
+        rel="noreferrer"
+      >
+        official OAS start guidance
+      </a>
+      .
+    </p>
+  );
+}
+
 export function BenefitAmountGuide({
   kind,
+  incomeId,
   startAge,
   onUseAnnualAmount,
 }: {
   kind: BenefitKind;
+  /** The income being edited, so the tutorial can offer to update it. */
+  incomeId?: string;
   startAge: string;
   onUseAnnualAmount: (annualAmount: number) => void;
 }) {
@@ -39,11 +61,24 @@ export function BenefitAmountGuide({
   const oasPersonalAnnual = oasPersonalMonthly.trim() === "" ? null : monthlyToAnnual(Number(oasPersonalMonthly));
   const oasBaseAgeSupported = validStartAge && age >= 65 && age <= 70;
   const oasBenefitAgeValid = validStartAge && age >= 65;
+  const openTutorial = useOpenBenefitsTutorial();
 
   return (
     <details className="benefit-amount-guide">
       <summary>{kind === "cpp" ? "Help estimate your CPP amount" : "Help estimate your OAS amount"}</summary>
       <div className="benefit-amount-guide-content">
+        {openTutorial && (
+          <p>
+            Want an estimate built from your own earnings?{" "}
+            <button
+              type="button"
+              className="tutorial-link-button"
+              onClick={(event) => openTutorial(event, { originIncomeId: incomeId })}
+            >
+              Estimate CPP &amp; OAS step by step
+            </button>
+          </p>
+        )}
         {kind === "cpp" ? (
           <>
             <p>
@@ -264,19 +299,7 @@ export function BenefitAmountGuide({
               </a>
               . OAS recovery is modeled separately from this gross amount.
             </p>
-            <p className="benefit-guide-note">
-              If you delay OAS, you cannot receive GIS during the delay, and GIS does not increase because you delayed
-              OAS. This model may still show GIS from age 65 when GIS and OAS are enabled, even if OAS income starts
-              later; the cost of deferring OAS is not fully modeled. See{" "}
-              <a
-                href="https://www.canada.ca/en/services/benefits/publicpensions/old-age-security/when-start.html"
-                target="_blank"
-                rel="noreferrer"
-              >
-                official OAS start guidance
-              </a>
-              .
-            </p>
+            <GisDeferralCaveat />
             <p className="benefit-guide-note">
               The projection starts the entered amount at Start age and applies the configured annual raise / indexing
               from there. If you enter a current payment at 75 or older, it will not add another age adjustment. If you

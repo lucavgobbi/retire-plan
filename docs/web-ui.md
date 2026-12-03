@@ -16,8 +16,9 @@ local workspaces.
 
 The first launch opens the built-in sample plan. On **Plan**, edit the profile,
 accounts, assets and debts, income, expenses, and savings policy. Account rows
-apply valid edits automatically; Add account creates a valid starting row ready
-to edit. Other editors use their Save/Add buttons. Invalid values remain in the editor
+apply valid edits automatically; each section heading has a single "+" button (a dropdown of
+types where there are several, such as account type or income kind) that creates a valid
+starting row ready to edit. Other editors use their Save/Add buttons. Invalid values remain in the editor
 with an explanation and do not become a projection input. Ages and years are whole
 numbers; asset mixes must total 100%. Non-registered accounts optionally accept
 cost basis (ACB); blank leaves the engine's default intact.
@@ -82,6 +83,56 @@ runs and an optional baseline to show differences and net-worth curves. Up to 20
 run snapshots are kept during the current session; inputs and scenarios persist,
 but cached runs do not survive reload. **Assumptions** provides a searchable copy
 of the engine's documented conventions and known simplifications.
+
+## CPP and OAS estimator
+
+The **CPP & OAS estimator** is a seven-step tutorial that estimates your CPP and OAS
+and writes the result into the plan's income streams. Open it from **Plan → Incomes**
+(**Estimate CPP & OAS step by step**) or from the link in the CPP/OAS amount guide
+inside an income entry. In the setup wizard, adding a CPP or OAS income shows an
+**Estimate it step by step** prompt. There the tutorial reads and changes the setup
+draft, and nothing is stored until you finish the wizard; cancelling the wizard leaves
+the saved plan unchanged.
+
+The steps are:
+
+1. **Before you start** explains what CPP and OAS are and what to have ready, with a
+   link to the Statement of Contributions in My Service Canada Account.
+2. **Contribution history** takes your earnings by pasting rows from the Statement of
+   Contributions, by a quick estimate (start age and a share of the maximum), or by a
+   year-by-year table. Rows that cannot be read are reported with their line numbers.
+   Empty history needs explicit confirmation.
+3. **Future work** sets the age you stop contributing and your expected earnings as a
+   share of the YMPE or a yearly dollar amount, prefilled from the plan's employment
+   income, and a wage growth rate (default inflation plus 1%).
+4. **Optional adjustments** lists up to 20 children for the child-rearing provision,
+   each with a primary-caregiver checkbox. It shows whether the provision changes your
+   estimate. Only checked children are used and saved. Disability is not modelled.
+5. **CPP start age** compares ages 60 to 70 in a table and chart (monthly amounts in
+   today's dollars, with the component breakdown) and shows the break-even age against
+   starting at 65.
+6. **Old Age Security** takes years of residence in Canada, whether you live there, and
+   the start age (65 to 70). It shows the 65–74 and 75+ amounts, eligibility, and a
+   recovery-tax warning based on scheduled taxable income.
+7. **Review and apply** shows today's-dollar and start-year amounts and what Apply will do.
+
+**Apply** updates both the CPP and OAS income streams in one step, using these targeting
+rules. If a stream is already linked from your last estimate, it is updated. Otherwise,
+if the plan has exactly one unlinked stream of that kind, or the entry you opened the
+tutorial from is one, that stream is updated. Otherwise a new stream is added. The review
+step lets you choose another existing stream or a new one. The stream receives the start
+age, the nominal start-year amount and a raise rate of 2%. If the OAS estimate is not
+eligible, a targeted OAS stream is set to $0 and no new stream is created. A claim age
+after a stream's end age clears that end age. Running Apply again updates the same
+streams instead of duplicating them.
+
+**Close** (or Escape) saves your answers, but never changes the income streams. If an
+answer is not valid, the dialog stays open and offers to discard the unsaved answers.
+Saved answers are part of the plan and its JSON backup. When you reopen the tutorial,
+every step is prefilled from them. Annual earnings are re-indexed from the year they
+were saved at the saved wage growth, so they stay in current dollars. Estimates are
+informational and not an entitlement decision. See the
+[assumptions](assumptions.md) for what is modelled.
 
 ## Saving, backup, and recovery
 

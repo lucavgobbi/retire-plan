@@ -1,4 +1,5 @@
 import type { DebtPlan } from "@retire-plan/engine";
+import { AddMenu } from "../../../components/AddMenu";
 import { useWorkspace } from "../../../store/api";
 import { fmtMoney, fmtPercent } from "../../projection/fmt";
 import { CollectionEditor } from "../CollectionEditor";
@@ -168,9 +169,7 @@ export function DebtsEditor({ subsection = false }: { subsection?: boolean }) {
             <h2>Debts</h2>
             <p>Mortgage rate, term, amortization, and payment.</p>
           </div>
-          <button type="button" onClick={() => add(newDebtDraft())} disabled={debts.length > 0}>
-            Add mortgage
-          </button>
+          <AddMenu label="Add mortgage" onAdd={() => add(newDebtDraft())} disabled={debts.length > 0} />
         </div>
       )}
       renderForm={(item, handlers) => <DebtForm debt={item} {...handlers} />}

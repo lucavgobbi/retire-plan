@@ -128,10 +128,15 @@
 .plan-add-buttons {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.4rem;
 }
-.plan-add-buttons button {
-  text-transform: capitalize;
+.plan-section-heading .plan-add-buttons button:not(.icon-button) {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding-block: 0;
+  line-height: 1;
   font-size: 0.8rem;
 }
 @media (max-width: 650px) {

@@ -1,0 +1,28 @@
+.add-menu {
+  position: relative;
+  display: inline-block;
+}
+.add-menu-list {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  min-width: 11rem;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
+}
+.add-menu-item {
+  border: 0;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+}
+.add-menu-item:hover,
+.add-menu-item:focus-visible {
+  background: #edf3ef;
+}

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   isFiniteNumber,
   isIsoDateString,
@@ -496,4 +496,137 @@ it.each<[string, (plan: MutablePlanFixture) => void]>([
   const plan = sample() as MutablePlanFixture;
   mutate(plan);
   expect(validatePlanShape(plan).length).toBeGreaterThan(0);
+});
+
+// Deliberately loose: the cases below corrupt fields with wrong types.
+type Loose = { [key: string]: any; input: { [key: string]: any } }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+describe("plan benefitEstimates", () => {
+  const cppEntry = () => ({
+    input: {
+      birthYear: 1981,
+      history: [
+        { year: 2005, pensionableEarnings: 40000 },
+        { year: 2006, pensionableEarnings: 0 },
+      ],
+      futureEarnings: { untilAge: 65, ratioOfYmpe: 0.8 },
+      childRearing: [{ childBirthYear: 2012 }],
+      startAge: 65,
+      wageGrowth: 0.03,
+    },
+    incomeId: "income-cpp",
+    historyEntryMode: "paste",
+    quick: { startAge: 22, ratioOfYmpe: 0.8 },
+  });
+  const oasEntry = () => ({
+    input: { birthYear: 1981, residenceYearsAt65: 40, livingInCanada: true, startAge: 65, cpi: 0.02 },
+    incomeId: "income-oas",
+  });
+  const errorsFor = (benefitEstimates: unknown) => validatePlanShape({ ...(sample() as object), benefitEstimates });
+
+  it("accepts empty and fully populated benefitEstimates", () => {
+    expect(errorsFor({})).toEqual([]);
+    expect(errorsFor({ cpp: cppEntry(), oas: oasEntry() })).toEqual([]);
+  });
+
+  it("accepts minimal entries (no link, no UI state) and annual future earnings", () => {
+    const { childRearing: _children, ...input } = cppEntry().input;
+    expect(errorsFor({ cpp: { input: { ...input, futureEarnings: { untilAge: 60, annual: 50000 } } } })).toEqual([]);
+    expect(errorsFor({ oas: { input: oasEntry().input } })).toEqual([]);
+  });
+
+  it("accepts negative history earnings, annualAsOfYear, and a history year up to the current year", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-06-01T00:00:00Z"));
+    try {
+      const entry = cppEntry();
+      const cpp = {
+        ...entry,
+        annualAsOfYear: 2026,
+        input: {
+          ...entry.input,
+          birthYear: 1906,
+          history: [
+            { year: 2025, pensionableEarnings: -20 },
+            { year: 2026, pensionableEarnings: 1000 },
+          ],
+          futureEarnings: { untilAge: 18, annual: 0 },
+        },
+      };
+      expect(errorsFor({ cpp })).toEqual([]);
+      cpp.input.history.push({ year: 2027, pensionableEarnings: 1 });
+      expect(errorsFor({ cpp }).some((e) => e.includes("year"))).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not reject a dangling incomeId (the UI treats it as create-new)", () => {
+    expect(errorsFor({ cpp: { ...cppEntry(), incomeId: "no-such-income" } })).toEqual([]);
+  });
+
+  it("ignores unknown keys like the rest of the schema", () => {
+    expect(errorsFor({ cpp: { ...cppEntry(), extra: 1 }, future: {} })).toEqual([]);
+  });
+
+  it("rejects wrong container types", () => {
+    expect(errorsFor("nope")).not.toEqual([]);
+    expect(errorsFor([])).not.toEqual([]);
+    expect(errorsFor({ cpp: "x" })).not.toEqual([]);
+    expect(errorsFor({ oas: { incomeId: "a" } }).some((e) => e.includes("input"))).toBe(true);
+  });
+
+  it.each([
+    ["empty incomeId", (e: Loose) => (e.incomeId = " "), "incomeId"],
+    ["numeric incomeId", (e: Loose) => (e.incomeId = 3), "incomeId"],
+    ["bad historyEntryMode", (e: Loose) => (e.historyEntryMode = "csv"), "historyEntryMode"],
+    ["startAge below 60", (e: Loose) => (e.input.startAge = 59), "startAge"],
+    ["fractional startAge", (e: Loose) => (e.input.startAge = 65.5), "startAge"],
+    ["non-integer birthYear", (e: Loose) => (e.input.birthYear = 1981.5), "birthYear"],
+    ["non-finite wageGrowth", (e: Loose) => (e.input.wageGrowth = Infinity), "wageGrowth"],
+    ["wageGrowth out of range", (e: Loose) => (e.input.wageGrowth = 2), "wageGrowth"],
+    ["history not a list", (e: Loose) => (e.input.history = {}), "history"],
+    ["history year before 1966", (e: Loose) => (e.input.history[0].year = 1950), "year"],
+    ["history duplicate year", (e: Loose) => (e.input.history[1].year = 2005), "repeats"],
+    ["non-finite earnings", (e: Loose) => (e.input.history[0].pensionableEarnings = Infinity), "pensionableEarnings"],
+    ["NaN earnings", (e: Loose) => (e.input.history[0].pensionableEarnings = NaN), "pensionableEarnings"],
+    ["future-dated history", (e: Loose) => (e.input.history[0].year = 2200), "year"],
+    ["birthYear before 1906", (e: Loose) => (e.input.birthYear = 1905), "birthYear"],
+    ["untilAge below 18", (e: Loose) => (e.input.futureEarnings.untilAge = 17), "untilAge"],
+    ["non-finite annual", (e: Loose) => (e.input.futureEarnings = { untilAge: 65, annual: NaN }), "exactly one"],
+    ["string annual", (e: Loose) => (e.input.futureEarnings = { untilAge: 65, annual: "5" }), "exactly one"],
+    ["annualAsOfYear fractional", (e: Loose) => (e.annualAsOfYear = 2026.5), "annualAsOfYear"],
+    ["annualAsOfYear before 1966", (e: Loose) => (e.annualAsOfYear = 1965), "annualAsOfYear"],
+    ["annualAsOfYear too large", (e: Loose) => (e.annualAsOfYear = 2201), "annualAsOfYear"],
+    ["sparse history", (e: Loose) => (e.input.history = new Array(1)), "history entry 1"],
+    ["sparse childRearing", (e: Loose) => (e.input.childRearing = new Array(2)), "childRearing entry 1"],
+    ["string earnings", (e: Loose) => (e.input.history[0].pensionableEarnings = "40000"), "pensionableEarnings"],
+    ["both ratio and annual", (e: Loose) => (e.input.futureEarnings.annual = 1), "exactly one"],
+    ["neither ratio nor annual", (e: Loose) => (e.input.futureEarnings = { untilAge: 65 }), "exactly one"],
+    ["negative annual", (e: Loose) => (e.input.futureEarnings = { untilAge: 65, annual: -1 }), "annual"],
+    ["ratio too large", (e: Loose) => (e.input.futureEarnings.ratioOfYmpe = 50), "ratioOfYmpe"],
+    ["fractional untilAge", (e: Loose) => (e.input.futureEarnings.untilAge = 64.5), "untilAge"],
+    ["childRearing missing year", (e: Loose) => (e.input.childRearing = [{}]), "childBirthYear"],
+    ["childRearing not a list", (e: Loose) => (e.input.childRearing = {}), "childRearing"],
+    ["quick missing ratio", (e: Loose) => (e.quick = { startAge: 22 }), "quick"],
+    ["quick ratio negative", (e: Loose) => (e.quick = { startAge: 22, ratioOfYmpe: -1 }), "quick"],
+  ])("rejects CPP entry: %s", (_name, mutate, fragment) => {
+    const cpp = cppEntry();
+    mutate(cpp);
+    const errors = errorsFor({ cpp });
+    expect(errors.some((e) => e.includes(fragment))).toBe(true);
+  });
+
+  it.each([
+    ["startAge below 65", (e: Loose) => (e.input.startAge = 64), "startAge"],
+    ["startAge above 70", (e: Loose) => (e.input.startAge = 71), "startAge"],
+    ["negative residence", (e: Loose) => (e.input.residenceYearsAt65 = -1), "residenceYearsAt65"],
+    ["livingInCanada as string", (e: Loose) => (e.input.livingInCanada = "yes"), "livingInCanada"],
+    ["non-finite cpi", (e: Loose) => (e.input.cpi = NaN), "cpi"],
+    ["empty incomeId", (e: Loose) => (e.incomeId = ""), "incomeId"],
+  ])("rejects OAS entry: %s", (_name, mutate, fragment) => {
+    const oas = oasEntry();
+    mutate(oas);
+    expect(errorsFor({ oas }).some((e) => e.includes(fragment))).toBe(true);
+  });
 });

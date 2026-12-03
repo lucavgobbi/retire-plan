@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { IconButton } from "../../components/IconButton";
 import type { Plan } from "@retire-plan/engine";
 import type { Action } from "../../domain/actions";
 import type { SectionKey } from "../../domain/types";
@@ -232,9 +233,7 @@ export function ReadOnlyItemCard({
           <span className="plan-type-badge">{badge}</span>
           <h3>{title}</h3>
         </div>
-        <button type="button" data-inline-edit-trigger onClick={onEdit}>
-          Edit
-        </button>
+        <IconButton icon="pencil" label="Edit" data-inline-edit-trigger onClick={onEdit} />
       </div>
       <div className="plan-primary-value">
         <span>{primaryLabel}</span>
@@ -292,12 +291,16 @@ export function useAutoApplyForm<TDraft extends object, TItem extends object>(
   const lastApplied = useRef<TDraft>(toDraft(stored));
   const refresh = useRef(toDraft);
   refresh.current = toDraft;
-  useEffect(() => {
-    const current = refresh.current(stored);
-    if (JSON.stringify(current) !== JSON.stringify(lastApplied.current)) {
-      lastApplied.current = current;
-      setDraft(current);
-    }
+  // Re-sync during render, not in an effect: an external write (e.g. the benefit tutorial's Apply) must replace the
+  // draft in the same commit, so an edit queued right after it can never merge into, and re-write, stale fields.
+  const [seen, setSeen] = useState(stored);
+  if (seen !== stored) {
+    setSeen(stored);
+    const current = toDraft(stored);
+    if (JSON.stringify(current) !== JSON.stringify(lastApplied.current)) setDraft(current);
+  }
+  useLayoutEffect(() => {
+    lastApplied.current = refresh.current(stored);
   }, [stored]);
   const change = (patch: Partial<TDraft>) => {
     const next = { ...draft, ...patch };

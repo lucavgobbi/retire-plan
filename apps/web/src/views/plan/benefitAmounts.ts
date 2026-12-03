@@ -1,9 +1,6 @@
-/** Official claim-age multipliers used for a preview from a personalized age-65 estimate. */
-export function cppClaimAgeFactor(startAge: number): number | null {
-  if (!Number.isInteger(startAge) || startAge < 60 || startAge > 70) return null;
-  if (startAge < 65) return 1 - (65 - startAge) * 12 * 0.006;
-  return 1 + (startAge - 65) * 12 * 0.007;
-}
+import { cppClaimAgeFactor } from "@retire-plan/engine";
+
+export { cppClaimAgeFactor };
 
 export function estimateCppMonthlyAtStart(monthlyAt65: number, startAge: number): number | null {
   const factor = cppClaimAgeFactor(startAge);
