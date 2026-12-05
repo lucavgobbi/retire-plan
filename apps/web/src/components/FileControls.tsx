@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useWorkspace } from "../store/api";
 import type { StorageProvider } from "../storage";
 import { ambientDom, downloadWorkspaceJson, useExportImport } from "../content/planFileUi";
+import { focusAfterAction } from "./buttonFocus";
+import { IconButton } from "./IconButton";
 import { FormSection } from "./FormSection";
 
 export function FileControls({ provider }: { provider: StorageProvider }) {
@@ -12,36 +14,40 @@ export function FileControls({ provider }: { provider: StorageProvider }) {
     void operation().catch((cause) => setError(cause instanceof Error ? cause.message : String(cause)));
   };
   const candidate = file.candidate;
+  const exportButton = useRef<HTMLButtonElement>(null);
   return (
     <FormSection
       title="Workspace files"
       description="Import a workspace JSON file or export a backup."
       className="file-controls"
     >
-      <div className="toolbar">
+      <div className="toolbar workspace-files-row">
         <strong>{workspace.meta?.name ?? "Untitled plan"}</strong>
-        <button
-          type="button"
-          onClick={() => {
-            const dom = ambientDom();
-            if (dom) downloadWorkspaceJson(workspace, dom);
-          }}
-        >
-          Export JSON
-        </button>
-        <label className="file-input-label">
-          Import JSON{" "}
-          <input
-            type="file"
-            accept=".json,application/json"
-            disabled={file.busy}
-            onChange={(event) => {
-              const chosen = event.currentTarget.files?.[0];
-              if (chosen) perform(() => file.importFile(chosen));
-              event.currentTarget.value = "";
+        <div className="button-row workspace-file-actions">
+          <button
+            ref={exportButton}
+            type="button"
+            onClick={() => {
+              const dom = ambientDom();
+              if (dom) downloadWorkspaceJson(workspace, dom);
             }}
-          />
-        </label>
+          >
+            Export JSON
+          </button>
+          <label className="file-input-label">
+            Import JSON{" "}
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={file.busy}
+              onChange={(event) => {
+                const chosen = event.currentTarget.files?.[0];
+                if (chosen) perform(() => file.importFile(chosen));
+                event.currentTarget.value = "";
+              }}
+            />
+          </label>
+        </div>
       </div>
       {(error || file.errors) && (
         <div role="alert">
@@ -73,8 +79,10 @@ export function FileControls({ provider }: { provider: StorageProvider }) {
         </details>
       )}
       {candidate && (
-        <div className="import-preview" role="region" aria-label="Import preview">
-          <h2>Review import</h2>
+        <div className="item-surface import-preview" role="region" aria-label="Import preview">
+          <header className="section-heading">
+            <h3>Review import</h3>
+          </header>
           <p>
             {candidate.fileName} · {candidate.preview.planName} · {candidate.preview.profile} ·{" "}
             {candidate.preview.scenarioCount} scenarios · schema {candidate.preview.importedVersion}
@@ -85,24 +93,48 @@ export function FileControls({ provider }: { provider: StorageProvider }) {
             first.
           </p>
           <div className="toolbar">
-            <button type="button" disabled={file.busy} onClick={() => perform(file.confirmReplace)}>
+            <button
+              type="button"
+              className="button-danger"
+              disabled={file.busy}
+              onClick={() => perform(file.confirmReplace)}
+            >
               Replace workspace
             </button>
-            <button type="button" disabled={file.busy} onClick={file.cancelPreview}>
+            <button
+              type="button"
+              disabled={file.busy}
+              onClick={() => {
+                file.cancelPreview();
+                focusAfterAction(() => exportButton.current);
+              }}
+            >
               Cancel
             </button>
           </div>
         </div>
       )}
       {file.notice && (
-        <div className="banner" role="status">
-          {file.notice}{" "}
-          <button type="button" disabled={file.busy} onClick={() => perform(file.restorePrevious)}>
-            Restore previous
-          </button>
-          <button type="button" onClick={file.dismissNotice}>
-            Dismiss
-          </button>
+        <div className="banner import-notice" role="status">
+          <span>{file.notice}</span>
+          <div className="button-row">
+            <button
+              type="button"
+              className="button-secondary button-compact"
+              disabled={file.busy}
+              onClick={() => perform(file.restorePrevious)}
+            >
+              Restore previous
+            </button>
+            <IconButton
+              icon="close"
+              label="Dismiss import notice"
+              onClick={() => {
+                file.dismissNotice();
+                focusAfterAction(() => exportButton.current);
+              }}
+            />
+          </div>
         </div>
       )}
     </FormSection>

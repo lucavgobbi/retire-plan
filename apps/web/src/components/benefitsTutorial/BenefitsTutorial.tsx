@@ -224,7 +224,7 @@ function TutorialDialog({ onClose, originIncomeId, onApplied }: TutorialProps) {
   return (
     <dialog
       ref={dialogRef}
-      className="setup-wizard benefits-tutorial"
+      className="panel setup-wizard benefits-tutorial"
       aria-modal="true"
       aria-labelledby={titleId}
       aria-describedby={introId}
@@ -269,7 +269,7 @@ function TutorialDialog({ onClose, originIncomeId, onApplied }: TutorialProps) {
         )}
         {unsavable && (
           <p>
-            <button type="button" onClick={finish}>
+            <button type="button" className="button-danger" onClick={finish}>
               Discard changes and close
             </button>
           </p>
@@ -285,7 +285,7 @@ function TutorialDialog({ onClose, originIncomeId, onApplied }: TutorialProps) {
                 Back
               </button>
             )}
-            <button className="setup-wizard-primary" type="button" onClick={advance}>
+            <button className="button-primary setup-wizard-primary" type="button" onClick={advance}>
               {lastStep ? "Apply to my plan" : "Next"}
             </button>
           </div>

@@ -64,8 +64,9 @@ describe("local workspace integration", () => {
     await screen.findByLabelText("Current age");
     expect((screen.getByLabelText("Current age") as HTMLInputElement).value).toBe("46");
     fireEvent.click(screen.getByRole("button", { name: "Projection" }));
-    expect(screen.getByRole("tab", { name: "Cashflow", selected: true })).toBeTruthy();
+    expect(screen.queryByRole("tablist", { name: "Projection view" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
+    expect(await screen.findByRole("tab", { name: "Cashflow", selected: true })).toBeTruthy();
     expect((await screen.findByRole("slider", { name: "Beginning year" })).getAttribute("aria-valuetext")).toBe(
       selectedStart,
     );
@@ -198,8 +199,8 @@ describe("local workspace integration", () => {
   });
 
   it.each(["Plan", "Scenarios", "saved Compare"] as const)(
-    "opens Charts on the first Projection shortcut from %s",
-    (from) => {
+    "opens Charts after the first run from the Projection shortcut from %s",
+    async (from) => {
       render(
         <StoreProvider initialWorkspace={{ ...makeSampleWorkspace(), projectionActiveTab: "compare" }}>
           <AppShell />
@@ -212,7 +213,9 @@ describe("local workspace integration", () => {
       }
       fireEvent.click(nav.getByRole("button", { name: "Projection" }));
       expect(nav.getByRole("button", { name: "Projection" }).getAttribute("aria-current")).toBe("page");
-      const tabs = within(screen.getByRole("tablist", { name: "Projection view" }));
+      expect(screen.queryByRole("tablist", { name: "Projection view" })).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
+      const tabs = within(await screen.findByRole("tablist", { name: "Projection view" }));
       expect(tabs.getByRole("tab", { name: "Charts", selected: true })).toBeTruthy();
       expect(screen.getByRole("tabpanel", { name: "Charts" }).id).toBe("projection-panel-charts");
       expect(document.getElementById("projection-panel-cashflow")?.hidden).toBe(true);
@@ -472,7 +475,7 @@ describe("local workspace integration", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
     expect(screen.queryByText("Saved on this device")).toBeNull();
     const card = screen.getByRole("region", { name: "TFSA account summary" });
-    fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Edit TFSA account" }));
     const row = screen.getByRole("region", { name: "TFSA account" });
     expect(within(row).queryByRole("button", { name: /save/i })).toBeNull();
     fireEvent.change(within(row).getByLabelText("Current balance ($)"), { target: { value: "125" } });

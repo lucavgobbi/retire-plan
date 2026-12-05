@@ -2,10 +2,6 @@
 
 .projection-view {
   min-width: 0;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 .projection-controls {
   display: flex;
@@ -53,6 +49,7 @@
 }
 
 .projection-quick-preview input[type="range"] {
+  accent-color: var(--accent);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -77,6 +74,7 @@
 }
 
 .projection-feedback {
+  margin-top: 0.75rem;
   display: grid;
   gap: 4px;
 }
@@ -85,49 +83,8 @@
   margin: 0;
 }
 
-.projection-controls h2 {
-  margin: 0;
-  font-size: 1.1rem;
-}
-
-.projection-tablist {
-  display: flex;
-  gap: 4px;
-  border-bottom: 1px solid #d3d9de;
-}
-
-.projection-tablist button {
-  border: 0;
-  border-bottom: 3px solid transparent;
-  border-radius: 5px 5px 0 0;
-  background: transparent;
-  color: #52606d;
-  padding: 10px 16px 8px;
-  min-height: 44px;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.projection-tablist button:hover {
-  background: #f0f4f8;
-}
-.projection-tablist button[aria-selected="true"] {
-  border-bottom-color: #245d9e;
-  background: #eef4fb;
-  color: #163b69;
-}
-
-.projection-tablist button:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: -3px;
-}
-
-.projection-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
+.projection-view .projection-empty {
+  margin-top: 1rem;
 }
 
 @media screen {
@@ -138,52 +95,20 @@
 
 .projection-panel-toolbar {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.projection-table-toolbar {
-  justify-content: space-between;
-}
-.projection-table-toolbar h3 {
-  margin: 0;
-  font-size: 1rem;
 }
 
 /* The settings menu overlays the associated charts or table. */
 .projection-settings {
   position: relative;
-}
-.projection-settings summary {
-  cursor: pointer;
-  list-style: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 10px;
-  border: 1px solid #d3d9de;
-  border-radius: 6px;
-  background: #fff;
-  color: #52606d;
-}
-.projection-settings summary:hover {
-  background: #e8eef2;
-}
-.projection-settings summary::-webkit-details-marker {
-  display: none;
-}
-.projection-settings[open] summary {
-  background: #e8eef2;
+  margin: 0;
 }
 .projection-settings-menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
   z-index: 40; /* above the sticky table headers (z-index 5) */
-  background: #fff;
-  border: 1px solid #d3d9de;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 8px;
   padding: 10px 12px;
   box-shadow: 0 4px 14px rgba(23, 43, 77, 0.14);
@@ -249,31 +174,13 @@
   white-space: nowrap;
 }
 
-/* Run analysis collapsible: native details, expanded by default. */
-.run-summary-collapse {
-  margin: 0;
-}
-.run-summary-collapse > summary {
-  cursor: pointer;
-  font-weight: 600;
-  color: #52606d;
-  margin: 0 0 6px;
-}
-.run-summary-collapse[open] > summary {
-  margin-bottom: 10px;
-}
-
 .fail-banner {
   border: 2px solid #dc2626;
   background: #fef2f2;
   color: #7f1d1d;
   padding: 8px 12px;
   border-radius: 6px;
-  margin: 0;
-}
-
-.fail-banner-jump {
-  color: inherit;
+  margin: 0 0 18px;
 }
 
 .run-error {
@@ -357,45 +264,6 @@ table.projection-table td {
 table.projection-table td.col-age-year {
   text-align: left;
   min-width: 48px;
-}
-
-table.projection-table td.col-age-year button.projection-disclosure-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  font: inherit;
-  font-weight: 550;
-  min-width: 44px;
-  min-height: 44px;
-  background: none;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  color: #263238;
-  text-decoration: none;
-  padding: 4px 6px;
-  white-space: nowrap;
-}
-
-table.projection-table td.col-age-year button.projection-disclosure-toggle:hover {
-  background: #e8eef2;
-}
-
-.projection-disclosure-chevron {
-  display: inline-block;
-  flex: 0 0 10px;
-  width: 10px;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 700;
-  line-height: 0.9;
-  transform: rotate(0deg);
-  transition: transform 120ms ease-out;
-}
-
-.projection-disclosure-chevron.is-expanded {
-  transform: rotate(90deg);
 }
 
 table.projection-table td.col-percent {
@@ -523,10 +391,6 @@ tr.failed-row {
   font-size: 0.84rem;
 }
 
-table.projection-table td.col-age-year button.projection-disclosure-toggle:focus-visible {
-  outline: 2px solid #2563eb;
-  outline-offset: 2px;
-}
 /* Column-group bands: parity per NAMED column group, via data attributes on
   colgroups and header cells (NOT nth-child — inserted detail rows shift positions).
   Null/standalone columns and the Age/Audit edge columns stay neutral. Colgroup
@@ -592,12 +456,9 @@ table.projection-table thead th[data-group-parity="odd"] {
   gap: 16px;
 }
 
-.projection-view .chart-card {
+.projection-panel .chart-card {
   display: flex;
   flex-direction: column;
-  border: 1px solid #d3d9de;
-  border-radius: 8px;
-  background: #fff;
   padding: 16px;
   margin: 0;
   /* Inline-size container: cqw units in the chart-help body resolve to the card's
@@ -657,17 +518,10 @@ table.projection-table thead th[data-group-parity="odd"] {
 /* Accessible chart help (ChartHelp): visibility is ChartHelp's own state via the
    hidden attribute (hover/focus/click channels in the component); CSS only styles. */
 .chart-help-toggle {
-  border: 1px solid #cfd6dc;
-  border-radius: 999px;
-  background: #f4f7f9;
-  color: #24313b;
   font: inherit;
   font-size: 0.72rem;
   padding: 2px 10px;
   cursor: pointer;
-}
-.chart-help-toggle:hover {
-  background: #e8eef2;
 }
 .chart-help-toggle[aria-expanded="true"] {
   background: #dbe6ec;
@@ -728,8 +582,12 @@ table.projection-table thead th[data-group-parity="odd"] {
 }
 
 @media (max-width: 480px) {
-  .projection-view .chart-card {
+  .projection-panel .chart-card {
     padding: 12px;
+  }
+  .projection-quick-preview-control {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
   }
   .projection-view .chart-tick,
   .compare-view .chart-tick {
@@ -753,7 +611,7 @@ table.projection-table thead th[data-group-parity="odd"] {
   .projection-panel + .projection-panel {
     margin-top: 16px;
   }
-  .projection-table-toolbar {
+  .projection-panel-toolbar {
     margin-bottom: 8px;
   }
 

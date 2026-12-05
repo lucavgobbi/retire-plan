@@ -361,7 +361,7 @@ describe("benefits tutorial", () => {
       .getAllByText(/Spouse CPP/)
       .map((node) => node.closest("li, article, section"))
       .find((node) => node?.querySelector("[data-inline-edit-trigger]"));
-    fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card as HTMLElement).getByRole("button", { name: /^Edit / }));
     const guide = screen.getByText("Help estimate your CPP amount").closest("details")!;
     fireEvent.click(guide.querySelector("summary")!);
     fireEvent.click(within(guide).getByRole("button", { name: "Estimate CPP & OAS step by step" }));
@@ -630,7 +630,7 @@ describe("benefits tutorial", () => {
       .getAllByText(/Main CPP/)
       .map((node) => node.closest("li, article, section"))
       .find((node) => node?.querySelector("[data-inline-edit-trigger]"));
-    fireEvent.click(within(card as HTMLElement).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card as HTMLElement).getByRole("button", { name: /^Edit / }));
     const guide = screen.getByText("Help estimate your CPP amount").closest("details")!;
     fireEvent.click(guide.querySelector("summary")!);
     const link = within(guide).getByRole("button", { name: "Estimate CPP & OAS step by step" });
@@ -664,7 +664,7 @@ describe("benefits tutorial", () => {
       </StoreProvider>,
     );
     expect(screen.queryByRole("button", { name: "Estimate CPP & OAS step by step" })).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Edit / })[0]!);
     expect(screen.queryByText("Estimate CPP & OAS step by step")).toBeNull();
   });
 

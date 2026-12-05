@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { focusAfterRowRemoval } from "../../buttonFocus";
 import { IconButton } from "../../IconButton";
 import { AddMenu } from "../../AddMenu";
 import { fmtMoneyDetail } from "../../../views/projection/fmt";
@@ -14,6 +15,7 @@ export function AdjustmentsStep({ draft, update, ctx }: StepProps) {
   const { minimumCaregiverAge, maxChildren } = TUTORIAL_BOUNDS.childRearing;
   const minYear = birthYear + minimumCaregiverAge;
   const nextKey = useRef(0);
+  const addButton = useRef<HTMLButtonElement>(null);
   // Rows have no id of their own; stable keys keep each field's typed text with its row when another row is removed.
   const [keys, setKeys] = useState(() => draft.childRearing.map(() => nextKey.current++));
   // Keys of rows whose displayed birth year is invalid: those edits are not in the draft, so the effect would be stale.
@@ -60,19 +62,24 @@ export function AdjustmentsStep({ draft, update, ctx }: StepProps) {
     <div className="tutorial-prose">
       <p>A few situations change how CPP is calculated.</p>
       <section aria-labelledby="tutorial-child-rearing" data-tutorial-slot="child-rearing">
-        <h4 id="tutorial-child-rearing">Child-rearing years</h4>
-        <p className="tutorial-note">
-          If you were the main caregiver of a child under 7, those months can be left out of your CPP average when you
-          earned little or nothing. This only applies when it helps your estimate, and it can also add to the enhanced
-          part of CPP. Add each child you raised and tick the box if you were the primary caregiver. Children you leave
-          unchecked are not used in the estimate and are not saved.
-        </p>
+        <header className="section-heading">
+          <div>
+            <h4 id="tutorial-child-rearing">Child-rearing years</h4>
+            <p>
+              If you were the main caregiver of a child under 7, those months can be left out of your CPP average when
+              you earned little or nothing. This only applies when it helps your estimate, and it can also add to the
+              enhanced part of CPP. Add each child you raised and tick the box if you were the primary caregiver.
+              Children you leave unchecked are not used in the estimate and are not saved.
+            </p>
+          </div>
+          <AddMenu ref={addButton} label="Add a child" onAdd={addChild} disabled={children.length >= maxChildren} />
+        </header>
         {children.length === 0 ? (
-          <p className="tutorial-note">No children added. Skip this if it doesn’t apply to you.</p>
+          <p className="empty-state">No children added. Skip this if it doesn’t apply to you.</p>
         ) : (
           <ul className="tutorial-children" aria-label="Children">
             {children.map((child, index) => (
-              <li key={keys[index] ?? index} className="tutorial-child">
+              <li key={keys[index] ?? index} className="item-surface tutorial-child">
                 <NumField
                   label={`Child ${index + 1} birth year`}
                   value={child.childBirthYear}
@@ -97,18 +104,18 @@ export function AdjustmentsStep({ draft, update, ctx }: StepProps) {
                   icon="trash"
                   label={`Remove child ${index + 1}`}
                   className="icon-button-danger"
-                  onClick={() => removeChild(index)}
+                  data-row-focus="preferred"
+                  onClick={(event) => {
+                    const row = event.currentTarget.closest("li");
+                    removeChild(index);
+                    focusAfterRowRemoval(row, () => addButton.current);
+                  }}
                 />
               </li>
             ))}
           </ul>
         )}
-        <p>
-          <AddMenu label="Add a child" onAdd={addChild} disabled={children.length >= maxChildren} />
-          {children.length >= maxChildren && (
-            <span className="tutorial-note"> You can add up to {maxChildren} children.</span>
-          )}
-        </p>
+        {children.length >= maxChildren && <p className="tutorial-note">You can add up to {maxChildren} children.</p>}
         {children.length > 0 && (
           <p className="tutorial-effect" role="status">
             {yearsInvalid

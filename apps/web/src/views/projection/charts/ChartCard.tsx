@@ -25,7 +25,7 @@ export function ChartCard({
 }) {
   return (
     <figure
-      className={scenario ? "chart-card compare-scenario-card" : "chart-card"}
+      className={scenario ? "panel chart-card compare-scenario-card" : "panel chart-card"}
       aria-label={scenario ? `${ariaLabel} · ${scenario.label}` : ariaLabel}
       role="figure"
       style={scenario ? { borderTopColor: scenario.color } : undefined}

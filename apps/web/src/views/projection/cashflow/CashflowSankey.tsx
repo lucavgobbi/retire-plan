@@ -1,4 +1,5 @@
 import { useId, useMemo, useState } from "react";
+import { RangeSlider } from "../../../components/RangeSlider";
 import type { YearResult } from "@retire-plan/engine";
 import { PALETTE } from "../charts/palette";
 import { fmtMoneyDetail } from "../fmt";
@@ -270,9 +271,12 @@ export function CashflowSankey({
   const employerTransfers = data ? [...data.matches, ...data.employerContributions] : [];
 
   return (
-    <section className="cashflow-sankey" aria-labelledby={id}>
-      <div className="cashflow-header">
-        <h3 id={id}>Cashflow diagram</h3>
+    <section className="panel cashflow-sankey" aria-labelledby={id}>
+      <header className="section-heading cashflow-header">
+        <div>
+          <h3 id={id}>Cashflow diagram</h3>
+          <p>See where money comes from and where it goes over the selected years.</p>
+        </div>
         <label className="cashflow-show-accounts no-print">
           <input
             type="checkbox"
@@ -284,47 +288,28 @@ export function CashflowSankey({
         {startYear !== undefined && endYear !== undefined && (
           <fieldset className="cashflow-range no-print">
             <legend>Diagram years</legend>
-            <label className="cashflow-range-control">
-              <span>
-                Beginning year <span className="cashflow-range-value">{startYear}</span>
+            <div className="cashflow-range-control">
+              <span className="cashflow-range-value" aria-hidden="true">
+                {startYear === endYear ? startYear : `${startYear} – ${endYear}`}
               </span>
-              <input
-                type="range"
-                aria-label="Beginning year"
-                aria-valuetext={String(startYear)}
-                min={0}
-                max={endIndex}
-                step={1}
-                value={startIndex}
-                disabled={options.length < 2}
-                onChange={(event) => {
-                  const year = options[Number(event.currentTarget.value)];
-                  if (year !== undefined) onRangeChange({ startYear: year, endYear });
-                }}
-              />
-            </label>
-            <label className="cashflow-range-control">
-              <span>
-                End year <span className="cashflow-range-value">{endYear}</span>
-              </span>
-              <input
-                type="range"
-                aria-label="End year"
-                aria-valuetext={String(endYear)}
-                min={startIndex}
+              <RangeSlider
                 max={options.length - 1}
-                step={1}
-                value={endIndex}
+                value={{ start: startIndex, end: endIndex }}
+                startLabel="Beginning year"
+                endLabel="End year"
+                startText={String(startYear)}
+                endText={String(endYear)}
                 disabled={options.length < 2}
-                onChange={(event) => {
-                  const year = options[Number(event.currentTarget.value)];
-                  if (year !== undefined) onRangeChange({ startYear, endYear: year });
+                onChange={(next) => {
+                  const start = options[next.start];
+                  const end = options[next.end];
+                  if (start !== undefined && end !== undefined) onRangeChange({ startYear: start, endYear: end });
                 }}
               />
-            </label>
+            </div>
           </fieldset>
         )}
-      </div>
+      </header>
       {data ? (
         <>
           <p className="cashflow-period">{startYear === endYear ? startYear : `${startYear}–${endYear}`} · CAD</p>

@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useContext } from "react";
 import { AddMenu, addMenuOptions } from "../../../components/AddMenu";
 import type { AssetPlan } from "@retire-plan/engine";
@@ -18,7 +19,7 @@ import {
 } from "../fields";
 
 export const ASSET_KIND_LABELS: Record<AssetPlan["kind"], string> = { "primary-home": "Primary home", other: "Other" };
-const assetOptions = addMenuOptions(ASSET_KIND_LABELS);
+export const assetOptions = addMenuOptions(ASSET_KIND_LABELS);
 export interface AssetDraft {
   id: string;
   kind: AssetPlan["kind"];
@@ -94,7 +95,7 @@ export function AssetForm({
   const { draft, change, errors, hasInvalidEdits } = useAutoApplyForm(asset, assetDraft, readAssetDraft, onApply);
   return (
     <ItemForm
-      title={draft.name || "Asset"}
+      title={draft.name || ASSET_KIND_LABELS[draft.kind]}
       errors={errors}
       hasInvalidEdits={hasInvalidEdits}
       onRemove={onRemove}
@@ -173,25 +174,28 @@ export function AssetSummary({ asset, onEdit }: { asset: AssetPlan; onEdit: () =
   );
 }
 
-export function AssetsEditor() {
+export function AssetsEditor({ addRef }: { addRef?: Ref<(draft: AssetDraft) => void> }) {
   const { workspace } = useWorkspace();
   return (
     <CollectionEditor
       section="assets"
+      addRef={addRef}
       items={workspace.plan.assets}
       readDraft={readAssetDraft}
       renderHeading={(add) => (
-        <div className="plan-section-heading">
+        <div className="section-heading">
           <div>
             <h2>Assets</h2>
             <p>Homes and other assets, including optional sale events.</p>
           </div>
-          <AddMenu label="Add asset" options={assetOptions} onSelect={(kind) => add(newAssetDraft(kind))} />
+          {!addRef && (
+            <AddMenu label="Add asset" options={assetOptions} onSelect={(kind) => add(newAssetDraft(kind))} />
+          )}
         </div>
       )}
       renderForm={(item, handlers) => <AssetForm asset={item} {...handlers} />}
       renderSummary={(item, onEdit) => <AssetSummary asset={item} onEdit={onEdit} />}
-      empty={<p className="plan-empty">No assets yet.</p>}
+      empty={<p className="empty-state">No assets yet.</p>}
     />
   );
 }

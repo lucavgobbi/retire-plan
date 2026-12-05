@@ -264,7 +264,7 @@ function QuickEntry({
   ] as const;
   const savingsChoices = accountChoices.filter(([type]) => accounts.some((account) => account.type === type));
   return (
-    <form ref={form} data-setup-entry className="setup-questions setup-quick-entry" onSubmit={submit}>
+    <form ref={form} data-setup-entry className="item-surface setup-questions setup-quick-entry" onSubmit={submit}>
       {topic === "Accounts" && (
         <>
           <ChoiceQuestion question="What kind of account is it?">
@@ -451,7 +451,7 @@ function QuickEntry({
         </>
       )}
       <div className="setup-entry-actions">
-        <button type="submit" value="stay">
+        <button type="submit" value="stay" className="button-primary">
           Add this {SETUP_TOPICS[topic].item}
         </button>
         <button type="button" onClick={onClose}>
@@ -465,12 +465,16 @@ function QuickEntry({
 function TopicQuestions({
   topic,
   adding,
+  detailsOpen,
+  onDetailsToggle,
   onAdd,
   onClose,
   onContinue,
 }: {
   topic: SetupTopic;
   adding: boolean;
+  detailsOpen: boolean;
+  onDetailsToggle: (open: boolean) => void;
   onAdd: () => void;
   onClose: () => void;
   onContinue: () => void;
@@ -482,9 +486,9 @@ function TopicQuestions({
   const addButton = useRef<HTMLButtonElement>(null);
   const wasAdding = useRef(false);
   useLayoutEffect(() => {
-    if (!adding && wasAdding.current) addButton.current?.focus();
+    if (!adding && wasAdding.current && !detailsOpen) addButton.current?.focus();
     wasAdding.current = adding;
-  }, [adding]);
+  }, [adding, detailsOpen]);
 
   return (
     <>
@@ -495,21 +499,23 @@ function TopicQuestions({
           edit them.
         </p>
       )}
-      {adding && canAdd ? (
-        <QuickEntry topic={topic} onContinue={onContinue} onClose={onClose} />
-      ) : canAdd ? (
-        <button ref={addButton} type="button" className="setup-add-answer" onClick={onAdd}>
-          {count
-            ? `Add another ${item}`
-            : `Yes, add ${item === "account" || item === "asset" || item === "income source" || item === "expense" ? "an" : "a"} ${item}`}
-        </button>
-      ) : (
-        <p className="setup-note">
-          Add an account in the Accounts step to set up a savings destination. You can also skip this and come back
-          later.
-        </p>
-      )}
-      <details className="setup-details">
+      <div className="setup-guided" hidden={detailsOpen}>
+        {adding && canAdd ? (
+          <QuickEntry topic={topic} onContinue={onContinue} onClose={onClose} />
+        ) : canAdd ? (
+          <button ref={addButton} type="button" className="setup-add-answer" onClick={onAdd}>
+            {count
+              ? `Add another ${item}`
+              : `Yes, add ${item === "account" || item === "asset" || item === "income source" || item === "expense" ? "an" : "a"} ${item}`}
+          </button>
+        ) : (
+          <p className="setup-note">
+            Add an account in the Accounts step to set up a savings destination. You can also skip this and come back
+            later.
+          </p>
+        )}
+      </div>
+      <details className="setup-details" onToggle={(event) => onDetailsToggle(event.currentTarget.open)}>
         <summary>{count ? `Review entries or edit details` : "Open detailed editor"}</summary>
         <SetupPlanEditor step={topic} />
       </details>

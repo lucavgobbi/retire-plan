@@ -57,7 +57,7 @@ export function ReviewStep({ draft, ctx, result, targets, setTarget }: StepProps
       )}
       <section aria-labelledby="tutorial-review-cpp" className="tutorial-review-block">
         <h4 id="tutorial-review-cpp">CPP, starting at {draft.cppStartAge}</h4>
-        <dl className="tutorial-summary">
+        <dl className="item-surface tutorial-summary">
           <div>
             <dt>Estimate</dt>
             <dd>
@@ -83,7 +83,7 @@ export function ReviewStep({ draft, ctx, result, targets, setTarget }: StepProps
       </section>
       <section aria-labelledby="tutorial-review-oas" className="tutorial-review-block">
         <h4 id="tutorial-review-oas">OAS, starting at {draft.oas.startAge}</h4>
-        <dl className="tutorial-summary">
+        <dl className="item-surface tutorial-summary">
           <div>
             <dt>Estimate</dt>
             <dd>
@@ -174,7 +174,7 @@ function TargetChoice({
   return (
     <>
       {options.length > 1 && (
-        <fieldset className="tutorial-choice">
+        <fieldset className="item-surface tutorial-choice">
           <legend>Which {label} income should Apply use?</legend>
           {options.map((option) => (
             <label key={option.key}>

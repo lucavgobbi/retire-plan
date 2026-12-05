@@ -100,7 +100,7 @@ describe("PlanView", () => {
     expect(screen.getByRole("region", { name: "Brokerage summary" }).textContent).toContain(
       "Not set (defaults to market value)",
     );
-    fireEvent.click(within(accountCard).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(accountCard).getByRole("button", { name: "Edit Emergency fund" }));
     expect(screen.queryByRole("region", { name: "Emergency fund summary" })).toBeNull();
     const accountEntry = document.querySelector(".plan-item-entry") as HTMLElement;
     const firstEditorField = within(accountEntry).getByLabelText(/^Name/);
@@ -109,7 +109,7 @@ describe("PlanView", () => {
     fireEvent.click(within(accountEntry).getByRole("button", { name: "Close editor" }));
     expect(screen.getByRole("region", { name: "Emergency fund summary" })).toBeTruthy();
     await waitFor(() =>
-      expect(document.activeElement).toBe(within(accountEntry).getByRole("button", { name: "Edit" })),
+      expect(document.activeElement).toBe(within(accountEntry).getByRole("button", { name: "Edit Emergency fund" })),
     );
 
     fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
@@ -173,7 +173,7 @@ describe("PlanView", () => {
     expect(planState().incomes[0]?.startAge).toBe(45);
   });
 
-  it("applies valid account edits immediately, keeps invalid mixes local, and clears optional ACB", () => {
+  it("applies valid account edits immediately, keeps invalid mixes local, and clears optional ACB", async () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
     addMenu("Add account", "TFSA");
@@ -194,8 +194,9 @@ describe("PlanView", () => {
     fireEvent.change(screen.getByLabelText(/ACB \/ book value/), { target: { value: "" } });
     expect(planState().accounts[0]!.bookValue).toBeUndefined();
     expect(screen.queryByRole("button", { name: /save|add item/i })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Non-registered account" }));
     expect(planState().accounts).toHaveLength(0);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add account" })));
   });
 
   it("uses readable account type labels while retaining the engine's stored enum values", () => {
@@ -279,7 +280,7 @@ describe("PlanView", () => {
     const card = screen.getByRole("region", { name: "Day job summary" });
     expect(card.textContent).toContain("Group RRSP");
     expect(card.textContent).toContain("100.0% of landed personal deposits");
-    fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Edit Day job" }));
     fireEvent.change(screen.getByLabelText("Personal contribution type"), { target: { value: "salary-percent" } });
     fireEvent.change(screen.getByLabelText("Personal contribution (% of base salary)"), { target: { value: "4" } });
     fireEvent.change(screen.getByLabelText("Company contribution type"), { target: { value: "fixed" } });
@@ -320,7 +321,7 @@ describe("PlanView", () => {
     const card = screen.getByRole("region", { name: "Employment summary" });
     expect(card.textContent).toContain("Choose an existing RRSP");
     expect(card.textContent).toContain("Review required");
-    fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Edit Employment" }));
     expect(screen.getByText(/previous formula was 5.0% of base salary/).textContent).toContain("$4,000.00");
     fireEvent.change(screen.getByLabelText("Destination RRSP account"), { target: { value: "valid" } });
     expect(planState().incomes[0]?.employmentContribution?.recovery).toBeDefined();
@@ -346,7 +347,9 @@ describe("PlanView", () => {
     ];
     renderPlan(undefined, workspace);
     fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
-    fireEvent.click(within(screen.getByRole("region", { name: "Home summary" })).getByRole("button", { name: "Edit" }));
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Home summary" })).getByRole("button", { name: "Edit Home" }),
+    );
     const checkbox = () => screen.getByLabelText("Plan a sale event") as HTMLInputElement;
     expect(checkbox().checked).toBe(true);
     expect(screen.getByLabelText("Sale age")).toBeTruthy();
@@ -373,7 +376,7 @@ describe("PlanView", () => {
   it("creates plan items immediately on add and applies edits while typing", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
-    addMenu("Add asset", "Primary home");
+    addMenu("Add asset or mortgage", "Primary home");
     expect(planState().assets).toHaveLength(1);
     fireEvent.change(screen.getByLabelText(/Name/), { target: { value: "Home" } });
     fireEvent.change(screen.getByLabelText("Current value ($)"), { target: { value: "700000" } });
@@ -387,7 +390,7 @@ describe("PlanView", () => {
       sellEvent: { age: 65, costsPct: 0.05 },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Add mortgage" }));
+    addMenu("Add asset or mortgage", "Mortgage");
     expect(planState().debts).toHaveLength(1);
     fireEvent.change(screen.getByLabelText("Mortgage balance ($)"), { target: { value: "250000" } });
     fireEvent.change(screen.getByLabelText("Payment ($)"), { target: { value: "1600" } });
@@ -438,7 +441,7 @@ describe("PlanView", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
 
     const cppCard = screen.getByRole("region", { name: "CPP summary" });
-    fireEvent.click(within(cppCard).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(cppCard).getByRole("button", { name: "Edit CPP" }));
     fireEvent.click(screen.getByText("Help estimate your CPP amount"));
     expect(
       screen.getByText(
@@ -454,7 +457,7 @@ describe("PlanView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
 
     const oasCard = screen.getByRole("region", { name: "OAS summary" });
-    fireEvent.click(within(oasCard).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(oasCard).getByRole("button", { name: "Edit OAS" }));
     fireEvent.click(screen.getByText("Help estimate your OAS amount"));
     fireEvent.change(
       screen.getByLabelText("Full OAS monthly amount at ages 65 to 74 before residence adjustment ($)"),
@@ -495,7 +498,7 @@ describe("PlanView", () => {
     renderPlan(undefined, workspace);
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
     const cppCard = screen.getByRole("region", { name: "CPP summary" });
-    fireEvent.click(within(cppCard).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(cppCard).getByRole("button", { name: "Edit CPP" }));
     fireEvent.click(screen.getByText("Help estimate your CPP amount"));
     fireEvent.change(screen.getByLabelText("Personal CPP monthly estimate at age 65 ($)"), {
       target: { value: "1000" },
@@ -518,7 +521,7 @@ describe("PlanView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
 
     const oasCard = screen.getByRole("region", { name: "OAS summary" });
-    fireEvent.click(within(oasCard).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(oasCard).getByRole("button", { name: "Edit OAS" }));
     fireEvent.click(screen.getByText("Help estimate your OAS amount"));
     fireEvent.change(
       screen.getByLabelText("Full OAS monthly amount at ages 65 to 74 before residence adjustment ($)"),
@@ -577,10 +580,32 @@ describe("PlanView", () => {
     expect(planState().incomes[0]?.name).toBeUndefined();
   });
 
+  it("uses one add menu for assets and debts and disables a second mortgage", () => {
+    renderPlan();
+    fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
+    const panel = within(screen.getByRole("tabpanel"));
+    expect(panel.getByRole("heading", { name: "Assets & debts", level: 2 })).toBeTruthy();
+    expect(panel.getByRole("heading", { name: "Debts", level: 3 })).toBeTruthy();
+    const add = panel.getByRole("button", { name: "Add asset or mortgage" });
+    expect(panel.getAllByRole("button")).toEqual([add]);
+    addMenu("Add asset or mortgage", "Mortgage");
+    expect(screen.getByLabelText("Mortgage balance ($)")).toBeTruthy();
+    fireEvent.click(add);
+    const menu = screen.getByRole("menu");
+    const mortgage = within(menu).getByRole<HTMLButtonElement>("menuitem", { name: "Mortgage" });
+    expect(mortgage.disabled).toBe(true);
+    fireEvent.click(mortgage);
+    expect(planState().debts).toHaveLength(1);
+    fireEvent.keyDown(menu, { key: "End" });
+    expect(document.activeElement).toBe(within(menu).getByRole("menuitem", { name: "Other" }));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Other" }));
+    expect(planState().assets[0]?.kind).toBe("other");
+  });
+
   it("supports weekly and biweekly mortgage payment frequencies", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Assets & debts" }));
-    fireEvent.click(screen.getByRole("button", { name: "Add mortgage" }));
+    addMenu("Add asset or mortgage", "Mortgage");
     // Defaults to monthly with no stored frequency.
     expect(planState().debts[0]?.paymentFrequency).toBeUndefined();
     fireEvent.change(screen.getByLabelText("Payment frequency"), { target: { value: "biweekly" } });
@@ -653,7 +678,9 @@ describe("PlanView", () => {
     expect(screen.getByText("Manual account order")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
     fireEvent.click(
-      within(screen.getByRole("region", { name: "Employment summary" })).getByRole("button", { name: "Edit" }),
+      within(screen.getByRole("region", { name: "Employment summary" })).getByRole("button", {
+        name: "Edit Employment",
+      }),
     );
     const untilRetirement = screen.getByRole("checkbox", { name: "Until retirement" }) as HTMLInputElement;
     expect(untilRetirement.checked).toBe(false);
@@ -693,7 +720,7 @@ describe("PlanView", () => {
     function openSalaryEditor() {
       fireEvent.click(screen.getByRole("tab", { name: "Income" }));
       const card = screen.getByRole("region", { name: "Day job summary" });
-      fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+      fireEvent.click(within(card).getByRole("button", { name: "Edit Day job" }));
     }
 
     it("applies a typed percentage while typing, with no arbitrary 100% cap", () => {

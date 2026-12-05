@@ -25,6 +25,10 @@ describe("AddMenu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(button.getAttribute("data-tooltip")).toBe("Add thing");
     expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.pointerOver(button);
+    expect(screen.getByText("Add thing")).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.queryByText("Add thing")).toBeNull();
   });
 
   it("opens, focuses the first item, and selects with a click", () => {

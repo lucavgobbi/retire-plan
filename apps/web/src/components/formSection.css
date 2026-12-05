@@ -3,17 +3,8 @@
   min-width: 0;
   width: 100%;
   margin: 0;
-  padding: 16px;
-  border: 1px solid #d9e1dc;
-  border-radius: 10px;
-  background: #fbfcfb;
 }
 
-.form-section-heading {
-  min-width: 0;
-  margin-bottom: 14px;
-}
-.form-section-heading .form-section-title,
 .form-section-disclosure .form-section-title {
   display: block;
   margin: 0;
@@ -121,22 +112,15 @@
 
 .form-section-disclosure {
   padding: 0;
-  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
 }
 .form-section-disclosure > summary {
-  display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
   padding: 12px 14px;
-  cursor: pointer;
-  list-style: none;
-}
-.form-section-disclosure > summary::-webkit-details-marker {
-  display: none;
-}
-.form-section-disclosure > summary::marker {
-  content: "";
 }
 .form-section-disclosure > summary > .form-section-title {
   flex: 0 0 auto;
@@ -144,25 +128,8 @@
 .form-section-disclosure > summary > .form-section-description {
   flex: 1 1 auto;
 }
-.form-section-chevron {
-  flex: 0 0 auto;
-  color: #53665d;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1;
-  transform: rotate(0deg);
-  transition: transform 120ms ease-out;
-}
-.form-section-disclosure[open] > summary > .form-section-chevron {
-  transform: rotate(90deg);
-}
 .form-section-disclosure[open] > .form-section-content {
   padding: 0 14px 14px;
-}
-.form-section-disclosure > summary:focus-visible {
-  outline: 2px solid #24665a;
-  outline-offset: 2px;
-  border-radius: 7px;
 }
 .form-section-nested {
   border-color: #e0e7e2;
@@ -170,9 +137,6 @@
 }
 
 @media (max-width: 620px) {
-  .form-section {
-    padding: 13px;
-  }
   .form-section-grid,
   .form-section-option-grid {
     grid-template-columns: minmax(0, 1fr);
@@ -193,17 +157,11 @@
     flex: 1 1 100%;
     padding-right: 28px;
   }
-  .form-section-chevron {
+  .form-section-disclosure .disclosure-chevron {
     order: 1;
     margin-left: auto;
   }
   .form-section-disclosure[open] > .form-section-content {
     padding: 0 12px 12px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .form-section-chevron {
-    transition: none;
   }
 }

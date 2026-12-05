@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { focusAfterAction, focusAfterRowRemoval } from "./buttonFocus";
 import { IconButton } from "./IconButton";
 import "./inlineEditorPanel.css";
 
@@ -24,16 +25,39 @@ export function InlineEditorPanel({
   const close = () => {
     const row = panelRef.current?.closest<HTMLElement>("[data-inline-edit-row]");
     onClose?.();
-    window.requestAnimationFrame(() => row?.querySelector<HTMLElement>("[data-inline-edit-trigger]")?.focus());
+    focusAfterAction(() => row?.querySelector<HTMLElement>("[data-inline-edit-trigger]"));
   };
 
   return (
-    <section ref={panelRef} className={`inline-editor-panel ${className}`.trim()} aria-label={title}>
-      <div className="inline-editor-heading">
-        <h3>{title}</h3>
-        <div className="inline-editor-actions">
-          {onRemove && <IconButton icon="trash" label="Remove" className="icon-button-danger" onClick={onRemove} />}
-          <IconButton icon="close" label="Close editor" onClick={close} disabled={!onClose} />
+    <section ref={panelRef} className={`inline-editor-panel item-surface ${className}`.trim()} aria-label={title}>
+      <div className="item-heading">
+        <div className="item-title">
+          <h3>{title}</h3>
+        </div>
+        <div className="item-actions">
+          {onRemove && (
+            <IconButton
+              icon="trash"
+              data-row-focus="destructive"
+              label={`Remove ${title}`}
+              className="icon-button-danger"
+              onClick={() => {
+                const row = panelRef.current?.closest("[data-inline-edit-row]") ?? null;
+                const collection = row?.closest("[data-inline-edit-collection]");
+                onRemove();
+                focusAfterRowRemoval(row, () =>
+                  collection?.querySelector<HTMLElement>("button[data-add-trigger]:enabled"),
+                );
+              }}
+            />
+          )}
+          <IconButton
+            icon="close"
+            label="Close editor"
+            data-row-focus="preferred"
+            onClick={close}
+            disabled={!onClose}
+          />
         </div>
       </div>
       {children}

@@ -1,6 +1,7 @@
 import { ympeFor } from "@retire-plan/engine";
+import { focusAfterRowRemoval } from "../../buttonFocus";
 import { IconButton } from "../../IconButton";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { AddMenu } from "../../AddMenu";
 import {
   buildQuickHistory,
@@ -49,7 +50,7 @@ export function HistoryStep({ draft, update, ctx }: StepProps) {
         CPP uses your pensionable earnings for each year, from age 18 (or 1966) until you start the pension. Choose how
         to tell us about the years that have already happened.
       </p>
-      <fieldset className="tutorial-choice">
+      <fieldset className="item-surface tutorial-choice">
         <legend>How would you like to enter your history?</legend>
         {MODES.map(({ value, label, hint }) => (
           <label key={value}>
@@ -146,7 +147,7 @@ function QuickAnswers({ draft, update, ctx }: Pick<StepProps, "draft" | "update"
     [birthYear, quick, currentYear, data],
   );
   return (
-    <div className="tutorial-quick">
+    <div className="item-surface tutorial-quick">
       <NumField
         label="I started working at age"
         value={quick.startAge}
@@ -206,6 +207,8 @@ function HistoryTable({
   // Years can be edited or temporarily duplicated, so each row needs a key independent of its year and position.
   const [rowKeys, setRowKeys] = useState(() => rows.map((_, index) => index));
   const nextRowKey = useRef(rows.length);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const headingId = useId();
   const replace = (index: number, patch: Partial<TutorialDraft["history"][number]>) =>
     onChange(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   const remove = (index: number) => {
@@ -229,10 +232,13 @@ function HistoryTable({
   };
   return (
     <div className="tutorial-table-wrap">
-      {rows.length === 0 && empty && <p className="tutorial-note">{empty}</p>}
+      <header className="section-heading">
+        <h4 id={headingId}>Pensionable earnings by year</h4>
+        <AddMenu ref={addButton} label="Add a year" disabled={freeYear === null} onAdd={add} />
+      </header>
+      {rows.length === 0 && empty && <p className="empty-state">{empty}</p>}
       {rows.length > 0 && (
-        <table className="tutorial-table">
-          <caption>Pensionable earnings by year</caption>
+        <table className="tutorial-table" aria-labelledby={headingId}>
           <thead>
             <tr>
               <th scope="col">Year</th>
@@ -272,7 +278,12 @@ function HistoryTable({
                     icon="trash"
                     label={`Remove ${row.year}`}
                     className="icon-button-danger"
-                    onClick={() => remove(index)}
+                    data-row-focus="preferred"
+                    onClick={(event) => {
+                      const row = event.currentTarget.closest("tr");
+                      remove(index);
+                      focusAfterRowRemoval(row, () => addButton.current);
+                    }}
                   />
                 </td>
               </tr>
@@ -283,7 +294,6 @@ function HistoryTable({
       {rows.some((row) => row.pensionableEarnings < 0) && (
         <p className="tutorial-note">Negative earnings are allowed here. The estimate treats them as $0.</p>
       )}
-      <AddMenu label="Add a year" disabled={freeYear === null} onAdd={add} />
     </div>
   );
 }

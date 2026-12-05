@@ -3,6 +3,7 @@ import { ROUTES, RouteContent, type Route } from "./routes";
 import { StoreProvider, useWorkspace } from "./store/api";
 import { storage, type StorageProvider } from "./storage";
 import { makeSampleWorkspace } from "./data/samplePlan";
+import { IconButton } from "./components/IconButton";
 import { AutosaveStatus } from "./components/AutosaveStatus";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { SetupWizard } from "./components/SetupWizard";
@@ -67,32 +68,22 @@ export function AppShell({
         </div>
         <span className="local-badge">Local data only</span>
         <div className="app-setup-actions">
-          <button ref={wizardTrigger} type="button" onClick={() => setWizard(cleanSetup ? "fresh" : "rerun")}>
+          <button
+            ref={wizardTrigger}
+            type="button"
+            className="button-secondary button-compact"
+            onClick={() => setWizard(cleanSetup ? "fresh" : "rerun")}
+          >
             Run setup wizard
           </button>
-          <button
+          <IconButton
             ref={settingsTrigger}
-            type="button"
-            className="settings-button"
-            aria-label="Settings"
-            title="Settings"
+            icon="gear"
+            label="Settings"
+            aria-haspopup="dialog"
+            tooltipSuppressed={settingsOpen}
             onClick={() => setSettingsOpen(true)}
-          >
-            <svg
-              aria-hidden="true"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <circle cx="12" cy="12" r="3.2" />
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-            </svg>
-          </button>
+          />
         </div>
       </header>
       {settingsOpen && <SettingsDialog provider={provider} onClose={() => setSettingsOpen(false)} />}

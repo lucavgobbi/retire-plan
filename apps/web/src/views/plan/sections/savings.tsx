@@ -180,7 +180,7 @@ export function SavingsEditor() {
       items={items}
       readDraft={readSavingsDraft}
       renderHeading={(add) => (
-        <div className="plan-section-heading">
+        <div className="section-heading">
           <div>
             <h2>Savings policy</h2>
             <p>Order savings steps by priority. A TFSA/RRSP contribution uses available room.</p>
@@ -195,7 +195,7 @@ export function SavingsEditor() {
       renderForm={(item, handlers) => <SavingsForm step={item} {...handlers} />}
       renderSummary={(item, onEdit) => <SavingsSummary step={item} onEdit={onEdit} />}
       empty={
-        <p className="plan-empty">
+        <p className="empty-state">
           No savings steps yet. Unallocated surplus goes to non-registered savings when available.
         </p>
       }

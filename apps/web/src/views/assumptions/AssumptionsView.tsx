@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { HISTORICAL_DATASET } from "@retire-plan/engine";
+import { ViewHeader } from "../../components/ViewHeader";
 import { ASSUMPTIONS, TAX_MINIMIZING_STRATEGY_HELP, type AssumptionEntry } from "../../content/assumptions";
 import "./assumptionsView.css";
 
@@ -163,87 +164,87 @@ export function AssumptionsView() {
 
   return (
     <section className="assumptions-page" aria-labelledby="assumptions-title">
-      <header className="assumptions-intro">
-        <p className="assumptions-eyebrow">MODEL GUIDE</p>
-        <h2 id="assumptions-title">What the projection includes</h2>
-        <p>
-          These results show how your plan behaves under the assumptions below. They are planning illustrations, not
-          forecasts. Expand a topic for the engine rules and source details.
-        </p>
-      </header>
+      <ViewHeader
+        eyebrow="MODEL GUIDE"
+        title="What the projection includes"
+        headingId="assumptions-title"
+        description="These results show how your plan behaves under the assumptions below. They are planning illustrations, not forecasts. Expand a topic for the engine rules and source details."
+      />
 
-      <div className="assumptions-search">
-        <label htmlFor="assumptions-filter">Find a model detail</label>
-        <input
-          id="assumptions-filter"
-          type="search"
-          aria-label="Filter assumptions"
-          value={query}
-          placeholder="Try RRIF, GIS, historical returns…"
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </div>
+      <section className="panel">
+        <div className="assumptions-search">
+          <label htmlFor="assumptions-filter">Find a model detail</label>
+          <input
+            id="assumptions-filter"
+            type="search"
+            aria-label="Filter assumptions"
+            value={query}
+            placeholder="Try RRIF, GIS, historical returns…"
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
 
-      {normalizedQuery ? (
-        <p className="assumptions-result-count" role="status">
-          {topics.length} topic{topics.length === 1 ? "" : "s"} match “{query}”.
-          {topics.length === 0 ? " Try another term." : ""}
-        </p>
-      ) : null}
+        {normalizedQuery ? (
+          <p className={topics.length === 0 ? "empty-state" : "assumptions-result-count"} role="status">
+            {topics.length} topic{topics.length === 1 ? "" : "s"} match “{query}”.
+            {topics.length === 0 ? " Try another term." : ""}
+          </p>
+        ) : null}
 
-      <div className="assumptions-topics">
-        {topics.map((topic) => (
-          <article className="assumptions-topic" key={topic.id}>
-            <h3>{topic.title}</h3>
-            <p>{topic.summary}</p>
-            {topic.id === "tax-planning" ? (
-              <details className="assumptions-details" open={Boolean(normalizedQuery)}>
-                <summary>How the planner works</summary>
-                <div className="assumptions-detail-copy">
-                  <p>{plannerDetails}</p>
-                  <p>
-                    Only tested policies that fully fund every modeled year are eligible. If none qualifies, the manual
-                    policy is retained and the result says no feasible tested policy was found. The comparison is not a
-                    guarantee for Monte Carlo or historical outcomes.
-                  </p>
-                </div>
-              </details>
-            ) : null}
-            {topic.entries.length > 0 ? (
-              <details className="assumptions-details" open={Boolean(normalizedQuery)}>
-                <summary>Detailed rules ({topic.entries.length})</summary>
-                <ul className="assumptions-rule-list">
-                  {topic.entries.map((entry) => (
-                    <li key={entry.id} data-assumption-id={entry.id}>
-                      <div className="assumptions-rule-heading">
-                        <strong>{entry.title}</strong>
-                        <span className={`assumptions-status assumptions-status--${entry.category}`}>
-                          {categoryLabel[entry.category]}
-                        </span>
-                      </div>
-                      <p>{entry.body}</p>
-                      <span className="assumptions-since">Model version: {entry.since}</span>
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : null}
-            {topic.id === "returns" ? (
-              <>
-                <MonteCarloDetails
-                  open={Boolean(
-                    normalizedQuery &&
-                    /monte|seed|standard deviation|median|representative|percentile|success probability/i.test(
-                      normalizedQuery,
-                    ),
-                  )}
-                />
-                {historicalMatches ? <HistoricalDetails open={Boolean(normalizedQuery)} /> : null}
-              </>
-            ) : null}
-          </article>
-        ))}
-      </div>
+        <div className="assumptions-topics">
+          {topics.map((topic) => (
+            <article className="item-surface assumptions-topic" key={topic.id}>
+              <h3>{topic.title}</h3>
+              <p>{topic.summary}</p>
+              {topic.id === "tax-planning" ? (
+                <details className="assumptions-details" open={Boolean(normalizedQuery)}>
+                  <summary>How the planner works</summary>
+                  <div className="assumptions-detail-copy">
+                    <p>{plannerDetails}</p>
+                    <p>
+                      Only tested policies that fully fund every modeled year are eligible. If none qualifies, the
+                      manual policy is retained and the result says no feasible tested policy was found. The comparison
+                      is not a guarantee for Monte Carlo or historical outcomes.
+                    </p>
+                  </div>
+                </details>
+              ) : null}
+              {topic.entries.length > 0 ? (
+                <details className="assumptions-details" open={Boolean(normalizedQuery)}>
+                  <summary>Detailed rules ({topic.entries.length})</summary>
+                  <ul className="assumptions-rule-list">
+                    {topic.entries.map((entry) => (
+                      <li key={entry.id} data-assumption-id={entry.id}>
+                        <div className="assumptions-rule-heading">
+                          <strong>{entry.title}</strong>
+                          <span className={`assumptions-status assumptions-status--${entry.category}`}>
+                            {categoryLabel[entry.category]}
+                          </span>
+                        </div>
+                        <p>{entry.body}</p>
+                        <span className="assumptions-since">Model version: {entry.since}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+              {topic.id === "returns" ? (
+                <>
+                  <MonteCarloDetails
+                    open={Boolean(
+                      normalizedQuery &&
+                      /monte|seed|standard deviation|median|representative|percentile|success probability/i.test(
+                        normalizedQuery,
+                      ),
+                    )}
+                  />
+                  {historicalMatches ? <HistoricalDetails open={Boolean(normalizedQuery)} /> : null}
+                </>
+              ) : null}
+            </article>
+          ))}
+        </div>
+      </section>
       <p className="assumptions-footer">Tax tables: ca-2026 · @retire-plan/engine</p>
     </section>
   );

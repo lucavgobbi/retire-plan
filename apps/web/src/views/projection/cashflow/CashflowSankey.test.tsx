@@ -151,10 +151,10 @@ describe("CashflowSankey", () => {
     expect(within(screen.getByRole("button", { name: /^Employment to/ })).getByText("$10,000.00")).toBeTruthy();
     const start = screen.getByRole<HTMLInputElement>("slider", { name: "Beginning year" });
     const end = screen.getByRole<HTMLInputElement>("slider", { name: "End year" });
-    // Start cannot pass the end year, and the end cannot precede the start.
-    expect(start.max).toBe("1");
+    // Both knobs span the full range; changes are clamped so start never passes end.
+    expect(start.max).toBe("2");
     expect(start.getAttribute("aria-valuetext")).toBe("2027");
-    expect(end.min).toBe("1");
+    expect(end.min).toBe("0");
     expect(end.getAttribute("aria-valuetext")).toBe("2027");
   });
 

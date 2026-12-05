@@ -44,14 +44,20 @@ export function BootScreen({
   }
   if (boot.kind === "loading")
     return (
-      <main className="app-shell">
-        <p role="status">Opening your local workspace…</p>
+      <main className="app-shell boot-screen">
+        <div className="panel">
+          <p className="boot-loading" role="status">
+            Opening your local workspace…
+          </p>
+        </div>
       </main>
     );
   return (
-    <main className="app-shell">
+    <main className="app-shell boot-screen">
       <section className="panel">
-        <h1>Open your workspace</h1>
+        <header className="section-heading">
+          <h1>Open your workspace</h1>
+        </header>
         <p role="alert">
           {boot.kind === "error"
             ? boot.message

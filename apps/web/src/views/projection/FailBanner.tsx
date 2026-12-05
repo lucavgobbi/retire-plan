@@ -30,7 +30,7 @@ export function FailBanner({ summary, onJump }: { summary: FailSummary; onJump?:
       {failureAge !== undefined && (
         <>
           {" "}
-          <button type="button" className="fail-banner-jump" onClick={jump}>
+          <button type="button" onClick={jump}>
             Jump to failing year
           </button>
         </>

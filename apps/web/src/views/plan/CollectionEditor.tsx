@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useImperativeHandle, type ReactNode, type Ref } from "react";
 import { useWorkspace } from "../../store/api";
 import type { Plan } from "@retire-plan/engine";
 import type { SectionKey } from "../../domain/types";
@@ -19,6 +19,7 @@ export function CollectionEditor<K extends SectionKey, TDraft extends object>({
   renderSummary,
   empty,
   panel = false,
+  addRef,
 }: {
   section: K;
   items: Plan[K][number][];
@@ -30,8 +31,9 @@ export function CollectionEditor<K extends SectionKey, TDraft extends object>({
   ) => ReactNode;
   renderSummary: (item: Plan[K][number], onEdit: () => void) => ReactNode;
   empty: ReactNode;
-  /** Wrap in `<section className="plan-panel">`; sections nested in a shared panel leave this off. */
+  /** Wrap in `<section className="panel">`; sections nested in a shared panel leave this off. */
   panel?: boolean;
+  addRef?: Ref<(draft: TDraft) => void>;
 }) {
   const { dispatch } = useWorkspace();
   const editors = useInlineEditors();
@@ -39,8 +41,10 @@ export function CollectionEditor<K extends SectionKey, TDraft extends object>({
     const id = addFromDraft(dispatch, section, newDraft, readDraft);
     if (id) editors.open(id);
   };
-  const content = (
-    <>
+  useImperativeHandle(addRef, () => add);
+  const Container = panel ? "section" : "div";
+  return (
+    <Container className={panel ? "panel" : undefined} data-inline-edit-collection={addRef ? undefined : ""}>
       {renderHeading(add)}
       {items.map((item) => (
         <div className="plan-item-entry" data-inline-edit-row key={item.id}>
@@ -58,7 +62,6 @@ export function CollectionEditor<K extends SectionKey, TDraft extends object>({
         </div>
       ))}
       {!items.length && empty}
-    </>
+    </Container>
   );
-  return panel ? <section className="plan-panel">{content}</section> : content;
 }

@@ -49,11 +49,12 @@ export interface WorkspaceApi {
   baseScenario: ScenarioBase;
   setBaseScenario: (patch: Partial<ScenarioBase>) => void;
   validationErrors: string[];
-  runProjection: (delta?: ScenarioDelta | null) => Promise<RunRecord | null>;
+  runProjection: (delta?: ScenarioDelta | null, source?: "scenario-row") => Promise<RunRecord | null>;
   runComparison: () => Promise<void>;
   comparisonRun: ComparisonRun | null;
   cancelComparison: () => void;
   isRunning: boolean;
+  runningScenarioRowId: string | null;
   runCancelled: boolean;
   cancelRun: () => void;
   /** Clears generated run history; never mutates the plan, scenarios, base settings or preferences. */
@@ -89,7 +90,9 @@ export function StoreProvider({
   });
   const baseScenario = state.workspace.baseScenario ?? DEFAULT_SCENARIO_BASE;
   const [runError, setRunError] = useState<string | null>(null);
-  const [isRunning, setIsRunning] = useState(false);
+  const [runningProjection, setRunningProjection] = useState<{ scenarioRowId: string | null } | null>(null);
+  const isRunning = runningProjection !== null;
+  const runningScenarioRowId = runningProjection?.scenarioRowId ?? null;
   const [runCancelled, setRunCancelled] = useState(false);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
   const [comparisonRun, setComparisonRun] = useState<ComparisonRun | null>(null);
@@ -107,7 +110,7 @@ export function StoreProvider({
   const cancelRun = useCallback(() => {
     if (currentRun.current?.kind !== "projection") return;
     cancelCurrentRun();
-    setIsRunning(false);
+    setRunningProjection(null);
     setRunCancelled(true);
     setRunError(null);
   }, [cancelCurrentRun]);
@@ -132,7 +135,7 @@ export function StoreProvider({
       if (action.type === "workspace/loaded" || action.type === "run/reset") {
         setComparisonRun(null);
         cancelCurrentRun();
-        setIsRunning(false);
+        setRunningProjection(null);
         rawDispatch(
           action.type === "workspace/loaded"
             ? { ...action, workspace: withCurrentAge(action.workspace, calendarYear) }
@@ -208,7 +211,7 @@ export function StoreProvider({
     [makeId, now, simulationRunner],
   );
   const runProjection = useCallback(
-    async (delta: ScenarioDelta | null = null): Promise<RunRecord | null> => {
+    async (delta: ScenarioDelta | null = null, source?: "scenario-row"): Promise<RunRecord | null> => {
       if (currentRun.current) return null;
       const controller = new AbortController();
       const planId = state.workspace.meta?.id ?? "unsaved";
@@ -219,7 +222,7 @@ export function StoreProvider({
         validateScenarioForRun(scenario);
         dispatch({ type: "projection/setScenarioId", scenarioId: delta?.id ?? "" });
         currentRun.current = { kind: "projection", controller };
-        setIsRunning(true);
+        setRunningProjection({ scenarioRowId: source === "scenario-row" ? (delta?.id ?? null) : null });
         setRunCancelled(false);
         setRunError(null);
         const record = await executeScenario(
@@ -240,7 +243,7 @@ export function StoreProvider({
       } finally {
         if (currentRun.current?.controller === controller) {
           currentRun.current = null;
-          setIsRunning(false);
+          setRunningProjection(null);
         }
       }
     },
@@ -299,6 +302,7 @@ export function StoreProvider({
       comparisonRun,
       cancelComparison,
       isRunning,
+      runningScenarioRowId,
       runCancelled,
       cancelRun,
       resetRuns,
@@ -317,6 +321,7 @@ export function StoreProvider({
       comparisonRun,
       cancelComparison,
       isRunning,
+      runningScenarioRowId,
       runCancelled,
       cancelRun,
       resetRuns,

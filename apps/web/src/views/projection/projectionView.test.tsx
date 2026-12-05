@@ -34,6 +34,15 @@ function selectProjectionTab(name: "Charts" | "Cashflow") {
   fireEvent.click(screen.getByRole("tab", { name }));
 }
 
+async function runProjectionToCashflow() {
+  fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
+  fireEvent.click(await screen.findByRole("tab", { name: "Cashflow" }));
+}
+
+function runAnalysisDetails() {
+  return screen.getByText("Run analysis").closest("details")!;
+}
+
 function openProjectionSettings(label: "Chart settings" | "Table settings") {
   fireEvent.click(screen.getByLabelText(label));
 }
@@ -253,8 +262,7 @@ describe("ProjectionView", () => {
     plan.profile.endAge = plan.profile.currentAge + 1;
     const base = { ...DEFAULT_SCENARIO_BASE, simMode: "historical" as const, historicalConfig: { startYear: 1872 } };
     renderView(makeWorkspace(plan), undefined, base);
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     const summary = await screen.findByRole("complementary", { name: "Historical results" });
     expect(summary.textContent).toContain("148 complete rolling windows");
     expect(summary.textContent).toContain("1872 through 2019");
@@ -289,9 +297,10 @@ describe("ProjectionView", () => {
 
   it("prompts to run before any projection exists, and runs on demand", async () => {
     renderView();
-    expect(screen.getByText(/run the projection/i)).toBeTruthy();
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    expect(screen.getByText(/run the projection to see charts/i)).toBeTruthy();
+    expect(screen.queryByRole("tablist", { name: "Projection view" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Year-by-year results" })).toBeNull();
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelectorAll(".decade-row")).toHaveLength(6));
     // Results begin as six consecutive decade summaries (the final group is partial).
     expect(document.querySelectorAll(".decade-row")).toHaveLength(6);
@@ -312,23 +321,22 @@ describe("ProjectionView", () => {
 
   it("shows accessible chevrons for decade and year disclosure controls", async () => {
     renderView();
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelectorAll(".decade-row")).toHaveLength(6));
 
     const decadeToggle = screen.getByRole("button", { name: "Expand Ages 45–54" });
     expect(decadeToggle.getAttribute("aria-expanded")).toBe("false");
     expect(decadeToggle.getAttribute("aria-controls")).toContain("projection-year-45");
-    expect(decadeToggle.querySelector(".projection-disclosure-chevron")).toBeTruthy();
+    expect(decadeToggle.querySelector(".icon-button-glyph svg")).toBeTruthy();
     decadeToggle.focus();
     expect(document.activeElement).toBe(decadeToggle);
-    fireEvent.click(decadeToggle);
+    fireEvent.click(within(decadeToggle).getByText("Ages 45–54"));
 
     const yearToggle = screen.getByRole("button", { name: "Show details for age 45" });
     expect(yearToggle.getAttribute("aria-expanded")).toBe("false");
     expect(yearToggle.getAttribute("aria-controls")).toBe("projection-year-detail-45");
-    expect(yearToggle.querySelector(".projection-disclosure-chevron")).toBeTruthy();
-    fireEvent.click(yearToggle);
+    expect(yearToggle.querySelector(".icon-button-glyph svg")).toBeTruthy();
+    fireEvent.click(within(yearToggle).getByText("45"));
     expect(screen.getByRole("button", { name: "Hide details for age 45" }).getAttribute("aria-expanded")).toBe("true");
   });
 
@@ -377,8 +385,7 @@ describe("ProjectionView", () => {
 
   it("expanding a year shows its events and warnings audit trail", async () => {
     renderView(makeWorkspace(makeRunOutPlan()));
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await screen.findByRole("button", { name: /expand ages 45–54/i });
     fireEvent.click(screen.getByRole("button", { name: /expand ages 45–54/i }));
     fireEvent.click(screen.getByRole("button", { name: "Show details for age 47" }));
@@ -409,8 +416,7 @@ describe("ProjectionView", () => {
       { id: "nonreg", priority: 2, target: "nonreg" },
     ];
     renderView(makeWorkspace(plan));
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelector('[data-age="71"]')).toBeTruthy());
     const yearRow = document.querySelector('[data-age="71"]');
     expect(yearRow).toBeTruthy();
@@ -443,9 +449,10 @@ describe("ProjectionView", () => {
 });
 
 describe("Projection subtabs", () => {
-  it("uses roving focus, wraps the arrow keys, and exposes only the selected panel", () => {
+  it("uses roving focus, wraps the arrow keys, and exposes only the selected panel", async () => {
     renderView();
-    const charts = screen.getByRole("tab", { name: "Charts" });
+    fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
+    const charts = await screen.findByRole("tab", { name: "Charts" });
     const cashflow = screen.getByRole("tab", { name: "Cashflow" });
     expect(screen.getByRole("tabpanel", { name: "Charts" }).id).toBe(charts.getAttribute("aria-controls"));
     expect(screen.queryByRole("tabpanel", { name: "Cashflow" })).toBeNull();
@@ -569,8 +576,7 @@ describe("projection table column selector", () => {
         <ProjectionView />
       </StoreProvider>,
     );
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelector(".projection-table")).toBeTruthy());
     // The whole Income group (members AND its total) is hidden → its group header
     // and member headers vanish; a stale id from an older version is ignored
@@ -594,8 +600,7 @@ describe("projection table column selector", () => {
         <HiddenColumnsProbe />
       </StoreProvider>,
     );
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelector(".projection-table")).toBeTruthy());
     // Default (no stored preference): every column visible, nothing persisted.
     expect(screen.getByRole("columnheader", { name: "Interest" })).toBeTruthy();
@@ -620,8 +625,7 @@ describe("projection table column selector", () => {
         <HiddenColumnsProbe />
       </StoreProvider>,
     );
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelector(".projection-table")).toBeTruthy());
     expect(screen.getByRole("columnheader", { name: "CPP base" })).toBeTruthy();
     openProjectionSettings("Table settings");
@@ -1158,7 +1162,6 @@ describe("persisted Run scenario selection (projectionScenarioId)", () => {
 
 describe("run analysis summary collapse persistence (projectionRunSummaryCollapsed)", () => {
   const probeCollapsed = () => JSON.parse(screen.getByTestId("run-summary-collapsed-state").textContent ?? "null");
-  const summaryDetails = () => document.querySelector("details.run-summary-collapse") as HTMLDetailsElement;
 
   function renderHistorical(collapsed?: boolean) {
     const plan = makeSamplePlan();
@@ -1173,18 +1176,18 @@ describe("run analysis summary collapse persistence (projectionRunSummaryCollaps
       </StoreProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
-    return waitFor(() => expect(summaryDetails()).toBeTruthy());
+    return waitFor(() => expect(runAnalysisDetails()).toBeTruthy());
   }
 
   it("default (no preference): expanded, and mounting writes nothing (no initial clobber)", async () => {
     await renderHistorical();
-    expect(summaryDetails().open).toBe(true);
+    expect(runAnalysisDetails().open).toBe(true);
     expect(probeCollapsed()).toBeNull();
   });
 
   it("seeded collapsed preference: restored closed on mount without any write", async () => {
     await renderHistorical(true);
-    expect(summaryDetails().open).toBe(false);
+    expect(runAnalysisDetails().open).toBe(false);
     expect(probeCollapsed()).toBe(true);
   });
 
@@ -1194,19 +1197,19 @@ describe("run analysis summary collapse persistence (projectionRunSummaryCollaps
       // jsdom flips the native details state on summary click but does not emit
       // the non-bubbling "toggle" event through React's listener — dispatch what
       // the browser would fire (the guard makes a double dispatch harmless).
-      fireEvent.click(summaryDetails().querySelector("summary")!);
-      fireEvent(summaryDetails(), new Event("toggle"));
+      fireEvent.click(runAnalysisDetails().querySelector("summary")!);
+      fireEvent(runAnalysisDetails(), new Event("toggle"));
     };
     // Collapse → true.
     toggleSummary();
-    expect(summaryDetails().open).toBe(false);
+    expect(runAnalysisDetails().open).toBe(false);
     expect(probeCollapsed()).toBe(true);
     // Expand → false persisted EXPLICITLY (not a clear-to-absent).
     toggleSummary();
-    expect(summaryDetails().open).toBe(true);
+    expect(runAnalysisDetails().open).toBe(true);
     expect(probeCollapsed()).toBe(false);
     // No further changes → no further writes (guard re-dispatches are no-ops).
-    fireEvent(summaryDetails(), new Event("toggle"));
+    fireEvent(runAnalysisDetails(), new Event("toggle"));
     expect(probeCollapsed()).toBe(false);
   });
 });
@@ -1252,13 +1255,13 @@ describe("canonical column order: each named group's Total is last", () => {
     ]);
   });
 
-  it("column config list: each group's last checkbox is the total; no Show everything button", () => {
+  it("column config list: each group's last checkbox is the total; no Show everything button", async () => {
     render(
       <StoreProvider initialWorkspace={makeWorkspace()} initialBaseScenario={DEFAULT_SCENARIO_BASE}>
         <ProjectionView />
       </StoreProvider>,
     );
-    selectProjectionTab("Cashflow");
+    await runProjectionToCashflow();
     openProjectionSettings("Table settings");
     const groups = Array.from(document.querySelectorAll(".projection-settings-menu .settings-group"));
     // "Other" holds the standalone Taxable column, which sits canonically between
@@ -1283,8 +1286,7 @@ describe("canonical column order: each named group's Total is last", () => {
 
   it("rendered table: the Tax band's last column header is the Total, Marginal right before it; Income band likewise", async () => {
     renderView();
-    selectProjectionTab("Cashflow");
-    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await runProjectionToCashflow();
     await waitFor(() => expect(document.querySelector(".projection-table")).toBeTruthy());
     const results = screen.getByRole("region", { name: "Year-by-year projection results" });
     const groupHeaders = Array.from(results.querySelectorAll("thead tr:first-child th"));
@@ -1314,7 +1316,7 @@ describe("run analysis collapsible", () => {
     renderView();
     fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
     await waitFor(() => expect(document.querySelector(".run-stamp")).toBeTruthy());
-    expect(document.querySelector("details.run-summary-collapse")).toBeNull();
+    expect(screen.queryByText("Run analysis")).toBeNull();
     expect(document.querySelector(".run-stamp")).toBeTruthy();
     expect(document.querySelector(".chart-grid")).toBeTruthy();
   });
@@ -1326,10 +1328,10 @@ describe("run analysis collapsible", () => {
     renderView(makeWorkspace(plan), undefined, base);
     fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
     const analysis = await screen.findByRole("complementary", { name: "Historical results" });
-    const details = document.querySelector("details.run-summary-collapse") as HTMLDetailsElement;
+    const details = runAnalysisDetails();
     expect(details).toBeTruthy();
     expect(details.open).toBe(true);
-    expect(details.querySelector("summary")!.textContent).toBe("Run analysis");
+    expect(within(details.querySelector("summary")!).getByText("Run analysis")).toBeTruthy();
     // The entire analysis box lives INSIDE the collapsible — not only the MC metrics.
     expect(details.contains(analysis)).toBe(true);
     // Context stamp and charts live OUTSIDE it.
@@ -1353,7 +1355,7 @@ describe("run analysis collapsible", () => {
     renderView(makeWorkspace(), () => Promise.resolve(mcOutcome));
     fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
     const analysis = await screen.findByRole("complementary", { name: "Monte Carlo results" });
-    const details = document.querySelector("details.run-summary-collapse") as HTMLDetailsElement;
+    const details = runAnalysisDetails();
     expect(details).toBeTruthy();
     expect(details.open).toBe(true);
     expect(details.contains(analysis)).toBe(true);
@@ -1388,7 +1390,7 @@ describe("run analysis collapsible", () => {
     renderView(makeWorkspace(), () => Promise.resolve(plannedOutcome));
     fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
     const analysis = await screen.findByRole("complementary", { name: "Tax strategy planning comparison" });
-    const details = document.querySelector("details.run-summary-collapse") as HTMLDetailsElement;
+    const details = runAnalysisDetails();
     expect(details).toBeTruthy();
     expect(details.open).toBe(true);
     expect(details.contains(analysis)).toBe(true);
@@ -1529,8 +1531,8 @@ describe("Reset runs", () => {
     expect(before.activeRunId).toBeTruthy();
 
     const reset = screen.getByRole("button", { name: "Reset runs" });
-    expect(reset.getAttribute("aria-describedby")).toBe("reset-runs-hint");
-    expect(document.getElementById("reset-runs-hint")!.textContent).toMatch(
+    expect(reset.classList.contains("icon-button-danger")).toBe(true);
+    expect(document.getElementById(reset.getAttribute("aria-describedby")!)!.textContent).toMatch(
       /plan, scenarios, base settings and preferences are kept/i,
     );
     fireEvent.click(reset);
@@ -1545,6 +1547,7 @@ describe("Reset runs", () => {
     expect(after.baseScenario).toEqual(before.baseScenario);
     expect(after.projectionScenarioId).toBe("scen-a");
     expect(after.hiddenProjectionColumns).toEqual(["tax.total"]);
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Run projection" })));
   });
 
   it("works while a projection is running and discards its late completion", async () => {

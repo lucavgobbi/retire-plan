@@ -1,27 +1,12 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { IconSummary } from "../../components/IconButton";
 import { useWorkspace } from "../../store/api";
 import { PROJECTION_CHARTS } from "./DashboardSection";
 import { columns, sanitizeHiddenColumns } from "./ProjectionTable";
 import { sanitizeHiddenIds } from "./hiddenIds";
 
-function SettingsGear({ label }: { label: string }) {
-  return (
-    <summary aria-label={label} title={label}>
-      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
-        <g fill="currentColor">
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
-            <rect key={angle} x="11" y="2.5" width="2" height="5" rx="1" transform={`rotate(${angle} 12 12)`} />
-          ))}
-          <circle cx="12" cy="12" r="5.2" />
-        </g>
-        <circle cx="12" cy="12" r="2.2" fill="#fff" />
-      </svg>
-    </summary>
-  );
-}
-
-export function ProjectionChartSettings() {
+export function ProjectionChartsSection({ children }: { children: ReactNode }) {
   const { workspace, dispatch } = useWorkspace();
   const hiddenCharts = sanitizeHiddenIds(
     workspace.hiddenProjectionCharts,
@@ -34,24 +19,31 @@ export function ProjectionChartSettings() {
   };
 
   return (
-    <div className="projection-panel-toolbar no-print">
-      <details className="projection-settings projection-chart-settings">
-        <SettingsGear label="Chart settings" />
-        <div className="projection-settings-menu">
-          <p className="settings-heading">Dashboard charts</p>
-          {PROJECTION_CHARTS.map((chart) => (
-            <label key={chart.id}>
-              <input
-                type="checkbox"
-                checked={!(hiddenCharts ?? []).includes(chart.id)}
-                onChange={() => toggleChart(chart.id)}
-              />{" "}
-              {chart.title}
-            </label>
-          ))}
+    <section className="panel">
+      <header className="section-heading projection-panel-toolbar">
+        <div>
+          <h2>Charts</h2>
+          <p>Review trends in net worth, income, spending, and taxes over time.</p>
         </div>
-      </details>
-    </div>
+        <details className="projection-settings projection-chart-settings no-print">
+          <IconSummary icon="gear" label="Chart settings" />
+          <div className="projection-settings-menu">
+            <p className="settings-heading">Dashboard charts</p>
+            {PROJECTION_CHARTS.map((chart) => (
+              <label key={chart.id}>
+                <input
+                  type="checkbox"
+                  checked={!(hiddenCharts ?? []).includes(chart.id)}
+                  onChange={() => toggleChart(chart.id)}
+                />{" "}
+                {chart.title}
+              </label>
+            ))}
+          </div>
+        </details>
+      </header>
+      {children}
+    </section>
   );
 }
 
@@ -90,11 +82,14 @@ export function ProjectionTableSection({ children }: { children: (hiddenIds?: Se
     dispatch({ type: "projection/setHiddenColumns", hiddenColumnIds: next });
   };
   return (
-    <>
-      <div className="projection-panel-toolbar projection-table-toolbar">
-        <h3>Year-by-year results</h3>
+    <section className="panel">
+      <header className="section-heading projection-panel-toolbar">
+        <div>
+          <h2>Year-by-year results</h2>
+          <p>Expand a decade to see individual years. Use table settings to choose the columns.</p>
+        </div>
         <details className="projection-settings projection-table-settings no-print">
-          <SettingsGear label="Table settings" />
+          <IconSummary icon="gear" label="Table settings" />
           <div className="projection-settings-menu">
             <p className="settings-heading">Table columns</p>
             {/* ONE bulk action for TABLE columns only (charts unaffected): a native
@@ -137,8 +132,8 @@ export function ProjectionTableSection({ children }: { children: (hiddenIds?: Se
             ))}
           </div>
         </details>
-      </div>
+      </header>
       {children(hiddenIds)}
-    </>
+    </section>
   );
 }

@@ -196,12 +196,7 @@ export function ItemForm({
 }) {
   const inSetup = useContext(SetupStepContext);
   return (
-    <InlineEditorPanel
-      title={title}
-      className="plan-item-form"
-      onClose={inSetup && hasInvalidEdits ? undefined : onClose}
-      onRemove={onRemove}
-    >
+    <InlineEditorPanel title={title} onClose={inSetup && hasInvalidEdits ? undefined : onClose} onRemove={onRemove}>
       <div className="plan-fields">
         {children}
         {(!inSetup || hasInvalidEdits) && <ApplyNotice errors={errors} />}
@@ -227,15 +222,21 @@ export function ReadOnlyItemCard({
   onEdit: () => void;
 }) {
   return (
-    <section className="plan-summary-card" aria-label={`${title} summary`}>
-      <div className="plan-summary-heading">
-        <div>
-          <span className="plan-type-badge">{badge}</span>
+    <section className="item-surface plan-summary-card" aria-label={`${title} summary`}>
+      <div className="item-heading">
+        <div className="item-title">
+          <span className="item-badge">{badge}</span>
           <h3>{title}</h3>
         </div>
-        <IconButton icon="pencil" label="Edit" data-inline-edit-trigger onClick={onEdit} />
+        <IconButton
+          icon="pencil"
+          label={`Edit ${title}`}
+          data-inline-edit-trigger
+          data-row-focus="preferred"
+          onClick={onEdit}
+        />
       </div>
-      <div className="plan-primary-value">
+      <div className="item-primary-value">
         <span>{primaryLabel}</span>
         <strong>{primaryValue}</strong>
       </div>
