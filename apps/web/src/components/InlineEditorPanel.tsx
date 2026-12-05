@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { IconButton } from "./IconButton";
 import "./inlineEditorPanel.css";
 
 /** Shared, in-place editor frame used by plan rows and scenario cards. */
@@ -31,14 +32,8 @@ export function InlineEditorPanel({
       <div className="inline-editor-heading">
         <h3>{title}</h3>
         <div className="inline-editor-actions">
-          {onRemove && (
-            <button type="button" className="plan-remove" onClick={onRemove}>
-              Remove
-            </button>
-          )}
-          <button type="button" aria-label="Close editor" onClick={close} disabled={!onClose}>
-            Close editor
-          </button>
+          {onRemove && <IconButton icon="trash" label="Remove" className="icon-button-danger" onClick={onRemove} />}
+          <IconButton icon="close" label="Close editor" onClick={close} disabled={!onClose} />
         </div>
       </div>
       {children}

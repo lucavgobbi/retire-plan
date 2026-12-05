@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
+import { IconButton } from "../../IconButton";
 import { AddMenu } from "../../AddMenu";
 import { fmtMoneyDetail } from "../../../views/projection/fmt";
 import { childRearingEffect, TUTORIAL_BOUNDS } from "../tutorialLogic";
@@ -92,9 +93,12 @@ export function AdjustmentsStep({ draft, update, ctx }: StepProps) {
                   />
                   I was the primary caregiver
                 </label>
-                <button type="button" onClick={() => removeChild(index)}>
-                  Remove child {index + 1}
-                </button>
+                <IconButton
+                  icon="trash"
+                  label={`Remove child ${index + 1}`}
+                  className="icon-button-danger"
+                  onClick={() => removeChild(index)}
+                />
               </li>
             ))}
           </ul>

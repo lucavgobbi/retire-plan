@@ -44,3 +44,11 @@ button.icon-button:disabled::after,
 button.icon-button[aria-expanded="true"]::after {
   display: none;
 }
+button.icon-button.icon-button-danger {
+  color: #8c342c;
+}
+button.icon-button.icon-button-danger:hover:not(:disabled),
+button.icon-button.icon-button-danger:focus-visible {
+  background: #f8ebe9;
+  border-color: #8c342c;
+}
