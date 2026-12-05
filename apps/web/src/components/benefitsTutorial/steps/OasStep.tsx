@@ -66,7 +66,7 @@ export function OasStep({ draft, update, ctx, result, targets }: StepProps) {
           </p>
           {estimate.eligible && (
             <>
-              <dl className="tutorial-summary">
+              <dl className="item-surface tutorial-summary">
                 <div>
                   <dt>
                     From age {oas.startAge} ({yearAt(oas.startAge)} dollars)

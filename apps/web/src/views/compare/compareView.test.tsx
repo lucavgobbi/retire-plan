@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { Action } from "../../domain/actions";
 import { createEmptyWorkspace } from "../../domain/defaults";
@@ -79,6 +79,8 @@ describe("Compare tab", () => {
     mount(workspace);
     expect(screen.queryByRole("button", { name: "Run projection" })).toBeNull();
     expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByRole("tablist", { name: "Comparison view" })).toBeNull();
+    expect(screen.getByText(/run the comparison to see charts/i)).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Foreign scenario" })).toBeNull();
     run();
     const region = await outcomes();
@@ -218,14 +220,20 @@ describe("Compare tab", () => {
     run();
     expect(await outcomes()).toBeTruthy();
     expect(runner.mock.calls.map(([, scenario]) => scenario.id)).toEqual(["base", "early", "base", "early"]);
-    fireEvent.click(screen.getByRole("button", { name: "Reset runs" }));
+    const reset = screen.getByRole("button", { name: "Reset runs" });
+    expect(reset.classList.contains("icon-button-danger")).toBe(true);
+    expect(document.getElementById(reset.getAttribute("aria-describedby")!)?.textContent).toContain(
+      "Clears generated runs and results only",
+    );
+    fireEvent.click(reset);
     expect(screen.queryByRole("table")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Run comparison" })));
     expect(screen.getByRole<HTMLSelectElement>("combobox", { name: "Alternative 1" }).value).toBe("scenario:early");
     goTo("Projection");
     expect(screen.queryByRole("figure", { name: "Net worth chart" })).toBeNull();
   });
 
-  it("keeps the comparison running while switching its result tabs", async () => {
+  it("restores the selected result tab once the comparison finishes", async () => {
     let finish!: () => void;
     const runner = vi
       .fn<SimulationRunner>()
@@ -236,11 +244,12 @@ describe("Compare tab", () => {
           }),
       )
       .mockImplementation(async (plan, scenario) => runScenario(plan, scenario));
-    mount(fixture(), runner);
+    mount({ ...fixture(), projectionComparisonActiveTab: "cashflow" }, runner);
     run();
-    fireEvent.click(comparisonTabs().getByRole("tab", { name: "Cashflow" }));
+    expect(screen.queryByRole("tablist", { name: "Comparison view" })).toBeNull();
     expect(runner.mock.calls[0]?.[2]?.aborted).toBe(false);
     await act(async () => finish());
+    expect(comparisonTabs().getByRole("tab", { name: "Cashflow", selected: true })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Cashflow projection comparison" })).toBeTruthy();
     fireEvent.click(comparisonTabs().getByRole("tab", { name: "Charts" }));
     expect(screen.getByRole("group", { name: "Net worth" })).toBeTruthy();

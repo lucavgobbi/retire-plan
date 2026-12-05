@@ -1,3 +1,5 @@
+@import "./components/layout.css";
+
 :root {
   font-family:
     Inter,
@@ -7,16 +9,21 @@
     BlinkMacSystemFont,
     "Segoe UI",
     sans-serif;
-  color: #233b3a;
+  color: var(--text-color);
   background: #f2f4f1;
   font-synthesis: none;
   line-height: 1.5;
   font-weight: 400;
+  --text-color: #233b3a;
   --accent: #24665a;
+  --danger: #8c342c;
+  --danger-surface: #f8ebe9;
   --border: #d9e1dc;
   --muted: #60706b;
   --surface: #fff;
   --control-height: 2rem;
+  --icon-color: var(--muted);
+  --icon-danger-color: #b0665e;
 }
 * {
   box-sizing: border-box;
@@ -43,20 +50,42 @@ button {
   border-radius: 6px;
   background: #fff;
   color: inherit;
+  min-height: 40px;
   padding: 0.5rem 0.8rem;
 }
-button:hover {
+button:hover:where(:not(:disabled)) {
   background: #edf3ef;
 }
 button:disabled {
   cursor: default;
   opacity: 0.55;
 }
-button.primary,
-.primary-button {
+.button-compact {
+  min-height: var(--control-height);
+  padding-block: 0;
+}
+.button-primary {
   background: var(--accent);
-  color: white;
   border-color: var(--accent);
+  color: white;
+}
+button.button-primary:hover:not(:disabled) {
+  background: #173e34;
+  border-color: #173e34;
+}
+.button-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+button.button-danger:hover:not(:disabled) {
+  background: var(--danger-surface);
+}
+button:is(.button-primary, .button-secondary, .button-danger):focus-visible,
+[role="tab"]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+[role="tab"]:focus-visible {
+  outline-offset: -3px;
 }
 a {
   color: var(--accent);
@@ -157,15 +186,6 @@ p {
 main {
   min-height: 65vh;
 }
-.panel,
-.card,
-.item-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 18px;
-}
 .app-footer {
   padding: 18px 0 22px;
   color: #6a7c73;
@@ -230,14 +250,6 @@ main {
   align-items: center;
   flex-wrap: wrap;
 }
-.section-header,
-.view-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: start;
-  gap: 1rem;
-  margin-bottom: 1rem;
-}
 .field,
 .form-field {
   display: flex;
@@ -268,18 +280,6 @@ main {
   padding: 12px 16px;
   border-radius: 6px;
   margin-bottom: 18px;
-}
-.tabs,
-.sub-tabs {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  margin: 16px 0;
-}
-.tabs button[aria-selected="true"],
-.sub-tabs button[aria-selected="true"] {
-  background: #e5eee7;
-  border-color: #88aa96;
 }
 .table-scroll,
 .table-container {
@@ -314,12 +314,6 @@ tbody tr:nth-child(even) {
   grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
   gap: 16px;
 }
-.chart-card {
-  background: white;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 16px;
-}
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
@@ -343,19 +337,11 @@ summary {
     display: none;
   }
   .main-nav {
-    overflow: auto;
+    overflow-x: auto;
   }
   .main-nav button {
     padding: 10px 13px;
-  }
-  .panel,
-  .card,
-  .item-card {
-    padding: 14px;
-  }
-  .section-header,
-  .view-header {
-    flex-direction: column;
+    white-space: nowrap;
   }
   .chart-grid,
   .dashboard-grid {
@@ -404,20 +390,6 @@ main {
   box-shadow: 0 1px 0 #cdd8cf;
   padding: 14px 0;
 }
-.settings-button {
-  margin-left: 0.75rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0.55rem;
-  color: #3c4f4a;
-  background: transparent;
-  border-color: transparent;
-}
-.settings-button:hover {
-  background: #e0ebe2;
-  color: #173e34;
-}
 .dialog-overlay {
   position: fixed;
   inset: 0;
@@ -430,44 +402,17 @@ main {
   overflow: auto;
 }
 .dialog-panel {
-  background: #fff;
-  border: 1px solid var(--border);
-  border-radius: 10px;
   box-shadow: 0 12px 40px rgba(23, 43, 38, 0.25);
   max-width: 680px;
   width: 100%;
   padding: 20px 22px;
   outline: none;
 }
-.dialog-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 0.6rem;
-}
-.dialog-header h2 {
-  margin: 0;
-}
-.dialog-header button {
-  border: 0;
-  background: transparent;
-  font-size: 1.1rem;
-  color: var(--muted);
-  padding: 0.35rem 0.55rem;
-}
-.dialog-header button:hover {
-  background: #edf3ef;
-  color: #233b3a;
-}
 @media print {
-  .settings-button,
   .dialog-overlay {
     display: none !important;
   }
 }
-.panel,
-.card,
-.item-card,
 .form-grid,
 .fields-grid,
 .field,
@@ -491,9 +436,7 @@ main {
   height: 42px;
   min-width: 0;
 }
-button {
-  min-height: 40px;
-}
+
 .toolbar {
   align-items: center;
 }
@@ -552,6 +495,14 @@ button {
   .local-badge {
     font-size: 0.65rem;
   }
+  .main-nav {
+    gap: 2px;
+  }
+  .main-nav button {
+    flex: 1 0 auto;
+    padding-inline: 3px;
+    font-size: 0.85rem;
+  }
   .toolbar {
     align-items: stretch;
   }
@@ -563,17 +514,13 @@ button {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 650px) {
-  .main-nav {
-    flex-wrap: wrap;
-    overflow: visible;
-    row-gap: 4px;
-    padding-bottom: 6px;
-  }
-  .main-nav button {
-    flex: 0 0 auto;
-    max-width: 100%;
-    white-space: nowrap;
-    border-radius: 5px;
-  }
+.app-shell.boot-screen {
+  padding-top: 18px;
+}
+.boot-screen .panel {
+  max-width: 680px;
+  margin-inline: auto;
+}
+.boot-loading {
+  margin: 0;
 }

@@ -1,4 +1,5 @@
 import { Fragment, useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { IconButton } from "../../components/IconButton";
 import type { YearResult } from "@retire-plan/engine";
 import type { RunRecord } from "../../domain/types";
 import { fmtMoney, fmtPercent, yearForAge } from "../projection/fmt";
@@ -48,29 +49,6 @@ function auditValue({ scenario, years }: ScenarioPeriod, periodLength: number) {
     ]
       .filter(Boolean)
       .join(" · ") || "—"
-  );
-}
-
-function Disclosure({
-  open,
-  controls,
-  label,
-  onClick,
-  children,
-}: {
-  open: boolean;
-  controls?: string;
-  label: string;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button type="button" aria-expanded={open} aria-controls={controls} aria-label={label} onClick={onClick}>
-      <span className={`projection-disclosure-chevron${open ? " is-expanded" : ""}`} aria-hidden="true">
-        ›
-      </span>
-      <span>{children}</span>
-    </button>
   );
 }
 
@@ -351,14 +329,14 @@ export function ComparisonProjectionTable({
             <tbody key={first}>
               <tr className="comparison-decade">
                 <th className="comparison-age" id={`${id}-group-age-${first}`} scope="row">
-                  <Disclosure
-                    open={groupOpen}
-                    controls={groupOpen ? yearRows.map(({ year }) => `${id}-year-${year}`).join(" ") : undefined}
+                  <IconButton
+                    icon="chevron"
+                    text={ageLabel}
                     label={`${groupOpen ? "Collapse" : "Expand"} ${ageLabel}`}
+                    aria-expanded={groupOpen}
+                    aria-controls={groupOpen ? yearRows.map(({ year }) => `${id}-year-${year}`).join(" ") : undefined}
                     onClick={() => setExpandedGroups((current) => toggle(current, first))}
-                  >
-                    {ageLabel}
-                  </Disclosure>
+                  />
                 </th>
                 <td className="comparison-year">{yearLabel}</td>
                 {scenarioCells(groupPeriods, `${id}-group-age-${first}`, length)}
@@ -369,14 +347,14 @@ export function ComparisonProjectionTable({
                   <Fragment key={year}>
                     <tr id={`${id}-year-${year}`}>
                       <th className="comparison-age" id={`${id}-age-${year}`} scope="row">
-                        <Disclosure
-                          open={open}
-                          controls={open ? detailsId : undefined}
+                        <IconButton
+                          icon="chevron"
+                          text={String(year - ageBirthYear)}
                           label={`${open ? "Hide" : "Show"} details for ${year} (age ${year - ageBirthYear})`}
+                          aria-expanded={open}
+                          aria-controls={open ? detailsId : undefined}
                           onClick={() => setExpandedYears((current) => toggle(current, year))}
-                        >
-                          {String(year - ageBirthYear)}
-                        </Disclosure>
+                        />
                       </th>
                       <td className="comparison-year">{year}</td>
                       {scenarioCells(yearPeriods, `${id}-age-${year}`, 1)}

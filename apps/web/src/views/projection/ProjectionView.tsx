@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from "react";
+import { focusAfterAction } from "../../components/buttonFocus";
+import { ResetRunsButton } from "../../components/ResetRunsButton";
+import { IconButton } from "../../components/IconButton";
+import { ViewHeader } from "../../components/ViewHeader";
 import type { ProjectionActiveTab } from "../../domain/types";
 import { useProjectionRun, useRuns, useWorkspace } from "../../store/api";
 import { DashboardSection } from "./DashboardSection";
 import { ProjectionTable } from "./ProjectionTable";
-import { ProjectionChartSettings, ProjectionTableSection } from "./ProjectionSettings";
+import { ProjectionChartsSection, ProjectionTableSection } from "./ProjectionSettings";
 import { ProjectionTabs } from "./ProjectionTabs";
 import { FailBanner } from "./FailBanner";
 import { RunAnalysisSummary } from "./RunAnalysisSummary";
@@ -74,6 +78,12 @@ export function ProjectionView() {
     planId,
     effectiveScenarioId,
   );
+  const runButton = useRef<HTMLButtonElement>(null);
+  const restoreRunFocus = () =>
+    focusAfterAction(
+      () => runButton.current,
+      () => runButton.current?.parentElement,
+    );
   const runProjectionRef = useRef(runProjection);
   const cancelRunRef = useRef(cancelRun);
   const isRunningRef = useRef(isRunning);
@@ -133,107 +143,126 @@ export function ProjectionView() {
       className="projection-view"
       data-active-tab={activeTab}
     >
-      <header className="projection-controls no-print">
-        <label className="projection-scenario-control">
-          <span className="projection-visually-hidden">Scenario to run</span>
-          <select
-            aria-label="Scenario to run"
-            value={effectiveScenarioId ?? ""}
-            disabled={isRunning}
-            onChange={(event) => {
-              // Persist the RAW option value: "" is the explicit base choice,
-              // a non-empty value the saved scenario's own id.
-              workspace.dispatch({ type: "projection/setScenarioId", scenarioId: event.currentTarget.value });
-            }}
-          >
-            <option value="">Baseline — working plan with base scenario</option>
-            {workspace.workspace.scenarios.map((scenario) => (
-              <option key={scenario.id} value={scenario.id}>
-                {scenario.name || scenario.id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          onClick={() => {
-            void runProjection();
-          }}
-          disabled={validationErrors.length > 0 || isRunning}
-          aria-label="Run projection"
-        >
-          Run
-        </button>
-        {(runs.length > 0 || isRunning) && (
-          <>
-            <span id="reset-runs-hint" className="projection-visually-hidden">
-              Clears generated runs and results only; your plan, scenarios, base settings and preferences are kept.
-            </span>
-            <button type="button" onClick={resetRuns} aria-describedby="reset-runs-hint" aria-label="Reset runs">
-              Reset
-            </button>
-          </>
-        )}
-        <div className="projection-quick-preview">
-          <label className="projection-quick-preview-control">
-            <span>
-              Quick preview{" "}
-              <output>
-                Age {retirementAge} · {retirementYear}
-              </output>
-            </span>
-            <input
-              type="range"
-              aria-label="Quick preview retirement age"
-              aria-valuetext={`Age ${retirementAge}, ${retirementYear}`}
-              min={retirementAgeMin}
-              max={retirementAgeMax}
-              step={1}
-              value={retirementAge}
-              disabled={!hasIncomeEndingAtRetirement}
+      <ViewHeader
+        eyebrow="RUN RESULTS"
+        title="Projection"
+        description="See how one scenario affects your income, spending, taxes, and savings over time."
+      />
+      <section className="panel no-print">
+        <header className="section-heading">
+          <div>
+            <h2>Run settings</h2>
+            <p>Choose a scenario and preview how a different retirement age changes the results.</p>
+          </div>
+        </header>
+        <div className="projection-controls" tabIndex={-1}>
+          <label className="projection-scenario-control">
+            <span className="projection-visually-hidden">Scenario to run</span>
+            <select
+              aria-label="Scenario to run"
+              value={effectiveScenarioId ?? ""}
+              disabled={isRunning}
               onChange={(event) => {
-                const age = Number(event.currentTarget.value);
-                if (age === retirementAge) return;
-                retirementAgeChangedBySlider.current = true;
-                setRetirementAge(age);
+                // Persist the RAW option value: "" is the explicit base choice,
+                // a non-empty value the saved scenario's own id.
+                workspace.dispatch({ type: "projection/setScenarioId", scenarioId: event.currentTarget.value });
+              }}
+            >
+              <option value="">Baseline — working plan with base scenario</option>
+              {workspace.workspace.scenarios.map((scenario) => (
+                <option key={scenario.id} value={scenario.id}>
+                  {scenario.name || scenario.id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            ref={runButton}
+            type="button"
+            className="button-primary button-compact"
+            onClick={() => {
+              void runProjection();
+            }}
+            disabled={validationErrors.length > 0 || isRunning}
+          >
+            Run projection
+          </button>
+          {(runs.length > 0 || isRunning) && (
+            <ResetRunsButton
+              onReset={() => {
+                resetRuns();
+                restoreRunFocus();
               }}
             />
-          </label>
-          <small>Overrides the retirement year used by this projection.</small>
-        </div>
-      </header>
-      {(validationErrors.length > 0 || isRunning || runCancelled || runError) && (
-        <div className="projection-feedback no-print">
-          {validationErrors.length > 0 && (
-            <p className="hint">
-              Fix {validationErrors.length} plan validation {validationErrors.length === 1 ? "error" : "errors"} on the
-              Plan tab before running.
-            </p>
           )}
-          {isRunning && (
-            <>
-              <p role="status" aria-live="polite">
-                Projection running in the background…
+          <div className="projection-quick-preview">
+            <label className="projection-quick-preview-control">
+              <span>
+                Quick preview{" "}
+                <output>
+                  Age {retirementAge} · {retirementYear}
+                </output>
+              </span>
+              <input
+                type="range"
+                aria-label="Quick preview retirement age"
+                aria-valuetext={`Age ${retirementAge}, ${retirementYear}`}
+                min={retirementAgeMin}
+                max={retirementAgeMax}
+                step={1}
+                value={retirementAge}
+                disabled={!hasIncomeEndingAtRetirement}
+                onChange={(event) => {
+                  const age = Number(event.currentTarget.value);
+                  if (age === retirementAge) return;
+                  retirementAgeChangedBySlider.current = true;
+                  setRetirementAge(age);
+                }}
+              />
+            </label>
+            <small>Overrides the retirement year used by this projection.</small>
+          </div>
+        </div>
+        {(validationErrors.length > 0 || isRunning || runCancelled || runError) && (
+          <div className="projection-feedback no-print">
+            {validationErrors.length > 0 && (
+              <p className="hint">
+                Fix {validationErrors.length} plan validation {validationErrors.length === 1 ? "error" : "errors"} on
+                the Plan tab before running.
               </p>
-              <button type="button" onClick={cancelRun}>
-                Cancel projection
-              </button>
-            </>
-          )}
-          {runCancelled && <p role="status">Projection cancelled.</p>}
-          {runError && (
-            <p role="alert" className="run-error">
-              The projection could not run: {runError}
-            </p>
-          )}
-        </div>
-      )}
+            )}
+            {isRunning && (
+              <>
+                <p role="status" aria-live="polite">
+                  Projection running in the background…
+                </p>
+                <IconButton
+                  icon="stop"
+                  label="Cancel projection"
+                  onClick={() => {
+                    cancelRun();
+                    restoreRunFocus();
+                  }}
+                />
+              </>
+            )}
+            {runCancelled && <p role="status">Projection cancelled.</p>}
+            {runError && (
+              <p role="alert" className="run-error">
+                The projection could not run: {runError}
+              </p>
+            )}
+          </div>
+        )}
 
-      {!run ? (
-        <p className="hint empty-state">
-          Run the projection to see charts, the year-by-year table and the cashflow diagram.
-        </p>
-      ) : (
+        {!run && (
+          <p className="empty-state projection-empty">
+            Run the projection to see charts, the year-by-year table and the cashflow diagram.
+          </p>
+        )}
+      </section>
+
+      {run && (
         <>
           {/* Shared run context stays ABOVE the tablist so both subtabs describe
               the same run: stamp, stale notice, fail banner and analysis summary. */}
@@ -272,7 +301,7 @@ export function ProjectionView() {
               never fires on mount, so nothing clobbers the stored preference. */}
           {(run.analysis !== undefined || run.result.withdrawalPlan !== undefined) && (
             <details
-              className="run-summary-collapse"
+              className="panel"
               open={!summaryCollapsed}
               onToggle={(event) => {
                 const collapsed = !event.currentTarget.open;
@@ -280,7 +309,15 @@ export function ProjectionView() {
                 workspace.dispatch({ type: "projection/setRunSummaryCollapsed", collapsed });
               }}
             >
-              <summary>Run analysis</summary>
+              <summary className="section-heading disclosure-heading" aria-labelledby="projection-analysis-title">
+                <div>
+                  <h2 id="projection-analysis-title">Run analysis</h2>
+                  <p>Review the modeled outcomes and planning details for this run.</p>
+                </div>
+                <span className="disclosure-chevron" aria-hidden="true">
+                  ›
+                </span>
+              </summary>
               <RunAnalysisSummary run={run} />
               {run.analysis && (
                 <p className="hint">
@@ -289,67 +326,64 @@ export function ProjectionView() {
               )}
             </details>
           )}
+          <ProjectionTabs
+            prefix="projection"
+            label="Projection view"
+            tabs={PROJECTION_TABS}
+            active={activeTab}
+            onSelect={setActiveTab}
+          />
+
+          {/* Keep both panels mounted to preserve their local state between tab switches. */}
+          <div
+            role="tabpanel"
+            id="projection-panel-charts"
+            aria-labelledby="projection-tab-charts"
+            className="projection-panel"
+            hidden={activeTab !== "charts"}
+          >
+            <ProjectionChartsSection>
+              <DashboardSection result={run.result} analysis={run.analysis} />
+            </ProjectionChartsSection>
+          </div>
+
+          <div
+            role="tabpanel"
+            id="projection-panel-cashflow"
+            aria-labelledby="projection-tab-cashflow"
+            className="projection-panel"
+            hidden={activeTab !== "cashflow"}
+          >
+            <ProjectionTableSection>
+              {(hiddenIds) => (
+                <ProjectionTable
+                  result={run.result}
+                  birthYear={birthYear}
+                  historicalSourceStartYear={historicalSourceStartYear}
+                  jumpAge={jumpAge}
+                  jumpKey={jumpKey}
+                  hiddenColumnIds={hiddenIds}
+                  visible={activeTab === "cashflow"}
+                />
+              )}
+            </ProjectionTableSection>
+            {sankeyRange ? (
+              <CashflowSankey
+                years={run.result.years}
+                birthYear={birthYear}
+                range={sankeyRange}
+                onRangeChange={(range) => workspace.dispatch({ type: "projection/setSankeyRange", range })}
+                showAccounts={workspace.workspace.projectionSankeyShowAccounts === true}
+                onShowAccountsChange={(showAccounts) =>
+                  workspace.dispatch({ type: "projection/setSankeyShowAccounts", showAccounts })
+                }
+              />
+            ) : (
+              <p className="hint">No projection years are available for the cashflow diagram.</p>
+            )}
+          </div>
         </>
       )}
-
-      <ProjectionTabs
-        prefix="projection"
-        label="Projection view"
-        tabs={PROJECTION_TABS}
-        active={activeTab}
-        onSelect={setActiveTab}
-      />
-
-      {/* Keep both panels mounted to preserve their local state between tab switches. */}
-      <div
-        role="tabpanel"
-        id="projection-panel-charts"
-        aria-labelledby="projection-tab-charts"
-        className="projection-panel"
-        hidden={activeTab !== "charts"}
-      >
-        <ProjectionChartSettings />
-        {run && <DashboardSection result={run.result} analysis={run.analysis} />}
-      </div>
-
-      <div
-        role="tabpanel"
-        id="projection-panel-cashflow"
-        aria-labelledby="projection-tab-cashflow"
-        className="projection-panel"
-        hidden={activeTab !== "cashflow"}
-      >
-        <ProjectionTableSection>
-          {(hiddenIds) =>
-            run && (
-              <ProjectionTable
-                result={run.result}
-                birthYear={birthYear}
-                historicalSourceStartYear={historicalSourceStartYear}
-                jumpAge={jumpAge}
-                jumpKey={jumpKey}
-                hiddenColumnIds={hiddenIds}
-                visible={activeTab === "cashflow"}
-              />
-            )
-          }
-        </ProjectionTableSection>
-        {run &&
-          (sankeyRange ? (
-            <CashflowSankey
-              years={run.result.years}
-              birthYear={birthYear}
-              range={sankeyRange}
-              onRangeChange={(range) => workspace.dispatch({ type: "projection/setSankeyRange", range })}
-              showAccounts={workspace.workspace.projectionSankeyShowAccounts === true}
-              onShowAccountsChange={(showAccounts) =>
-                workspace.dispatch({ type: "projection/setSankeyShowAccounts", showAccounts })
-              }
-            />
-          ) : (
-            <p className="hint">No projection years are available for the cashflow diagram.</p>
-          ))}
-      </div>
     </section>
   );
 }

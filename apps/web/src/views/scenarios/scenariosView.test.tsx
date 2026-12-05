@@ -92,16 +92,42 @@ describe("ScenariosView", () => {
     expect(copy.payroll).not.toBe(source.payroll);
   });
 
-  it("disables scenario run buttons while the shared run is active and offers cancellation", () => {
+  it("only offers Stop on the scenario row that started the run and restores Run focus", async () => {
     const ws = makeWorkspace();
-    ws.scenarios.push(delta);
+    ws.scenarios.push(delta, { ...delta, id: "later", name: "Retire later" });
     const simulationRunner: SimulationRunner = () => new Promise(() => {});
     renderView(ws, simulationRunner);
-    const runButton = screen.getByRole("button", { name: /run retire 3 years earlier/i }) as HTMLButtonElement;
+    const runButton = screen.getByRole<HTMLButtonElement>("button", { name: `Run ${delta.name}` });
+    const otherRun = screen.getByRole<HTMLButtonElement>("button", { name: "Run Retire later" });
     fireEvent.click(runButton);
     expect(runButton.disabled).toBe(true);
-    expect(screen.getByRole("button", { name: "Cancel projection" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel projection" }));
+    expect(otherRun.disabled).toBe(true);
+    const stopButtons = screen.getAllByRole("button", { name: /^Cancel projection/ });
+    expect(stopButtons).toEqual([
+      within(runButton.closest("li")!).getByRole("button", { name: `Cancel projection for ${delta.name}` }),
+    ]);
+    fireEvent.click(stopButtons[0]!);
+    await waitFor(() => expect(document.activeElement).toBe(runButton));
+  });
+
+  it("offers one workspace Stop for a projection started outside the scenario rows", () => {
+    const ws = makeWorkspace();
+    ws.scenarios.push(delta);
+    function Toolbar() {
+      const { runProjection } = useWorkspace();
+      return <button onClick={() => void runProjection(delta)}>Run from toolbar</button>;
+    }
+    render(
+      <StoreProvider initialWorkspace={ws} simulationRunner={() => new Promise(() => {})}>
+        <Toolbar />
+        <ScenariosView />
+      </StoreProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Run from toolbar" }));
+    const stop = screen.getByRole("button", { name: "Cancel projection" });
+    expect(stop.closest("li")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Cancel projection/ })).toEqual([stop]);
+    expect(screen.getByRole("status").textContent).toContain("Projection running");
   });
 
   it("empty state offers creating the first scenario", () => {
@@ -196,7 +222,7 @@ describe("ScenariosView", () => {
     const item = screen.getByText(/retire 3 years earlier/i);
     await waitFor(() => expect(within(item.closest("li")!).getByText(/final net worth/i)).toBeTruthy());
     const scenarioRow = item.closest("li")!;
-    fireEvent.click(within(scenarioRow).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(scenarioRow).getByRole("button", { name: "Edit Retire 3 years earlier" }));
     expect(within(scenarioRow).getByText(/Last run/)).toBeTruthy();
     expect(within(scenarioRow).queryByText(/final net worth/i)).toBeNull();
     expect(within(scenarioRow).getByRole("region", { name: "Edit scenario" })).toBeTruthy();
@@ -212,7 +238,7 @@ describe("ScenariosView", () => {
     const row = screen.getByRole("button", { name: "Run Retire 3 years earlier" }).closest("li")!;
     fireEvent.click(within(row).getByRole("button", { name: "Run Retire 3 years earlier" }));
     expect((await within(row).findByRole("alert")).textContent).toContain("worker crashed");
-    fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(row).getByRole("button", { name: "Edit Retire 3 years earlier" }));
     expect(document.activeElement).toBe(screen.getByLabelText("Name"));
     expect(within(row).getByRole("alert").textContent).toContain("worker crashed");
   });
@@ -240,7 +266,11 @@ describe("ScenariosView", () => {
     fireEvent.change(screen.getByLabelText("Cash withdrawal order"), { target: { value: "automatic" } });
     const scenarioRow = screen.getByRole("region", { name: "Edit scenario" }).closest("li")!;
     fireEvent.click(within(scenarioRow).getByRole("button", { name: "Close editor" }));
-    await waitFor(() => expect(document.activeElement).toBe(within(scenarioRow).getByRole("button", { name: "Edit" })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(scenarioRow).getByRole("button", { name: "Edit Retire 3 years earlier" }),
+      ),
+    );
     expect(screen.getByText(/withdrawal order Non-registered → TFSA → RRSP\/RRIF/)).toBeTruthy();
   });
 
@@ -305,7 +335,7 @@ describe("ScenariosView", () => {
         <ScenariosProbe />
       </StoreProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Retire 3 years earlier" }));
     // Inherited state: the delta carries no payroll key and follows the base choices.
     let stored = JSON.parse(screen.getByTestId("scenario-state").textContent ?? "[]") as ScenarioDelta[];
     expect(stored[0]).not.toHaveProperty("payroll");
@@ -337,7 +367,7 @@ describe("ScenariosView", () => {
         <ScenariosProbe />
       </StoreProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Retire 3 years earlier" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Renamed inherited scenario" } });
     let stored = JSON.parse(screen.getByTestId("scenario-state").textContent ?? "[]") as ScenarioDelta[];
     expect(stored[0]).not.toHaveProperty("benefits");
@@ -376,10 +406,11 @@ describe("ScenariosView", () => {
     const card = screen.getByText(/retire 3 years earlier/i).closest("li")!;
     // The delta has no strategy key, so the card must resolve the base mode the
     // scenario will actually run with rather than claim it is undecided.
-    expect(within(card).getByText(/withdrawal mode/i).textContent).toBe("Withdrawal mode Tax-minimizing planning");
+    expect(within(card).getByText("Withdrawal mode")).toBeTruthy();
+    expect(within(card).getByText("Tax-minimizing planning")).toBeTruthy();
     expect(card.textContent).not.toMatch(/Manual account order/);
 
-    fireEvent.click(within(card).getByRole("button", { name: "Edit" }));
+    fireEvent.click(within(card).getByRole("button", { name: "Edit Retire 3 years earlier" }));
     expect(screen.getByText(/salary set to “Until retirement” ends the year before this age/i)).toBeTruthy();
   });
 
@@ -394,7 +425,8 @@ describe("ScenariosView", () => {
     );
     const card = screen.getByText(/retire 3 years earlier/i).closest("li")!;
     // Explicit override wins over the tax-minimizing base.
-    expect(within(card).getByText(/withdrawal mode/i).textContent).toBe("Withdrawal mode Manual account order");
+    expect(within(card).getByText("Withdrawal mode")).toBeTruthy();
+    expect(within(card).getByText("Manual account order")).toBeTruthy();
     expect(card.textContent).not.toMatch(/Tax-minimizing planning/);
   });
 
@@ -450,14 +482,24 @@ describe("ScenariosView", () => {
     expect(screen.getByLabelText("Equity %")).toBe(equity);
   });
 
-  it("delete removes the scenario after the plain confirm dialog", () => {
+  it("focuses the next row after deletion, then the add button when the list is empty", async () => {
     const ws = makeWorkspace();
-    ws.scenarios.push(delta);
+    ws.scenarios.push(delta, { ...delta, id: "later", name: "Retire later" });
     renderView(ws);
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
-    fireEvent.click(screen.getByRole("button", { name: /delete/i }));
-    expect(confirm).toHaveBeenCalled();
-    expect(screen.queryByText(/retire 3 years earlier/i)).toBeNull();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: `Delete ${delta.name}` }));
+      expect(confirm).toHaveBeenCalled();
+      expect(screen.queryByText(/retire 3 years earlier/i)).toBeNull();
+      await waitFor(() =>
+        expect(document.activeElement).toBe(screen.getByRole("button", { name: "Edit Retire later" })),
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Delete Retire later" }));
+      await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "New scenario" })));
+    } finally {
+      confirm.mockRestore();
+    }
   });
 
   it("edit keeps untouched rates byte-identical; Close editor returns to the same summary row", async () => {
@@ -497,7 +539,11 @@ describe("ScenariosView", () => {
     const closeEditor = screen.getByRole("button", { name: "Close editor" });
     const scenarioRow = closeEditor.closest("li")!;
     fireEvent.click(closeEditor);
-    await waitFor(() => expect(document.activeElement).toBe(within(scenarioRow).getByRole("button", { name: "Edit" })));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(scenarioRow).getByRole("button", { name: "Edit Retire 3 years earlier" }),
+      ),
+    );
     expect(screen.getByTestId("stored-rates").textContent).toBe(
       `{"retirementAge":62,"returnAssumptions":{"equity":0.055,"bond":0.035,"cash":0.01},"withdrawalOrder":["tfsa","nonreg","rrsp"]}|0.055/0.035/0.01`,
     );
@@ -577,7 +623,7 @@ describe("scenario retirement-age inheritance", () => {
         <ScenariosProbe />
       </StoreProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Pinned age" }));
     // Explicit 65 equals the base 65 but is still an override: it must not be
     // silently converted to inheritance just because the values match.
     expect(screen.getByRole("button", { name: "Use base retirement age" })).toBeTruthy();
@@ -630,7 +676,7 @@ describe("scenario retirement-age inheritance", () => {
         <ScenariosProbe />
       </StoreProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Imported age only" }));
     fireEvent.click(screen.getByRole("button", { name: "Use base retirement age" }));
 
     // The imported delta carried ONLY an age override. Clearing it must leave the

@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import { IconButton } from "../../components/IconButton";
 import type { SimulationResult, YearResult } from "@retire-plan/engine";
 import { fmtMoney, fmtPercent, yearForAge } from "./fmt";
 import { EventsCell, YearDetailRow } from "./YearDetailRow";
@@ -363,24 +364,16 @@ export function ProjectionTable({
               <Fragment key={first.age}>
                 <tr className={`decade-row${failures ? " failed-row" : ""}`} data-group-start-age={first.age}>
                   <td className="col-age-year">
-                    <button
-                      type="button"
-                      className="projection-disclosure-toggle group-toggle"
+                    <IconButton
+                      icon="chevron"
+                      text={label}
+                      label={`${expanded ? "Collapse" : "Expand"} ${label}`}
                       aria-expanded={expanded}
                       aria-controls={years
                         .flatMap((year) => [`projection-year-${year.age}`, `projection-year-detail-${year.age}`])
                         .join(" ")}
-                      aria-label={`${expanded ? "Collapse" : "Expand"} ${label}`}
                       onClick={() => toggle(setExpandedGroups, groupIndex)}
-                    >
-                      <span
-                        className={`projection-disclosure-chevron${expanded ? " is-expanded" : ""}`}
-                        aria-hidden="true"
-                      >
-                        ›
-                      </span>
-                      <span>{label}</span>
-                    </button>
+                    />
                   </td>
                   <td
                     className="col-age-year decade-years"
@@ -422,22 +415,15 @@ export function ProjectionTable({
                         className={isFailed ? "failed-row yearly-row" : "yearly-row"}
                       >
                         <td className="col-age-year">
-                          <button
-                            type="button"
-                            className="projection-disclosure-toggle year-detail-toggle"
+                          <IconButton
+                            icon="chevron"
+                            className="year-detail-toggle"
+                            text={String(year.age)}
+                            label={`${isExpanded ? "Hide" : "Show"} details for age ${year.age}`}
                             aria-expanded={isExpanded}
                             aria-controls={`projection-year-detail-${year.age}`}
-                            aria-label={`${isExpanded ? "Hide" : "Show"} details for age ${year.age}`}
                             onClick={() => toggle(setExpandedYears, year.age)}
-                          >
-                            <span
-                              className={`projection-disclosure-chevron${isExpanded ? " is-expanded" : ""}`}
-                              aria-hidden="true"
-                            >
-                              ›
-                            </span>
-                            <span>{year.age}</span>
-                          </button>
+                          />
                         </td>
                         <td
                           className="col-age-year"

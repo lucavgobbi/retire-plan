@@ -26,7 +26,7 @@ export function FutureStep({ draft, update, ctx }: StepProps) {
         help="This is the first age you no longer contribute. If your last paid age is 64, enter 65. Contributions end at 70 whatever you enter."
         onChange={(untilAge) => update({ futureEarnings: { ...futureEarnings, untilAge } })}
       />
-      <fieldset className="tutorial-choice">
+      <fieldset className="item-surface tutorial-choice">
         <legend>Until then, my earnings are</legend>
         <label>
           <input type="radio" name="future-mode" checked={asRatio} onChange={() => !asRatio && switchTo("ratio")} />

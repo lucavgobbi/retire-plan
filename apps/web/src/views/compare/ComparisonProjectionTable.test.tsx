@@ -87,7 +87,9 @@ describe("comparison projection table", () => {
     expect(values(metricCells(region, summary, "Marginal"))[0]).toBe("20.0%");
     expect(values(metricCells(region, summary, "Audit"))[1]).toContain("9 of 10 years");
 
-    fireEvent.click(region.getByRole("button", { name: "Expand Ages 45–54" }));
+    const toggle = region.getByRole("button", { name: "Expand Ages 45–54" });
+    expect(toggle.querySelector(".icon-button-glyph svg")).toBeTruthy();
+    fireEvent.click(within(toggle).getByText("Ages 45–54"));
     const firstYear = buttonRow(region, /Show details for 2026/);
     expect(values(metricCells(region, firstYear, "Employment"))).toEqual(["$90,000", "$110,000"]);
     expect(values(metricCells(region, firstYear, "Marginal"))[0]).toBe("10.0%");
@@ -190,7 +192,7 @@ describe("comparison projection table", () => {
     const { region, container } = show([baseline, alternative], ["netWorth"]);
     fireEvent.click(region.getByRole("button", { name: "Expand Ages 45–47" }));
     const toggle = region.getByRole("button", { name: /Show details for 2027/ });
-    fireEvent.click(toggle);
+    fireEvent.click(within(toggle).getByText("46"));
     const details = document.getElementById(toggle.getAttribute("aria-controls")!)!;
     const base = within(region.getByRole("region", { name: "Baseline · Age 46" }));
     const alt = within(region.getByRole("region", { name: "Alternative · Age 46" }));

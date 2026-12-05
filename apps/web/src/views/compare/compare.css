@@ -1,6 +1,4 @@
 .compare-view {
-  display: grid;
-  gap: 12px;
   min-width: 0;
 }
 .compare-selects,
@@ -15,18 +13,23 @@
   gap: 4px;
   margin: 0;
   flex: 1 1 160px;
+  justify-content: stretch;
   min-width: 0;
 }
 .compare-selects select {
   width: 100%;
 }
 .compare-actions {
+  align-items: center;
+  justify-content: flex-end;
   margin-top: 12px;
+}
+.compare-view .compare-empty {
+  margin-top: 1rem;
 }
 .compare-results {
   display: grid;
   gap: 18px;
-  margin-top: 20px;
   min-width: 0;
 }
 .compare-results > * {
@@ -102,11 +105,11 @@
 .compare-view .compare-scenario-card {
   min-width: 0;
   overflow-wrap: anywhere;
-  border: 1px solid #d3d9de;
   border-top-width: 4px;
-  border-radius: 8px;
-  padding: 12px;
-  background: #fff;
+  margin: 0;
+}
+.compare-cashflows {
+  margin-bottom: 18px;
 }
 .compare-cashflows .cashflow-sankey {
   border: 0;

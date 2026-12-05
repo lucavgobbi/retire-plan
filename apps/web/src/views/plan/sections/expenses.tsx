@@ -143,7 +143,7 @@ export function ExpensesEditor() {
       items={workspace.plan.expenses}
       readDraft={readExpenseDraft}
       renderHeading={(add) => (
-        <div className="plan-section-heading">
+        <div className="section-heading">
           <div>
             <h2>Expenses</h2>
             <p>Annual spending, active years, and the inflation rate.</p>
@@ -153,7 +153,7 @@ export function ExpensesEditor() {
       )}
       renderForm={(item, handlers) => <ExpenseForm expense={item} {...handlers} />}
       renderSummary={(item, onEdit) => <ExpenseSummary expense={item} onEdit={onEdit} />}
-      empty={<p className="plan-empty">No expenses yet.</p>}
+      empty={<p className="empty-state">No expenses yet.</p>}
     />
   );
 }

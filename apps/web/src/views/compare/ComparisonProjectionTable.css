@@ -114,22 +114,11 @@
   font-weight: 600;
 }
 
-.comparison-projection .comparison-age button {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+.comparison-projection .comparison-age .icon-button-with-label {
+  max-width: 100%;
+  justify-content: flex-start;
   text-align: left;
-  cursor: pointer;
-}
-
-.comparison-projection .comparison-age button:hover {
-  text-decoration: underline;
+  white-space: normal;
 }
 
 .comparison-projection .comparison-value {
@@ -199,7 +188,7 @@
 
 @media (max-width: 620px) {
   .comparison-projection-scroll {
-    --comparison-age-width: 5.25rem;
+    --comparison-age-width: 6.25rem;
     --comparison-year-width: 5.5rem;
   }
 

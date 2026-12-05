@@ -113,7 +113,7 @@ export function CppStartStep({ draft, update, result }: StepProps) {
       {selected && (
         <section aria-labelledby="tutorial-cpp-parts">
           <h4 id="tutorial-cpp-parts">What makes up the amount at {draft.cppStartAge}</h4>
-          <dl className="tutorial-summary">
+          <dl className="item-surface tutorial-summary">
             <div>
               <dt>Base CPP</dt>
               <dd>{fmtMoneyDetail(selected.components.base)} / month</dd>

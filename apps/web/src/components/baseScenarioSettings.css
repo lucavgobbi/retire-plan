@@ -2,17 +2,6 @@
   min-width: 0;
   width: 100%;
 }
-.base-settings-heading {
-  margin-bottom: 14px;
-}
-.base-settings-heading h2 {
-  margin: 0;
-}
-.base-settings-heading p {
-  margin: 4px 0 0;
-  color: #60706b;
-  font-size: 0.82rem;
-}
 .base-settings-sections {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

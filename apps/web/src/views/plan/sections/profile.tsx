@@ -1,10 +1,13 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
+import { focusAfterAction } from "../../../components/buttonFocus";
+import { IconButton } from "../../../components/IconButton";
 import { calculateCurrentAge, useWorkspace } from "../../../store/api";
 import { NumberTextInput } from "../../../components/NumberTextInput";
 import { TextInput, ErrorList, useAutoApplyForm, requiredInteger, ApplyNotice } from "../fields";
 
 export function ProfileEditor() {
   const id = useId();
+  const runButton = useRef<HTMLButtonElement>(null);
   const {
     workspace,
     dispatch,
@@ -49,12 +52,16 @@ export function ProfileEditor() {
       ? calculateCurrentAge(Number(draft.birthYear), calendarYear)
       : null;
   return (
-    <section className="plan-panel" aria-labelledby={id}>
-      <h2 id={id}>Profile and projection</h2>
-      <p className="plan-help">
-        Set the starting point and the last age to project. Valid edits apply automatically. Province is Ontario in this
-        version.
-      </p>
+    <section className="panel" aria-labelledby={id}>
+      <header className="section-heading">
+        <div>
+          <h2 id={id}>Profile and projection</h2>
+          <p>
+            Set the starting point and the last age to project. Valid edits apply automatically. Province is Ontario in
+            this version.
+          </p>
+        </div>
+      </header>
       <div>
         <div className="plan-fields">
           <TextInput
@@ -108,9 +115,11 @@ export function ProfileEditor() {
         </div>
         <ErrorList errors={profileErrors} />
         <ApplyNotice errors={profileErrors} />
-        <div className="plan-actions">
+        <div className="plan-actions" tabIndex={-1}>
           <button
+            ref={runButton}
             type="button"
+            className="button-primary button-compact"
             disabled={validationErrors.length > 0 || isRunning}
             onClick={() => {
               void runProjection();
@@ -121,9 +130,17 @@ export function ProfileEditor() {
           {isRunning && (
             <>
               <span role="status">Projection running in the background…</span>
-              <button type="button" onClick={cancelRun}>
-                Cancel projection
-              </button>
+              <IconButton
+                icon="stop"
+                label="Cancel projection"
+                onClick={() => {
+                  cancelRun();
+                  focusAfterAction(
+                    () => runButton.current,
+                    () => runButton.current?.parentElement,
+                  );
+                }}
+              />
             </>
           )}
           {runCancelled && <span role="status">Projection cancelled.</span>}

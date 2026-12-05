@@ -60,10 +60,7 @@
 .benefits-tutorial .tutorial-choice {
   display: grid;
   gap: 0.4rem;
-  padding: 0.6rem 0.8rem;
   margin: 0;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
 }
 
 .benefits-tutorial .tutorial-choice label,
@@ -76,10 +73,6 @@
 .benefits-tutorial .tutorial-quick {
   display: grid;
   gap: 0.9rem;
-  padding: 1rem;
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
 }
 
 .benefits-tutorial .tutorial-issues {
@@ -97,19 +90,18 @@
 .benefits-tutorial .tutorial-table-wrap {
   display: grid;
   gap: 0.6rem;
-  justify-items: start;
+  min-width: 0;
+}
+
+.benefits-tutorial .tutorial-table-wrap .section-heading {
+  align-items: center;
+  margin-bottom: 0;
 }
 
 .benefits-tutorial .tutorial-table {
   width: 100%;
   border-collapse: collapse;
   font-size: 0.9rem;
-}
-
-.benefits-tutorial .tutorial-table caption {
-  padding-bottom: 0.3rem;
-  font-weight: 700;
-  text-align: left;
 }
 
 .benefits-tutorial .tutorial-table th,
@@ -133,11 +125,7 @@
 .benefits-tutorial .tutorial-summary {
   display: grid;
   gap: 0.6rem;
-  padding: 1rem;
   margin: 0;
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
 }
 
 .benefits-tutorial .tutorial-summary dt {
@@ -202,9 +190,10 @@
   flex-wrap: wrap;
   align-items: end;
   gap: 0.6rem 1rem;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--border);
-  border-radius: 0.6rem;
+}
+
+.benefits-tutorial .tutorial-child > button {
+  margin-inline-start: auto;
 }
 
 .benefits-tutorial .tutorial-chart {

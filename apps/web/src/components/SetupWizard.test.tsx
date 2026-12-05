@@ -71,6 +71,31 @@ describe("setup wizard", () => {
     }
   });
 
+  it("shows one add entry point and preserves a guided draft while the detailed editor is open", async () => {
+    render(<App storageProvider={createMemoryStorageProvider()} />);
+    const wizard = await findWizard();
+    enterBirth(wizard);
+    advance(wizard);
+    const accounts = step(wizard, "Accounts");
+    const guidedButton = "Yes, add an account";
+    expect(accounts.getByText("Open detailed editor").closest("details")?.open).toBe(false);
+    openDetails(accounts);
+    await waitFor(() => expect(accounts.queryByRole("button", { name: guidedButton })).toBeNull());
+    expect(accounts.getByRole("button", { name: "Add account" })).toBeTruthy();
+
+    openDetails(accounts);
+    fireEvent.click(await accounts.findByRole("button", { name: guidedButton }));
+    const balance = accounts.getByRole<HTMLInputElement>("spinbutton", { name: "How much is in it today?" });
+    fireEvent.change(balance, { target: { value: "25000" } });
+    expect(within(wizard).getByRole("button", { name: "Add and continue" })).toBeTruthy();
+    openDetails(accounts);
+    await waitFor(() => expect(accounts.queryByRole("button", { name: "Add this account" })).toBeNull());
+    expect(within(wizard).queryByRole("button", { name: "Add and continue" })).toBeNull();
+    openDetails(accounts);
+    await accounts.findByRole("button", { name: "Add this account" });
+    expect(balance.value).toBe("25000");
+  });
+
   it("uses the sample values after the user explicitly keeps the sample", async () => {
     const provider = createMemoryStorageProvider();
     render(<App storageProvider={provider} />);
@@ -109,7 +134,12 @@ describe("setup wizard", () => {
     fireEvent.change(balance(), { target: { value: "250" } });
     advance(wizard);
     for (const name of ["Assets", "Debts", "Income"]) {
-      expect(step(wizard, name).queryByRole("spinbutton")).toBeNull();
+      const topic = step(wizard, name);
+      expect(topic.queryByRole("spinbutton")).toBeNull();
+      if (name === "Debts") {
+        openDetails(topic);
+        expect(topic.getByRole("heading", { name: "Debts", level: 2 })).toBeTruthy();
+      }
       action(wizard, "Skip for now");
     }
     action(wizard, "Yes, add an expense");
@@ -219,7 +249,9 @@ describe("setup wizard", () => {
     const income = step(wizard, "Income");
     openDetails(income);
     fireEvent.click(
-      within(income.getByRole("region", { name: "Employment summary" })).getByRole("button", { name: "Edit" }),
+      within(income.getByRole("region", { name: "Employment summary" })).getByRole("button", {
+        name: "Edit Employment",
+      }),
     );
     expect(income.getByText(/Choose an existing RRSP destination/)).toBeTruthy();
     for (let i = 0; i < 3; i += 1) advance(wizard);

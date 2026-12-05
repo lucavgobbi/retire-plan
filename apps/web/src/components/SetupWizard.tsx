@@ -31,6 +31,7 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
   const [adding, setAdding] = useState<Partial<Record<SetupTopic, boolean>>>({});
+  const [openDetails, setOpenDetails] = useState<Partial<Record<SetupTopic, boolean>>>({});
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -41,7 +42,10 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
   const current = STEPS[step];
   const activeTopic = current === "Profile" || current === "Projection settings" ? undefined : current;
   const nextLabel =
-    activeTopic && adding[activeTopic] && (activeTopic !== "Savings" || workspace.plan.accounts.length)
+    activeTopic &&
+    adding[activeTopic] &&
+    !openDetails[activeTopic] &&
+    (activeTopic !== "Savings" || workspace.plan.accounts.length)
       ? "Add and continue"
       : activeTopic && !workspace.plan[SETUP_TOPICS[activeTopic].section].length
         ? "Skip for now"
@@ -79,7 +83,9 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
       return;
     }
     if (!lastStep) {
-      const entry = panel?.querySelector<HTMLFormElement>("[data-setup-entry]");
+      const entry = panel?.querySelector<HTMLFormElement>(
+        ":scope > [data-setup-entry], :scope > .setup-guided:not([hidden]) > [data-setup-entry]",
+      );
       if (entry) {
         entry.requestSubmit();
         return;
@@ -117,7 +123,7 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
   return (
     <dialog
       ref={dialogRef}
-      className="setup-wizard"
+      className="panel setup-wizard"
       aria-modal="true"
       aria-labelledby="setup-wizard-title"
       aria-describedby="setup-wizard-intro"
@@ -158,7 +164,7 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
                     Finish to save your answers, then choose Run projection on the Plan page to see the results. You can
                     come back and refine any estimate.
                   </p>
-                  <dl className="setup-review">
+                  <dl className="item-surface setup-review">
                     <div>
                       <dt>Retirement age</dt>
                       <dd>{baseScenario.retirementAge}</dd>
@@ -187,6 +193,8 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
                 <SetupTopicQuestions
                   topic={name}
                   adding={adding[name] ?? false}
+                  detailsOpen={openDetails[name] ?? false}
+                  onDetailsToggle={(open) => setOpenDetails((details) => ({ ...details, [name]: open }))}
                   onAdd={() => setAdding((entries) => ({ ...entries, [name]: true }))}
                   onClose={() => setAdding((entries) => ({ ...entries, [name]: false }))}
                   onContinue={() => goTo(index + 1)}
@@ -214,7 +222,12 @@ function SetupWizardDialog({ startingFresh, onCancel, onFinish }: Omit<SetupWiza
                 Back
               </button>
             )}
-            <button className="setup-wizard-primary" type="button" disabled={saving} onClick={() => void advance()}>
+            <button
+              className="button-primary setup-wizard-primary"
+              type="button"
+              disabled={saving}
+              onClick={() => void advance()}
+            >
               {saving ? "Saving…" : lastStep ? "Finish" : nextLabel}
             </button>
           </div>

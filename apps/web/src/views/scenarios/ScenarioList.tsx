@@ -1,4 +1,7 @@
+import { useRef } from "react";
 import type { ScenarioBase, ScenarioDelta, WithdrawalStrategy } from "../../domain/types";
+import { focusAfterAction, focusAfterRowRemoval } from "../../components/buttonFocus";
+import { IconButton } from "../../components/IconButton";
 import { useProjectionRun, useWorkspace } from "../../store/api";
 import { fmtMoney, fmtPercent } from "../projection/fmt";
 import { formatAccountOrder } from "../../domain/accountOrder";
@@ -15,16 +18,24 @@ export function ScenarioList({
   deltas,
   editingId,
   onEdit,
+  addButton,
 }: {
   deltas: ScenarioDelta[];
   editingId: string | null;
   onEdit: (id: string | null) => void;
+  addButton: React.RefObject<HTMLButtonElement | null>;
 }) {
   if (deltas.length === 0 && editingId === null) return null;
   return (
     <ul className="scenario-list" aria-label="Scenario list">
       {deltas.map((delta) => (
-        <ScenarioListItem key={delta.id} delta={delta} editing={editingId === delta.id} onEdit={onEdit} />
+        <ScenarioListItem
+          key={delta.id}
+          delta={delta}
+          editing={editingId === delta.id}
+          onEdit={onEdit}
+          addButton={addButton}
+        />
       ))}
     </ul>
   );
@@ -35,52 +46,73 @@ export function ScenarioListItem({
   delta,
   editing,
   onEdit,
+  addButton,
 }: {
   delta: ScenarioDelta;
   editing: boolean;
   onEdit: (id: string | null) => void;
+  addButton: React.RefObject<HTMLButtonElement | null>;
 }) {
-  const { dispatch, workspace, baseScenario } = useWorkspace();
-  const { run, runProjection, error, stale, isRunning, cancelRun } = useProjectionRun(undefined, delta.id);
+  const { dispatch, workspace, baseScenario, runProjection, runningScenarioRowId } = useWorkspace();
+  const { run, error, stale, isRunning, cancelRun } = useProjectionRun(undefined, delta.id);
+  const runButton = useRef<HTMLButtonElement>(null);
+  const ownsRun = runningScenarioRowId === delta.id;
   // Current cards describe the mode the scenario will actually run with, not just
   // an explicit override: inherited base strategy matters here too.
   const withdrawalStrategy = effectiveWithdrawalStrategy(delta, baseScenario);
 
   return (
-    <li className="scenario-item" data-inline-edit-row>
-      <div className="scenario-head">
-        <strong>{delta.name}</strong>
-        <span className="badge">
-          {delta.simMode === "montecarlo"
-            ? "Monte Carlo"
-            : delta.simMode === "historical"
-              ? "Historical"
-              : "Deterministic"}
-        </span>
-        <div className="scenario-actions">
-          <button
-            type="button"
-            aria-label={`Run ${delta.name}`}
+    <li className="scenario-item item-surface" data-inline-edit-row>
+      <div className="item-heading">
+        <div className="item-title">
+          <span className="item-badge">
+            {delta.simMode === "montecarlo"
+              ? "Monte Carlo"
+              : delta.simMode === "historical"
+                ? "Historical"
+                : "Deterministic"}
+          </span>
+          <h3>{delta.name}</h3>
+        </div>
+        <div className="item-actions no-print" tabIndex={-1}>
+          <IconButton
+            ref={runButton}
+            icon="play"
+            data-scenario-run
+            data-row-focus="alternate"
+            label={`Run ${delta.name}`}
             disabled={isRunning}
             onClick={() => {
-              void runProjection();
+              void runProjection(delta, "scenario-row");
             }}
-          >
-            Run
-          </button>
-          {isRunning && (
-            <button type="button" onClick={cancelRun}>
-              Cancel projection
-            </button>
+          />
+          {ownsRun && (
+            <IconButton
+              icon="stop"
+              data-row-focus="alternate"
+              label={`Cancel projection for ${delta.name}`}
+              onClick={() => {
+                cancelRun();
+                focusAfterAction(
+                  () => runButton.current,
+                  () => runButton.current?.parentElement,
+                );
+              }}
+            />
           )}
           {!editing && (
-            <button type="button" data-inline-edit-trigger onClick={() => onEdit(delta.id)}>
-              Edit
-            </button>
+            <IconButton
+              icon="pencil"
+              label={`Edit ${delta.name}`}
+              data-inline-edit-trigger
+              data-row-focus="preferred"
+              onClick={() => onEdit(delta.id)}
+            />
           )}
-          <button
-            type="button"
-            aria-label={`Duplicate ${delta.name}`}
+          <IconButton
+            icon="copy"
+            data-row-focus="preferred"
+            label={`Duplicate ${delta.name}`}
             onClick={() => {
               const copy = duplicateScenario(
                 delta,
@@ -89,28 +121,29 @@ export function ScenarioListItem({
               dispatch({ type: "scenario/add", delta: copy });
               onEdit(copy.id);
             }}
-          >
-            Duplicate
-          </button>
-          <button
-            type="button"
-            aria-label={`Delete ${delta.name}`}
-            onClick={() => {
+          />
+          <IconButton
+            icon="trash"
+            data-row-focus="destructive"
+            label={`Delete ${delta.name}`}
+            className="icon-button-danger"
+            onClick={(event) => {
               if (window.confirm(`Delete scenario "${delta.name}"? This cannot be undone.`)) {
+                const row = event.currentTarget.closest("[data-inline-edit-row]");
                 dispatch({ type: "scenario/remove", delta });
+                focusAfterRowRemoval(row, () => addButton.current);
               }
             }}
-          >
-            Delete
-          </button>
+          />
         </div>
       </div>
       {editing ? (
         <ScenarioEditorForm key={delta.id} delta={delta} onDone={() => onEdit(null)} />
       ) : (
         <>
-          <p className="hint scenario-withdrawal-mode">
-            Withdrawal mode <strong>{withdrawalStrategyLabel(withdrawalStrategy)}</strong>
+          <p className="item-primary-value">
+            <span>Withdrawal mode</span>
+            <strong>{withdrawalStrategyLabel(withdrawalStrategy)}</strong>
           </p>
           <p className="hint scenario-overrides">{describeOverrides(delta)}</p>
           {run && run.analysis ? (

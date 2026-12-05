@@ -48,11 +48,10 @@ export function ChartHelp({ children }: { children: string }) {
     >
       <button
         type="button"
-        className="chart-help-toggle"
+        className="button-secondary chart-help-toggle"
         aria-expanded={visible}
         aria-controls={bodyId}
         aria-describedby={bodyId}
-        aria-label="How to read this chart"
         onClick={() => {
           // Activation semantics: OPENING always clears any Escape suppression
           // (reopening works while focus remains on the button); CLOSING sets it,
@@ -67,7 +66,7 @@ export function ChartHelp({ children }: { children: string }) {
           }
         }}
       >
-        ⓘ How to read this chart
+        <span aria-hidden="true">ⓘ</span> How to read this chart
       </button>
       <span id={bodyId} className="chart-help-body" role="note" aria-label="About this chart" hidden={!visible}>
         {children}

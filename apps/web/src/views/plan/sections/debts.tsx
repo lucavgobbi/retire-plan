@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import type { DebtPlan } from "@retire-plan/engine";
 import { AddMenu } from "../../../components/AddMenu";
 import { useWorkspace } from "../../../store/api";
@@ -155,26 +156,28 @@ export function DebtSummary({ debt, onEdit }: { debt: DebtPlan; onEdit: () => vo
   );
 }
 
-export function DebtsEditor({ subsection = false }: { subsection?: boolean }) {
+export function DebtsEditor({ addRef }: { addRef?: Ref<(draft: DebtDraft) => void> }) {
   const { workspace } = useWorkspace();
   const { debts } = workspace.plan;
+  const Heading = addRef ? "h3" : "h2";
   return (
     <CollectionEditor
       section="debts"
+      addRef={addRef}
       items={debts}
       readDraft={readDebtDraft}
       renderHeading={(add) => (
-        <div className={subsection ? "plan-section-heading plan-subsection" : "plan-section-heading"}>
+        <div className={addRef ? "section-heading plan-subsection" : "section-heading"}>
           <div>
-            <h2>Debts</h2>
+            <Heading>Debts</Heading>
             <p>Mortgage rate, term, amortization, and payment.</p>
           </div>
-          <AddMenu label="Add mortgage" onAdd={() => add(newDebtDraft())} disabled={debts.length > 0} />
+          {!addRef && <AddMenu label="Add mortgage" onAdd={() => add(newDebtDraft())} disabled={debts.length > 0} />}
         </div>
       )}
       renderForm={(item, handlers) => <DebtForm debt={item} {...handlers} />}
       renderSummary={(item, onEdit) => <DebtSummary debt={item} onEdit={onEdit} />}
-      empty={<p className="plan-empty">No mortgage added.</p>}
+      empty={<p className="empty-state">No mortgage added.</p>}
     />
   );
 }

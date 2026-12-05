@@ -41,9 +41,9 @@ export function FormSection({
         open={defaultOpen ? true : undefined}
         onToggle={onToggle}
       >
-        <summary>
+        <summary className="disclosure-heading">
           {heading}
-          <span className="form-section-chevron" aria-hidden="true">
+          <span className="disclosure-chevron" aria-hidden="true">
             ›
           </span>
         </summary>
@@ -53,10 +53,12 @@ export function FormSection({
   }
 
   return (
-    <section className={classes} aria-label={title}>
-      <header className="form-section-heading">
-        <h3 className="form-section-title">{title}</h3>
-        <p className="form-section-description">{description}</p>
+    <section className={`${classes} item-surface`} aria-label={title}>
+      <header className="section-heading">
+        <div>
+          <h3>{title}</h3>
+          <p>{description}</p>
+        </div>
       </header>
       {content}
     </section>

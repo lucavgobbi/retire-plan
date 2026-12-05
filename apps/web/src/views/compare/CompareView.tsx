@@ -1,10 +1,14 @@
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { focusAfterAction } from "../../components/buttonFocus";
+import { ResetRunsButton } from "../../components/ResetRunsButton";
+import { IconButton } from "../../components/IconButton";
+import { ViewHeader } from "../../components/ViewHeader";
 import { comparisonScenarios, comparisonSelection } from "../../domain/comparisonSelection";
 import { useStore } from "../../store/api";
 import { CompareAssumptions, CompareTable, displayedPath } from "./CompareTable";
 import { COMPARISON_COLORS, computeComparison } from "./compare";
 import { ComparisonDashboard } from "../projection/DashboardSection";
-import { ProjectionChartSettings, ProjectionTableSection } from "../projection/ProjectionSettings";
+import { ProjectionChartsSection, ProjectionTableSection } from "../projection/ProjectionSettings";
 import { RunAnalysisSummary } from "../projection/RunAnalysisSummary";
 import { ProjectionTabs } from "../projection/ProjectionTabs";
 import { ComparisonCashflow } from "./ComparisonCashflow";
@@ -51,6 +55,12 @@ export function CompareView() {
     validationErrors,
   } = useStore();
   useLayoutEffect(() => cancelComparison, [cancelComparison]);
+  const runButton = useRef<HTMLButtonElement>(null);
+  const restoreRunFocus = () =>
+    focusAfterAction(
+      () => runButton.current,
+      () => runButton.current?.parentElement,
+    );
 
   const scenarios = comparisonScenarios(workspace);
   const { baselineId, alternativeIds } = comparisonSelection(workspace, scenarios);
@@ -70,7 +80,7 @@ export function CompareView() {
 
   const { birthYear } = workspace.plan.profile;
   const comparison =
-    comparisonRun?.status === "ready"
+    scenarios.length > 0 && comparisonRun?.status === "ready"
       ? computeComparison(comparisonRun.records, birthYear, new Map(choices.map(({ id, label }) => [id, label])))
       : null;
   const activeTab = workspace.projectionComparisonActiveTab ?? "charts";
@@ -83,11 +93,20 @@ export function CompareView() {
   }));
   return (
     <div className="compare-view">
-      <div className="compare-controls no-print">
+      <ViewHeader
+        eyebrow="SIDE BY SIDE"
+        title="Compare"
+        description="See how different retirement decisions affect your projected outcomes."
+      />
+      <section className="panel no-print">
+        <header className="section-heading">
+          <div>
+            <h2>Scenarios to compare</h2>
+            <p>Choose a baseline and up to two alternatives.</p>
+          </div>
+        </header>
         {scenarios.length === 0 ? (
-          <p className="hint empty-state">
-            Save a scenario on the Scenarios tab to compare it with your base scenario.
-          </p>
+          <p className="empty-state">Save a scenario on the Scenarios tab to compare it with your base scenario.</p>
         ) : (
           <>
             <div className="compare-selects">
@@ -128,23 +147,33 @@ export function CompareView() {
                 </label>
               ))}
             </div>
-            <div className="compare-actions">
+            <div className="compare-actions" tabIndex={-1}>
               <button
+                ref={runButton}
                 type="button"
+                className="button-primary button-compact"
                 onClick={() => void runComparison()}
                 disabled={busy || isRunning || !alternativeIds.length || validationErrors.length > 0}
               >
                 Run comparison
               </button>
               {busy && (
-                <button type="button" onClick={cancelComparison}>
-                  Cancel comparison
-                </button>
+                <IconButton
+                  icon="stop"
+                  label="Cancel comparison"
+                  onClick={() => {
+                    cancelComparison();
+                    restoreRunFocus();
+                  }}
+                />
               )}
               {(comparisonRun || runs.length > 0 || isRunning) && (
-                <button type="button" onClick={resetRuns}>
-                  Reset runs
-                </button>
+                <ResetRunsButton
+                  onReset={() => {
+                    resetRuns();
+                    restoreRunFocus();
+                  }}
+                />
               )}
             </div>
           </>
@@ -164,83 +193,97 @@ export function CompareView() {
         {comparisonRun?.status === "changed" && (
           <p role="status">Inputs or selections changed. Run the comparison to update the results.</p>
         )}
-      </div>
-      <ProjectionTabs
-        prefix="compare"
-        label="Comparison view"
-        tabs={COMPARE_TABS}
-        active={activeTab}
-        onSelect={(tab) => {
-          if (tab !== activeTab) dispatch({ type: "projection/setComparisonActiveTab", tab });
-        }}
-      />
-      {panels?.some(({ run }) => run.analysis) && (
-        <p className="hint">
-          Path charts, year-by-year results and cashflow show one representative path for each ensemble. Charts labeled
-          Monte Carlo ensemble and the ensemble outcomes below summarize multiple paths.
-        </p>
-      )}
-      <div
-        role="tabpanel"
-        id="compare-panel-charts"
-        aria-labelledby="compare-tab-charts"
-        className="projection-panel"
-        hidden={activeTab !== "charts"}
-      >
-        <ProjectionChartSettings />
-        {panels && <ComparisonDashboard scenarios={panels} />}
-      </div>
-      <div
-        role="tabpanel"
-        id="compare-panel-cashflow"
-        aria-labelledby="compare-tab-cashflow"
-        className="projection-panel"
-        hidden={activeTab !== "cashflow"}
-      >
-        <ProjectionTableSection>
-          {(hiddenColumnIds) =>
-            panels && (
-              <ComparisonProjectionTable
-                runs={panels.map(({ run }) => run)}
-                labels={panels.map(({ label }) => label)}
-                colors={panels.map(({ color }) => color)}
-                birthYear={birthYear}
-                hiddenColumnIds={hiddenColumnIds}
-              />
-            )
-          }
-        </ProjectionTableSection>
-        {comparison && panels && <ComparisonCashflow scenarios={panels} years={comparison.years} />}
-      </div>
+        {scenarios.length > 0 && !panels && !busy && (
+          <p className="empty-state compare-empty">
+            Run the comparison to see charts, year-by-year results and cashflow.
+          </p>
+        )}
+      </section>
       {comparison && panels && (
-        <details className="run-summary-collapse">
-          <summary>Outcomes and assumptions</summary>
-          <div className="compare-results">
-            <CompareTable comparison={comparison} birthYear={birthYear} />
-            <CompareAssumptions columns={comparison.columns} plan={workspace.plan} />
-            {panels.some(({ run }) => run.analysis || run.result.withdrawalPlan || !run.result.summary.success) && (
-              <div className="compare-scenario-grid" data-scenario-count={panels.length}>
-                {panels.map(({ run, label, color }) => (
-                  <section
-                    className="compare-scenario-card"
-                    aria-label={`${label} run analysis`}
-                    key={run.id}
-                    style={{ borderTopColor: color }}
-                  >
-                    <h3>{label}</h3>
-                    {!run.result.summary.success && (
-                      <p className="hint">First shortfall at age {run.result.summary.failureAge ?? "unknown"}.</p>
-                    )}
-                    <RunAnalysisSummary run={run} />
-                    {run.result.summary.success && !run.analysis && !run.result.withdrawalPlan && (
-                      <p className="hint">Completed without a shortfall.</p>
-                    )}
-                  </section>
-                ))}
-              </div>
-            )}
+        <>
+          <ProjectionTabs
+            prefix="compare"
+            label="Comparison view"
+            tabs={COMPARE_TABS}
+            active={activeTab}
+            onSelect={(tab) => {
+              if (tab !== activeTab) dispatch({ type: "projection/setComparisonActiveTab", tab });
+            }}
+          />
+          {panels.some(({ run }) => run.analysis) && (
+            <p className="hint">
+              Path charts, year-by-year results and cashflow show one representative path for each ensemble. Charts
+              labeled Monte Carlo ensemble and the ensemble outcomes below summarize multiple paths.
+            </p>
+          )}
+          <div
+            role="tabpanel"
+            id="compare-panel-charts"
+            aria-labelledby="compare-tab-charts"
+            className="projection-panel"
+            hidden={activeTab !== "charts"}
+          >
+            <ProjectionChartsSection>
+              <ComparisonDashboard scenarios={panels} />
+            </ProjectionChartsSection>
           </div>
-        </details>
+          <div
+            role="tabpanel"
+            id="compare-panel-cashflow"
+            aria-labelledby="compare-tab-cashflow"
+            className="projection-panel"
+            hidden={activeTab !== "cashflow"}
+          >
+            <ProjectionTableSection>
+              {(hiddenColumnIds) => (
+                <ComparisonProjectionTable
+                  runs={panels.map(({ run }) => run)}
+                  labels={panels.map(({ label }) => label)}
+                  colors={panels.map(({ color }) => color)}
+                  birthYear={birthYear}
+                  hiddenColumnIds={hiddenColumnIds}
+                />
+              )}
+            </ProjectionTableSection>
+            <ComparisonCashflow scenarios={panels} years={comparison.years} />
+          </div>
+          <details className="panel">
+            <summary className="section-heading disclosure-heading" aria-labelledby="compare-summary-title">
+              <div>
+                <h2 id="compare-summary-title">Outcomes and assumptions</h2>
+                <p>Review key results and the assumptions used for each scenario.</p>
+              </div>
+              <span className="disclosure-chevron" aria-hidden="true">
+                ›
+              </span>
+            </summary>
+            <div className="compare-results">
+              <CompareTable comparison={comparison} birthYear={birthYear} />
+              <CompareAssumptions columns={comparison.columns} plan={workspace.plan} />
+              {panels.some(({ run }) => run.analysis || run.result.withdrawalPlan || !run.result.summary.success) && (
+                <div className="compare-scenario-grid" data-scenario-count={panels.length}>
+                  {panels.map(({ run, label, color }) => (
+                    <section
+                      className="item-surface compare-scenario-card"
+                      aria-label={`${label} run analysis`}
+                      key={run.id}
+                      style={{ borderTopColor: color }}
+                    >
+                      <h3>{label}</h3>
+                      {!run.result.summary.success && (
+                        <p className="hint">First shortfall at age {run.result.summary.failureAge ?? "unknown"}.</p>
+                      )}
+                      <RunAnalysisSummary run={run} />
+                      {run.result.summary.success && !run.analysis && !run.result.withdrawalPlan && (
+                        <p className="hint">Completed without a shortfall.</p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+              )}
+            </div>
+          </details>
+        </>
       )}
     </div>
   );

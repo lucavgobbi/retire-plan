@@ -1,4 +1,7 @@
+import { useRef } from "react";
 import type { SimulationResult } from "@retire-plan/engine";
+import { focusAfterAction } from "../../components/buttonFocus";
+import { IconButton } from "../../components/IconButton";
 import type { RunAnalysis } from "../../domain/run";
 import type { RunRecord } from "../../domain/types";
 import { useProjectionRun, useWorkspace } from "../../store/api";
@@ -66,29 +69,40 @@ export const PROJECTION_CHARTS: { id: string; title: string }[] = [
 export function DashboardSection({ result, analysis }: { result?: SimulationResult; analysis?: RunAnalysis }) {
   const { run, runProjection, error, isRunning, cancelRun, runCancelled } = useProjectionRun();
   const { workspace } = useWorkspace();
+  const runButton = useRef<HTMLButtonElement>(null);
   if (!result) {
     // Standalone use (charts tests / direct tab state): run on demand here.
     if (!run) {
       return (
         <section aria-label="Dashboard" className="dashboard empty-state">
           <p className="hint">Run the projection to populate the dashboard charts.</p>
-          <button
-            type="button"
-            disabled={isRunning}
-            onClick={() => {
-              void runProjection();
-            }}
-          >
-            Run projection
-          </button>
-          {isRunning && (
-            <>
-              <p role="status">Projection running in the background…</p>
-              <button type="button" onClick={cancelRun}>
-                Cancel projection
-              </button>
-            </>
-          )}
+          <div className="button-row" tabIndex={-1}>
+            <button
+              ref={runButton}
+              type="button"
+              className="button-primary button-compact"
+              disabled={isRunning}
+              onClick={() => {
+                void runProjection();
+              }}
+            >
+              Run projection
+            </button>
+            {isRunning && (
+              <IconButton
+                icon="stop"
+                label="Cancel projection"
+                onClick={() => {
+                  cancelRun();
+                  focusAfterAction(
+                    () => runButton.current,
+                    () => runButton.current?.parentElement,
+                  );
+                }}
+              />
+            )}
+          </div>
+          {isRunning && <p role="status">Projection running in the background…</p>}
           {runCancelled && <p role="status">Projection cancelled.</p>}
           {error && <p role="alert">The projection could not run: {error}</p>}
         </section>
@@ -375,7 +389,7 @@ export function ComparisonDashboard({ scenarios }: { scenarios: ComparisonChartS
                 {chart.body}
               </ChartCard>
             ) : (
-              <div className="compare-scenario-card" key={run.id} style={{ borderTopColor: color }}>
+              <div className="item-surface compare-scenario-card" key={run.id} style={{ borderTopColor: color }}>
                 <strong>{label}</strong>
                 <p className="hint">Available for Monte Carlo runs.</p>
               </div>

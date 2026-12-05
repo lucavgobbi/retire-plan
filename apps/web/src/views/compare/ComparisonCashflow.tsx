@@ -21,9 +21,18 @@ export function ComparisonCashflow({
         const range =
           sharedRange ?? resolveSankeyRange(workspace.projectionSankeyRange, runYearRange(run.result.years, birthYear));
         return (
-          <section className="compare-scenario-card" aria-label={label} key={run.id} style={{ borderTopColor: color }}>
-            <h3>{label}</h3>
-            <p className="hint">{path}</p>
+          <section
+            className="panel compare-scenario-card"
+            aria-label={label}
+            key={run.id}
+            style={{ borderTopColor: color }}
+          >
+            <header className="section-heading">
+              <div>
+                <h2>{label}</h2>
+                <p>{path}</p>
+              </div>
+            </header>
             {range ? (
               <CashflowSankey
                 years={run.result.years}

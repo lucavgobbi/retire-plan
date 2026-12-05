@@ -40,7 +40,7 @@ export function ProjectionTabs<T extends string>({
   }
 
   return (
-    <div className="projection-tablist no-print" role="tablist" aria-label={label}>
+    <div className="view-tabs no-print" role="tablist" aria-label={label}>
       {tabs.map(({ id, label }, index) => (
         <button
           key={id}

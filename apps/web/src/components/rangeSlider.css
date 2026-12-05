@@ -1,0 +1,94 @@
+.range-slider {
+  --thumb: 24px;
+  --track-height: 6px;
+  position: relative;
+  height: var(--thumb);
+  min-width: 140px;
+  width: 100%;
+}
+.range-slider-track {
+  position: absolute;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  top: 50%;
+  height: var(--track-height);
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--border);
+}
+.range-slider-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--range-start) * 1%);
+  right: calc(100% - var(--range-end) * 1%);
+  border-radius: 999px;
+  background: var(--accent);
+}
+.range-slider-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  pointer-events: none;
+  z-index: 1;
+}
+.range-slider-input[data-top="true"] {
+  z-index: 2;
+}
+.range-slider-input:disabled {
+  opacity: 0.5;
+}
+.range-slider-input::-webkit-slider-runnable-track {
+  background: transparent;
+  height: var(--thumb);
+}
+.range-slider-input::-moz-range-track {
+  background: transparent;
+  height: var(--thumb);
+}
+.range-slider-input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  pointer-events: auto;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  cursor: grab;
+  box-sizing: border-box;
+}
+.range-slider-input::-moz-range-thumb {
+  pointer-events: auto;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  background: var(--surface);
+  cursor: grab;
+  box-sizing: border-box;
+}
+.range-slider-input:focus {
+  outline: none;
+}
+.range-slider-input:focus-visible::-webkit-slider-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.range-slider-input:focus-visible::-moz-range-thumb {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.range-slider-input:disabled::-webkit-slider-thumb {
+  cursor: default;
+}
+.range-slider-input:disabled::-moz-range-thumb {
+  cursor: default;
+}

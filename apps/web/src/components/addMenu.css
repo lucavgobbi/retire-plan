@@ -17,12 +17,14 @@
   box-shadow: 0 6px 18px rgb(0 0 0 / 14%);
 }
 .add-menu-item {
+  min-height: var(--control-height);
+  padding: 0.25rem 0.8rem;
   border: 0;
   text-align: left;
   white-space: nowrap;
   background: transparent;
 }
-.add-menu-item:hover,
+.add-menu-item:hover:not(:disabled),
 .add-menu-item:focus-visible {
   background: #edf3ef;
 }

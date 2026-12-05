@@ -497,7 +497,12 @@ function EstimateBenefitsButton() {
   const openTutorial = useOpenBenefitsTutorial();
   return (
     openTutorial && (
-      <button type="button" {...{ [TUTORIAL_OPENER_ATTRIBUTE]: "" }} onClick={openTutorial}>
+      <button
+        type="button"
+        className="button-secondary button-compact plan-estimate-button"
+        {...{ [TUTORIAL_OPENER_ATTRIBUTE]: "" }}
+        onClick={openTutorial}
+      >
         Estimate CPP &amp; OAS step by step
       </button>
     )
@@ -536,18 +541,18 @@ function IncomesCollection() {
       items={workspace.plan.incomes}
       readDraft={(draft: IncomeDraft) => readIncomeDraft(draft)}
       renderHeading={(add) => (
-        <div className="plan-section-heading">
+        <div className="section-heading">
           <div>
             <h2>Income</h2>
             <p>Enter taxable income and the ages when each stream starts and ends. End age is optional.</p>
           </div>
-          <div className="plan-add-buttons">
+          <div className="item-actions">
+            <EstimateBenefitsButton />
             <AddMenu
               label="Add income"
               options={incomeOptions}
               onSelect={(kind) => add(newIncomeDraft(kind, workspace.plan.profile.currentAge))}
             />
-            <EstimateBenefitsButton />
           </div>
         </div>
       )}
@@ -560,7 +565,7 @@ function IncomesCollection() {
           onEdit={onEdit}
         />
       )}
-      empty={<p className="plan-empty">No income streams yet.</p>}
+      empty={<p className="empty-state">No income streams yet.</p>}
     />
   );
 }

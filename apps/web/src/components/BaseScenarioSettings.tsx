@@ -231,13 +231,15 @@ export function BaseScenarioSettings({ setup = false }: { setup?: boolean }) {
 
   return (
     <section className="base-scenario-settings" aria-label="Base projection settings">
-      <header className="base-settings-heading">
-        <h2>Base projection settings</h2>
-        <p>
-          {setup
-            ? "Scenarios inherit these settings unless they override them."
-            : "Edits apply as you make them. Scenarios use these settings unless they override them."}
-        </p>
+      <header className="section-heading">
+        <div>
+          <h2>Base projection settings</h2>
+          <p>
+            {setup
+              ? "Scenarios inherit these settings unless they override them."
+              : "Edits apply as you make them. Scenarios use these settings unless they override them."}
+          </p>
+        </div>
       </header>
       <div className="base-settings-sections">
         {!setup && (

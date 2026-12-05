@@ -245,7 +245,7 @@ export function AccountsEditor() {
       items={workspace.plan.accounts}
       readDraft={readAccountDraft}
       renderHeading={(add) => (
-        <div className="plan-section-heading">
+        <div className="section-heading">
           <div>
             <h2>Accounts</h2>
             <p>Balances, account type, and investments. Cash accounts earn their own fixed interest rate.</p>
@@ -255,7 +255,7 @@ export function AccountsEditor() {
       )}
       renderForm={(item, handlers) => <AccountForm account={item} {...handlers} />}
       renderSummary={(item, onEdit) => <AccountSummary account={item} onEdit={onEdit} />}
-      empty={<p className="plan-empty">No accounts yet. Add a TFSA, RRSP, non-registered, or cash account.</p>}
+      empty={<p className="empty-state">No accounts yet. Add a TFSA, RRSP, non-registered, or cash account.</p>}
     />
   );
 }

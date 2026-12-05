@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import type { StorageProvider } from "../storage";
 import { BaseScenarioSettings } from "./BaseScenarioSettings";
+import { IconButton } from "./IconButton";
 import { FileControls } from "./FileControls";
 import { trapTab } from "./tabbable";
 import "../settingsDialog.css";
@@ -29,19 +30,17 @@ export function SettingsDialog({ provider, onClose }: { provider?: StorageProvid
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
         tabIndex={-1}
-        className="dialog-panel settings-dialog-panel"
+        className="panel dialog-panel settings-dialog-panel"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="dialog-header settings-dialog-header">
+        <header className="section-heading settings-dialog-header">
           <div>
             <p className="eyebrow">WORKSPACE</p>
             <h2 id="settings-dialog-title">Settings</h2>
-            <p className="settings-dialog-intro">Set the defaults your scenarios inherit and manage workspace files.</p>
+            <p>Set the defaults your scenarios inherit and manage workspace files.</p>
           </div>
-          <button type="button" aria-label="Close settings" onClick={onClose}>
-            ✕
-          </button>
-        </div>
+          <IconButton icon="close" label="Close settings" onClick={onClose} />
+        </header>
         {provider && <FileControls provider={provider} />}
         <BaseScenarioSettings />
       </div>
