@@ -1,4 +1,5 @@
 import { ympeFor } from "@retire-plan/engine";
+import { IconButton } from "../../IconButton";
 import { useMemo, useRef, useState } from "react";
 import { AddMenu } from "../../AddMenu";
 import {
@@ -267,9 +268,12 @@ function HistoryTable({
                   />
                 </td>
                 <td>
-                  <button type="button" onClick={() => remove(index)}>
-                    Remove {row.year}
-                  </button>
+                  <IconButton
+                    icon="trash"
+                    label={`Remove ${row.year}`}
+                    className="icon-button-danger"
+                    onClick={() => remove(index)}
+                  />
                 </td>
               </tr>
             ))}

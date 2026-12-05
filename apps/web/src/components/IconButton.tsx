@@ -3,6 +3,8 @@ import "./iconButton.css";
 
 const PATHS = {
   plus: "M8 3v10M3 8h10",
+  trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8h5.8l.6-8M7 7v3.5M9 7v3.5",
+  close: "M4 4l8 8M12 4l-8 8",
   pencil: "M10.5 3.5l2 2M3 13l.6-2.6 7-7 2 2-7 7L3 13z",
 };
 
