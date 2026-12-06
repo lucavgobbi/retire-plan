@@ -34,6 +34,10 @@ npm run format:check  # Check formatting
 
 GitHub Actions runs lint and formatting checks before building the Pages deployment.
 
+## Deployment
+
+The deployed app is served at `https://pages.gobbi.fyi/retire-plan/`. The custom domain `pages.gobbi.fyi` belongs to the user-site repository `lucavgobbi.github.io`, which serves this repository as a project site. This repository has no root landing page. The deploy workflow uploads `apps/web/dist` as the Pages artifact, and the Vite `base` is `/retire-plan/` so built asset URLs match that path.
+
 The Python historical data extractor is formatted separately. To check or apply its formatting locally, use Ruff through `uvx`.
 
 ```sh
