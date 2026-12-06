@@ -31,14 +31,9 @@ jobs:
       - run: npm run typecheck -w packages/engine -w apps/web
       - run: npm test -w packages/engine -w apps/web
       - run: npm run build -w apps/web
-      - name: Assemble Pages site
-        run: |
-          mkdir -p _site/retire-plan
-          cp -R apps/web/dist/. _site/retire-plan/
-          cp pages-root.html _site/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: _site
+          path: apps/web/dist
 
   deploy:
     needs: build
