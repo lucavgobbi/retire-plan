@@ -52,11 +52,13 @@ export function columns(): Column[] {
     flow("income.oas", "Income", "OAS", (y) => y.income.oas),
     flow("income.gis", "Income", "GIS", (y) => y.income.gis),
     flow("income.other", "Income", "Other", (y) => y.income.other),
+    flow("income.taxRefund", "Income", "Tax refund", (y) => y.taxRefund ?? 0),
     {
       id: "income.total",
       group: "Income",
       label: "Total income",
-      value: (y) => y.income.employment + y.income.cpp + y.income.oas + y.income.gis + y.income.other,
+      value: (y) =>
+        y.income.employment + y.income.cpp + y.income.oas + y.income.gis + y.income.other + (y.taxRefund ?? 0),
       summary: "flow",
       total: true,
       note: "Total income: sum of the income components; cash-account interest is shown separately",

@@ -24,7 +24,8 @@ function cashIncome(row: YearResult): number {
       cpp +
       oas +
       gis +
-      other -
+      other +
+      (row.taxRefund ?? 0) -
       row.cashflow.employerRrspMatch -
       (row.cashflow.employerRrspContribution ?? 0)
     );

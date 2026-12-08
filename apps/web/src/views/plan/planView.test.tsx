@@ -700,6 +700,56 @@ describe("PlanView", () => {
     expect(planState().incomes[0]).not.toHaveProperty("endAge");
   });
 
+  describe("tax refund income", () => {
+    it("stores a fixed, non-taxable refund amount", () => {
+      renderPlan();
+      fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+      addMenu("Add income", "Tax refund");
+      fireEvent.change(screen.getByLabelText("Annual amount ($)"), { target: { value: "2500" } });
+      expect(planState().incomes[0]).toMatchObject({ kind: "tax-refund", annualAmount: 2_500 });
+      expect(planState().incomes[0]).not.toHaveProperty("assumeFullRrspContribution");
+    });
+
+    it("toggles the full RRSP contribution estimate and hides the fixed amount", () => {
+      renderPlan();
+      fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+      addMenu("Add income", "Tax refund");
+      const checkbox = screen.getByRole("checkbox", { name: "Assume full RRSP contribution" });
+      fireEvent.click(checkbox);
+      expect(planState().incomes[0]?.assumeFullRrspContribution).toBe(true);
+      expect(screen.queryByLabelText("Annual amount ($)")).toBeNull();
+      expect(screen.queryByLabelText("Annual raise / indexing (%)")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
+      expect(screen.getByText("Full RRSP contribution")).toBeTruthy();
+    });
+
+    it("clears the full RRSP flag when unchecked or when the kind changes", () => {
+      const workspace = createEmptyWorkspace();
+      workspace.plan.incomes = [
+        {
+          id: "refund",
+          name: "Refund",
+          kind: "tax-refund",
+          annualAmount: 0,
+          startAge: 45,
+          raiseRate: 0,
+          assumeFullRrspContribution: true,
+        },
+      ];
+      renderPlan(undefined, workspace);
+      fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+      const card = screen.getByRole("region", { name: "Refund summary" });
+      fireEvent.click(within(card).getByRole("button", { name: "Edit Refund" }));
+      fireEvent.click(screen.getByRole("checkbox", { name: "Assume full RRSP contribution" }));
+      expect("assumeFullRrspContribution" in planState().incomes[0]!).toBe(false);
+      fireEvent.click(screen.getByRole("checkbox", { name: "Assume full RRSP contribution" }));
+      expect(planState().incomes[0]?.assumeFullRrspContribution).toBe(true);
+      fireEvent.change(screen.getByLabelText("Income type"), { target: { value: "other" } });
+      expect(planState().incomes[0]?.kind).toBe("other");
+      expect("assumeFullRrspContribution" in planState().incomes[0]!).toBe(false);
+    });
+  });
+
   describe("employment bonus percentage", () => {
     function salaryWorkspace() {
       const workspace = createEmptyWorkspace();
