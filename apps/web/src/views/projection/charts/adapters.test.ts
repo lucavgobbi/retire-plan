@@ -123,10 +123,18 @@ describe("chart adapters", () => {
     const [p] = incomeSourcesSeries([
       year(66, { income: { employment: 10, cpp: 20, oas: 30, gis: 5, other: 7 }, cashInterest: 3 }),
     ]);
-    expect(p).toEqual({ x: 66, employment: 10, other: 7, cashInterest: 3, cpp: 20, oas: 30, gis: 5 });
+    expect(p).toEqual({ x: 66, employment: 10, other: 7, cashInterest: 3, cpp: 20, oas: 30, gis: 5, taxRefund: 0 });
     // Legacy runs without the optional cashInterest field normalize to 0.
     const [legacy] = incomeSourcesSeries([year(67, { income: { employment: 1, cpp: 0, oas: 0, gis: 0, other: 2 } })]);
     expect(legacy!.cashInterest).toBe(0);
+  });
+
+  it("incomeSourcesSeries reports tax refunds as their own source", () => {
+    const [p] = incomeSourcesSeries([
+      year(50, { income: { employment: 10, cpp: 0, oas: 0, gis: 0, other: 0 }, taxRefund: 4 }),
+    ]);
+    expect(p!.taxRefund).toBe(4);
+    expect(p!.other).toBe(0);
   });
 
   it("accountFlowsSeries carries contribution/withdrawal magnitudes per account; optional cash fields normalize to 0", () => {

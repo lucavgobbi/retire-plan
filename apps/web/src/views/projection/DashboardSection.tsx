@@ -24,7 +24,7 @@ import { ChartCard } from "./charts/ChartCard";
 import { AccountFlowsChart } from "./charts/AccountFlowsChart";
 import { ContributionRoomChart } from "./charts/ContributionRoomChart";
 import { DrawDownChart } from "./charts/DrawDownChart";
-import { IncomeSourcesChart } from "./charts/IncomeSourcesChart";
+import { INCOME_SOURCE_SERIES, IncomeSourcesChart } from "./charts/IncomeSourcesChart";
 import { IncomeSpendChart } from "./charts/IncomeSpendChart";
 import { NetWorthChart } from "./charts/NetWorthChart";
 import { TaxStackChart } from "./charts/TaxStackChart";
@@ -227,9 +227,9 @@ function dashboardCharts(data: DashboardData, peers?: DashboardData[]) {
     {
       id: "income-sources",
       title: "Income sources",
-      subtitle: "Employment · other income · cash interest · CPP · OAS · GIS",
+      subtitle: "Employment · other income · cash interest · CPP · OAS · GIS · tax refunds",
       ariaLabel: "Income sources chart",
-      legend: ["Employment", "Other income", "Cash interest", "CPP", "OAS", "GIS"].map((label, i) => ({
+      legend: INCOME_SOURCE_SERIES.map((label, i) => ({
         label,
         color: STACK_COLORS[i % STACK_COLORS.length]!,
       })),

@@ -230,6 +230,14 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
   CRA permits an employer to omit income-tax withholding on the benefit
   when it reasonably expects the employee to deduct it that year.
   [CRA taxable benefits and payroll guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html)
+- **Tax refund income:** a tax refund income adds non-taxable cash in the year
+  it applies; it is not income for tax or GIS. A fixed refund uses the entered
+  amount. With the full RRSP contribution option, the refund is the tax saved by
+  deducting a full year's new RRSP room (18% of salary, up to the annual limit)
+  beyond any employment RRSP deposits already deducted. It is estimated before
+  deficit withdrawals, applies only in salary years up to age 71, and is received
+  in the same year rather than the following spring. The option does not deposit
+  anything into an RRSP; an RRSP savings step models the contribution itself.
 - **GIS sequencing:** GIS is evaluated on THIS year's income streams but the PRIOR
   year's RRSP/TFSA withdrawals (single-pass-y sequencing simplification).
 - **Projection cash reserve:** the plan has no starting cash account, but cash is tracked

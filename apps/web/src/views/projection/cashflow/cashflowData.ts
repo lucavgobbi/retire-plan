@@ -39,7 +39,13 @@ const noCapture: NonNullable<YearResult["cashflow"]> = {
 };
 
 const accountLabels = { tfsa: "TFSA", rrsp: "RRSP", nonreg: "Non-registered account", cash: "Cash account" };
-const incomeLabels = { employment: "Employment", cpp: "CPP", oas: "OAS", other: "Other income" };
+const incomeLabels = {
+  employment: "Employment",
+  cpp: "CPP",
+  oas: "OAS",
+  other: "Other income",
+  "tax-refund": "Tax refunds",
+};
 
 function hasNamedCashflow(row: YearResult): row is NamedYear {
   return (
@@ -294,6 +300,7 @@ export function aggregateCashflow(years: YearResult[], birthYear: number, range:
         "income",
         income.other - employerDeposits,
       ],
+      ["tax-refund", "Tax refunds", "income", row.taxRefund ?? 0],
       ["tfsa-withdrawal", "TFSA withdrawals", "transfer", withdrawals.tfsa],
       ["rrsp-withdrawal", "RRSP / RRIF withdrawals", "transfer", withdrawals.rrsp],
       ["nonreg-withdrawal", "Non-registered withdrawals", "transfer", withdrawals.nonreg],
