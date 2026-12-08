@@ -4,7 +4,14 @@ import { fmtMoneyDetail } from "./fmt";
 import { yearNotices } from "./yearNotices";
 
 const accountLabels = { tfsa: "TFSA", rrsp: "RRSP", nonreg: "Non-registered account", cash: "Cash account" };
-const incomeLabels = { employment: "Employment", cpp: "CPP", oas: "OAS", gis: "GIS", other: "Other income" };
+const incomeLabels = {
+  employment: "Employment",
+  cpp: "CPP",
+  oas: "OAS",
+  gis: "GIS",
+  other: "Other income",
+  "tax-refund": "Tax refund",
+};
 type EmployerDeposits = Pick<
   NonNullable<YearResult["cashflow"]>,
   "employerRrspContribution" | "employmentRrspPersonal"
@@ -74,6 +81,12 @@ function IncomeDetails({ year }: { year: YearResult }) {
               </dd>
             </Fragment>
           ))}
+          {(year.taxRefund ?? 0) !== 0 && (
+            <>
+              <dt>{incomeLabels["tax-refund"]}</dt>
+              <dd>{fmtMoneyDetail(year.taxRefund!)}</dd>
+            </>
+          )}
           {match !== 0 && (
             <>
               <dt>Employer RRSP match</dt>

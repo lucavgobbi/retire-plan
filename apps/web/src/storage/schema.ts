@@ -47,7 +47,7 @@ function isEnum<T extends string>(value: unknown, allowed: readonly T[]): value 
 export const ACCOUNT_TYPES = ["tfsa", "rrsp", "nonreg", "cash"] as const;
 export const ASSET_KINDS = ["primary-home", "other"] as const;
 export const DEBT_KINDS = ["mortgage"] as const;
-export const INCOME_KINDS = ["employment", "cpp", "oas", "other"] as const;
+export const INCOME_KINDS = ["employment", "cpp", "oas", "other", "tax-refund"] as const;
 export const SAVINGS_TARGETS = ["rrsp-match", "rrsp", "tfsa", "nonreg", "cash", "mortgage-prepay"] as const;
 /** The tax tables ship Ontario-only today; the engine profile type is literally "ON". */
 export const SUPPORTED_PROVINCES = ["ON"] as const;
@@ -444,6 +444,9 @@ export function validatePlanShape(value: unknown): string[] {
           }
           if (item.raiseRate !== undefined && !isFiniteNumber(item.raiseRate)) {
             errors.push(`${label} raiseRate must be a finite number.`);
+          }
+          if (item.assumeFullRrspContribution !== undefined && typeof item.assumeFullRrspContribution !== "boolean") {
+            errors.push(`${label} assumeFullRrspContribution must be true or false.`);
           }
           if (item.employerContributionRate !== undefined || item.employerContributionAnnualCap !== undefined) {
             errors.push(`${label} uses previous employer RRSP settings. Import it as a schema v1 plan to migrate it.`);

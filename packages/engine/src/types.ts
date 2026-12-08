@@ -55,7 +55,7 @@ export interface EmploymentContribution {
 
 export interface IncomePlan {
   id: string;
-  kind: "employment" | "cpp" | "oas" | "other";
+  kind: "employment" | "cpp" | "oas" | "other" | "tax-refund";
   /** Optional display name. */
   name?: string;
   annualAmount: number;
@@ -71,6 +71,13 @@ export interface IncomePlan {
    */
   bonusRate?: number;
   employmentContribution?: EmploymentContribution;
+  /**
+   * Tax refund only. When true, the refund is calculated each year as the tax saved by
+   * deducting a full year's new RRSP room (18% of employment income, capped by the annual
+   * limit) beyond the deposits already deducted through employment. `annualAmount` and
+   * `raiseRate` are then ignored. Absent or false uses the fixed annual amount.
+   */
+  assumeFullRrspContribution?: boolean;
 }
 
 export interface ExpensePlan {
@@ -179,6 +186,8 @@ export interface YearResult {
   income: { employment: number; cpp: number; oas: number; gis: number; other: number };
   /** Taxable interest credited to named cash accounts this year; optional for legacy runs. Ordinary income, never capital gains. */
   cashInterest?: number;
+  /** Non-taxable tax refunds received this year and added to spendable cash; absent when zero. */
+  taxRefund?: number;
   /** Proactive tax-strategy RRSP draw executed this year (above the mandatory RRIF minimum); optional for manual/legacy runs. */
   plannedRrspDraw?: number;
   /** Employee payroll amounts in dollars. Optional for stored legacy results. */
@@ -486,6 +495,13 @@ export function validatePlan(plan: Plan): string[] {
         errors.push(`Income "${income.id}" endAtRetirement is supported only for employment income.`);
       } else if (income.endAtRetirement && income.endAge !== undefined) {
         errors.push(`Income "${income.id}" cannot specify both endAtRetirement and a fixed endAge.`);
+      }
+    }
+    if (income.assumeFullRrspContribution !== undefined) {
+      if (typeof income.assumeFullRrspContribution !== "boolean") {
+        errors.push(`Income "${income.id}" assumeFullRrspContribution must be a boolean.`);
+      } else if (income.kind !== "tax-refund") {
+        errors.push(`Income "${income.id}" assumeFullRrspContribution is supported only for tax refund income.`);
       }
     }
     if (income.bonusRate !== undefined) {

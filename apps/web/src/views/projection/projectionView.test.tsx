@@ -310,7 +310,7 @@ describe("ProjectionView", () => {
     const results = screen.getByRole("region", { name: "Year-by-year projection results" });
     expect(results.id).toBe("projection-year-table");
     expect(results.querySelectorAll("thead > tr")).toHaveLength(2);
-    expect(results.querySelectorAll('thead th[scope="col"]')).toHaveLength(46);
+    expect(results.querySelectorAll('thead th[scope="col"]')).toHaveLength(47);
     expect(
       Array.from(results.querySelectorAll("thead tr:last-child th")).filter((cell) => cell.textContent === "Expenses"),
     ).toHaveLength(1);
@@ -568,6 +568,7 @@ describe("projection table column selector", () => {
       "income.oas",
       "income.gis",
       "income.other",
+      "income.taxRefund",
       "income.total",
       "stale.column",
     ];
@@ -587,7 +588,7 @@ describe("projection table column selector", () => {
     // Pinned Age/calendar-year and the Audit column always remain.
     expect(screen.getByRole("columnheader", { name: "Household calendar year" })).toBeTruthy();
     expect(screen.getByRole("columnheader", { name: "Audit" })).toBeTruthy();
-    // Every decade summary row drops exactly the six hidden cells (46 → 40 each).
+    // Every decade summary row drops exactly the seven hidden cells (47 → 40 each).
     const decadeRows = document.querySelectorAll(".projection-table tbody tr.decade-row");
     expect(decadeRows.length).toBeGreaterThan(0);
     for (const row of decadeRows) expect(row.querySelectorAll("td").length).toBe(40);
@@ -843,6 +844,7 @@ describe("projection table group totals", () => {
       "income.oas",
       "income.gis",
       "income.other",
+      "income.taxRefund",
       "withdrawals.tfsa",
       "withdrawals.rrsp",
       "withdrawals.nonreg",
@@ -1304,7 +1306,7 @@ describe("canonical column order: each named group's Total is last", () => {
       return dataHeaders.slice(start, start + span);
     };
     // Income: the band's last header is the Total (described-by its note).
-    expect(bandCells("Income", 6).at(-1)!.getAttribute("aria-describedby")).toBe("col-note-income.total");
+    expect(bandCells("Income", 7).at(-1)!.getAttribute("aria-describedby")).toBe("col-note-income.total");
     // Tax: Marginal rate comes right before the Total, which ends the band.
     expect(bandCells("Tax", 6).at(-1)!.getAttribute("aria-describedby")).toBe("col-note-tax.total");
     expect(bandCells("Tax", 6).at(-2)!.textContent).toBe("Marginal");

@@ -18,6 +18,7 @@ const totalIncome = (year: YearResult): number =>
   year.income.oas +
   year.income.gis +
   year.income.other +
+  (year.taxRefund ?? 0) +
   (year.cashInterest ?? 0);
 
 export function netWorthSeries(years: YearResult[]): XyPoint[] {
@@ -100,9 +101,16 @@ export function drawdownSeries(
  * earned by cash accounts — deliberately NOT merged into `income.other` (which
  * carries other taxable income), so the sources never double-count.
  */
-export function incomeSourcesSeries(
-  years: YearResult[],
-): { x: number; employment: number; other: number; cashInterest: number; cpp: number; oas: number; gis: number }[] {
+export function incomeSourcesSeries(years: YearResult[]): {
+  x: number;
+  employment: number;
+  other: number;
+  cashInterest: number;
+  cpp: number;
+  oas: number;
+  gis: number;
+  taxRefund: number;
+}[] {
   return years.map((y) => ({
     x: y.age,
     employment: y.income.employment,
@@ -111,6 +119,7 @@ export function incomeSourcesSeries(
     cpp: y.income.cpp,
     oas: y.income.oas,
     gis: y.income.gis,
+    taxRefund: y.taxRefund ?? 0,
   }));
 }
 

@@ -35,7 +35,7 @@ export const DRAWDOWN_HELP =
 
 export const INCOME_SOURCES_HELP =
   "Stacked areas splitting each year's income by source: employment, other income, cash-account " +
-  "interest, CPP, OAS and GIS. Cash interest is the top-level interest earned by cash accounts " +
+  "interest, CPP, OAS, GIS and non-taxable tax refunds. Cash interest is the top-level interest earned by cash accounts " +
   "(a separate series, never merged into other income, so sources are not double-counted). The " +
   "shift from employment to public benefits over time is visible here; the total matches the " +
   "income line in the income vs spending chart.";

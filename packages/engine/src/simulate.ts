@@ -345,10 +345,25 @@ export function simulate(
     let cpp = 0;
     let oas = 0;
     let otherPlan = 0;
+    // Tax refunds are non-taxable cash. Fixed refunds are known now; the full-RRSP
+    // refund depends on this year's tax and is settled with the cash flow below.
+    let fixedTaxRefund = 0;
+    let fullRrspRefundStream: { id: string; name?: string; sourceIndex: number } | undefined;
     const incomeBreakdown: NonNullable<YearResult["incomeBreakdown"]> = [];
     for (const [sourceIndex, s] of plan.incomes.entries()) {
       if (!isActive(s)) continue;
       if (s.kind === "employment" && s.endAtRetirement && age >= scenario.retirementAge) continue;
+      if (s.kind === "tax-refund" && s.assumeFullRrspContribution) {
+        // Several calculated refunds would deduct the same RRSP room twice; only the first counts.
+        if (fullRrspRefundStream) {
+          warnings.push(
+            `Income "${s.name ?? s.id}" also assumes a full RRSP contribution; the refund is counted once, under "${fullRrspRefundStream.name ?? fullRrspRefundStream.id}".`,
+          );
+        } else {
+          fullRrspRefundStream = { id: s.id, ...(s.name === undefined ? {} : { name: s.name }), sourceIndex };
+        }
+        continue;
+      }
       const amount = grown(s);
       let received = amount;
       if (s.kind === "employment") {
@@ -366,6 +381,7 @@ export function simulate(
       } else if (s.kind === "cpp" && benefits.cpp) cpp += amount;
       else if (s.kind === "oas" && benefits.oas) oas += amount;
       else if (s.kind === "other") otherPlan += amount;
+      else if (s.kind === "tax-refund") fixedTaxRefund += amount;
       else continue;
       incomeBreakdown.push({
         id: s.id,
@@ -562,8 +578,27 @@ export function simulate(
           : 0;
       const fundedRrspDraw = rrifDue + plannedRrspDraw;
       // Include the draws' own tax before choosing between savings and deficit funding.
-      const taxWithDue = taxForYear(incomeAfterWithdrawals(fundedRrspDraw, 0));
-      const cash = employment + cpp + oas + otherPlan + gis + fundedRrspDraw + cashBalance - netPayrollCost - personal;
+      const incomeWithDue = incomeAfterWithdrawals(fundedRrspDraw, 0);
+      const taxWithDue = taxForYear(incomeWithDue);
+      // Full-RRSP refund: the tax saved by deducting the year's new RRSP room
+      // (the same 18%-of-employment formula as room earned) beyond the employment
+      // deposits already deducted. The refund itself is not taxable income.
+      let fullRrspRefund = 0;
+      if (fullRrspRefundStream && employment > 0 && age <= 71) {
+        const newRoom = rrspRoomEarn(age, employment, 0, tables);
+        const alreadyDeducted = incomeWithDue.employmentRrspDeduction ?? 0;
+        const extraDeduction = Math.max(0, newRoom - alreadyDeducted);
+        if (extraDeduction > 0) {
+          const taxWithFullContribution = taxForYear({
+            ...incomeWithDue,
+            employmentRrspDeduction: roundCent(alreadyDeducted + extraDeduction),
+          });
+          fullRrspRefund = roundCent(Math.max(0, taxWithDue.total - taxWithFullContribution.total));
+        }
+      }
+      const taxRefund = roundCent(fixedTaxRefund + fullRrspRefund);
+      const cash =
+        employment + cpp + oas + otherPlan + gis + taxRefund + fundedRrspDraw + cashBalance - netPayrollCost - personal;
       const obligation = expenses + taxWithDue.total + mortgageCash;
       const surplusWithoutProactiveDraw =
         plannedRrspDraw > 0
@@ -592,6 +627,8 @@ export function simulate(
         plannedRrspDraw,
         fundedRrspDraw,
         taxWithDue,
+        fullRrspRefund,
+        taxRefund,
         cash,
         obligation,
         allocation,
@@ -627,11 +664,17 @@ export function simulate(
       plannedRrspDraw,
       fundedRrspDraw,
       taxWithDue,
+      fullRrspRefund,
+      taxRefund,
       cash,
       obligation,
       allocation,
     } = settled;
     warnings.push(...payrollWarnings);
+    if (fullRrspRefundStream && fullRrspRefund > 0) {
+      incomeBreakdown.push({ ...fullRrspRefundStream, kind: "tax-refund", amount: fullRrspRefund });
+      incomeBreakdown.sort((a, b) => (a.sourceIndex ?? 0) - (b.sourceIndex ?? 0));
+    }
 
     const withdrawals: YearResult["withdrawals"] = { tfsa: 0, rrsp: fundedRrspDraw, nonreg: 0 };
     const contributions: YearResult["contributions"] = { tfsa: 0, rrsp: directRrsp, nonreg: 0 };
@@ -839,6 +882,7 @@ export function simulate(
       // Optional cash fields are ABSENT (not 0) for plans without cash activity,
       // so legacy saved plans keep their exact result shapes.
       ...(cashInterest > 0 ? { cashInterest } : {}),
+      ...(taxRefund > 0 ? { taxRefund } : {}),
       ...(plannedRrspDraw > 0 ? { plannedRrspDraw: roundCent(plannedRrspDraw) } : {}),
       payroll,
       taxableIncome: roundCent(finalTax.taxable),

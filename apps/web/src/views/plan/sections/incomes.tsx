@@ -199,6 +199,8 @@ export interface IncomeDraft {
   raiseRate: string;
   bonusRate: string;
   contribution?: ContributionDraft;
+  /** Tax refund only: calculate the refund from a full RRSP contribution instead of a fixed amount. */
+  assumeFullRrsp: boolean;
 }
 export function incomeDraft(income: IncomePlan): IncomeDraft {
   return {
@@ -212,6 +214,7 @@ export function incomeDraft(income: IncomePlan): IncomeDraft {
     raiseRate: String(income.raiseRate * 100),
     bonusRate: income.bonusRate === undefined ? "" : fmtPercentInput(income.bonusRate),
     contribution: income.employmentContribution ? contributionDraft(income.employmentContribution) : undefined,
+    assumeFullRrsp: income.assumeFullRrspContribution === true,
   };
 }
 export function newIncomeDraft(kind: IncomePlan["kind"], currentAge: number): IncomeDraft {
@@ -225,6 +228,7 @@ export function newIncomeDraft(kind: IncomePlan["kind"], currentAge: number): In
     endAtRetirement: kind === "employment",
     raiseRate: kind === "employment" ? "2" : "0",
     bonusRate: "",
+    assumeFullRrsp: false,
   };
 }
 export const INCOME_LABELS: Record<IncomePlan["kind"], string> = {
@@ -232,7 +236,9 @@ export const INCOME_LABELS: Record<IncomePlan["kind"], string> = {
   cpp: "CPP",
   oas: "OAS",
   other: "Other",
+  "tax-refund": "Tax refund",
 };
+const INCOME_KIND_CHOICES = ["employment", "cpp", "oas", "other", "tax-refund"] as const;
 const incomeOptions = addMenuOptions(INCOME_LABELS);
 export function readIncomeDraft(
   draft: IncomeDraft,
@@ -253,6 +259,8 @@ export function readIncomeDraft(
     draft.kind === "employment" ? optionalNumber(draft.bonusRate, "Annual bonus (%)", errors, 0) : undefined;
   const bonusRate = bonusPct === undefined ? undefined : bonusPct / 100;
   const setup = draft.kind === "employment" ? draft.contribution : undefined;
+  // Always carry the key so clearing the checkbox removes a stored flag on merge.
+  const assumeFullRrspContribution = (draft.kind === "tax-refund" && draft.assumeFullRrsp) || undefined;
   let employmentContribution: EmploymentContribution | undefined;
   if (setup) {
     if (!rrspAccounts.some((account) => account.id === setup.accountId)) {
@@ -285,6 +293,7 @@ export function readIncomeDraft(
       raiseRate,
       bonusRate,
       employmentContribution,
+      assumeFullRrspContribution,
     },
   };
 }
@@ -328,6 +337,7 @@ export function IncomeForm({
     (draft) => readIncomeDraft(draft, rrspAccounts),
     onApply,
   );
+  const fullRrspRefund = draft.kind === "tax-refund" && draft.assumeFullRrsp;
   return (
     <ItemForm
       title={draft.name.trim() || INCOME_LABELS[draft.kind]}
@@ -339,13 +349,14 @@ export function IncomeForm({
       <TextField label="Name" value={draft.name} onChange={(name) => change({ name })} optional />
       <SelectField
         label="Income type"
-        help="Choose salary, CPP, OAS, or other taxable income."
+        help="Choose salary, CPP, OAS, other taxable income, or a non-taxable tax refund."
         value={draft.kind}
-        choices={["employment", "cpp", "oas", "other"] as const}
+        choices={INCOME_KIND_CHOICES}
         labels={INCOME_LABELS}
         onChange={(kind) =>
           change({
             kind,
+            ...(kind === "tax-refund" ? {} : { assumeFullRrsp: false }),
             ...(kind === "employment"
               ? {}
               : {
@@ -357,13 +368,32 @@ export function IncomeForm({
           })
         }
       />
-      <TextInput
-        label="Annual amount ($)"
-        help="Enter the full-year amount in CAD at the starting age."
-        value={draft.annualAmount}
-        min="0"
-        onChange={(annualAmount) => change({ annualAmount })}
-      />
+      {draft.kind === "tax-refund" && (
+        <>
+          <label className="plan-check">
+            <input
+              type="checkbox"
+              checked={draft.assumeFullRrsp}
+              onChange={(event) => change({ assumeFullRrsp: event.currentTarget.checked })}
+            />
+            Assume full RRSP contribution
+          </label>
+          <p className="plan-help">
+            {draft.assumeFullRrsp
+              ? "Each year the refund is the income tax saved by deducting your full new RRSP room: 18% of salary, up to the annual limit, less any employment RRSP deposits. It is paid only in years with salary, up to age 71. This estimate does not move money into an RRSP; add an RRSP savings step to model the deposit."
+              : "Enter the refund you expect each year. Refunds are not taxable income."}
+          </p>
+        </>
+      )}
+      {!fullRrspRefund && (
+        <TextInput
+          label="Annual amount ($)"
+          help="Enter the full-year amount in CAD at the starting age."
+          value={draft.annualAmount}
+          min="0"
+          onChange={(annualAmount) => change({ annualAmount })}
+        />
+      )}
       <TextInput
         label="Start age"
         help="Your age in the first year this amount applies."
@@ -403,12 +433,14 @@ export function IncomeForm({
           onChange={(endAge) => change({ endAge })}
         />
       )}
-      <TextInput
-        label="Annual raise / indexing (%)"
-        help="Annual change in this income after its first year."
-        value={draft.raiseRate}
-        onChange={(raiseRate) => change({ raiseRate })}
-      />
+      {!fullRrspRefund && (
+        <TextInput
+          label="Annual raise / indexing (%)"
+          help="Annual change in this income after its first year."
+          value={draft.raiseRate}
+          onChange={(raiseRate) => change({ raiseRate })}
+        />
+      )}
       {draft.kind === "employment" && (
         <>
           <TextInput
@@ -449,10 +481,9 @@ export function IncomeSummary({
     linked && retirementAge <= income.startAge
       ? "No active years in base projection"
       : `${income.startAge}–${linked ? retirementAge - 1 : (income.endAge ?? "ongoing")}`;
-  const details: [string, string][] = [
-    [linked ? "Active ages (base)" : "Active ages", activeAges],
-    ["Annual raise / indexing", fmtPercent(income.raiseRate)],
-  ];
+  const fullRrspRefund = income.kind === "tax-refund" && income.assumeFullRrspContribution === true;
+  const details: [string, string][] = [[linked ? "Active ages (base)" : "Active ages", activeAges]];
+  if (!fullRrspRefund) details.push(["Annual raise / indexing", fmtPercent(income.raiseRate)]);
   if (income.kind === "employment") {
     details.push([
       "Employment schedule",
@@ -485,8 +516,8 @@ export function IncomeSummary({
     <ReadOnlyItemCard
       title={income.name || kind}
       badge={kind}
-      primaryLabel="Configured annual amount"
-      primaryValue={fmtMoney(income.annualAmount)}
+      primaryLabel={fullRrspRefund ? "Refund basis" : "Configured annual amount"}
+      primaryValue={fullRrspRefund ? "Full RRSP contribution" : fmtMoney(income.annualAmount)}
       details={details}
       onEdit={onEdit}
     />
@@ -544,7 +575,10 @@ function IncomesCollection() {
         <div className="section-heading">
           <div>
             <h2>Income</h2>
-            <p>Enter taxable income and the ages when each stream starts and ends. End age is optional.</p>
+            <p>
+              Enter income and the ages when each stream starts and ends. End age is optional. Tax refunds are not
+              taxed.
+            </p>
           </div>
           <div className="item-actions">
             <EstimateBenefitsButton />
