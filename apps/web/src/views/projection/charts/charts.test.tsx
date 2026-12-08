@@ -476,7 +476,7 @@ describe("individual charts render as SVG", () => {
     expect(container.querySelectorAll("path, polyline").length).toBeGreaterThanOrEqual(2);
   });
 
-  it("IncomeSourcesChart draws six source bands with cash interest as its own labeled series", () => {
+  it("IncomeSourcesChart draws seven source bands with cash interest and tax refunds as their own series", () => {
     const { container } = render(
       <IncomeSourcesChart
         points={[
@@ -488,7 +488,7 @@ describe("individual charts render as SVG", () => {
     const series = Array.from(container.querySelectorAll("path[data-series]")).map((p) =>
       p.getAttribute("data-series"),
     );
-    expect(series).toEqual(["Employment", "Other income", "Cash interest", "CPP", "OAS", "GIS"]);
+    expect(series).toEqual(["Employment", "Other income", "Cash interest", "CPP", "OAS", "GIS", "Tax refunds"]);
   });
 
   it("AccountFlowsChart draws contributions above and withdrawals below zero; zero-flow ages draw no bars", () => {

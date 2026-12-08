@@ -1,4 +1,4 @@
-/** Income by source: stacked bands for employment, other, cash interest, CPP, OAS, GIS. */
+/** Income by source: stacked bands for employment, other, cash interest, CPP, OAS, GIS, tax refunds. */
 import { chartAgeDomain, domainOf, fmtTick, H, PAD, W, stackedBandPaths, ticks, xScale, yScale } from "./svg";
 import { STACK_COLORS } from "./palette";
 import { ChartCrosshair, ChartMarkers, ChartTooltip, stackTops, useChartInteraction } from "./chartInteraction";
@@ -12,9 +12,20 @@ interface Point {
   cpp: number;
   oas: number;
   gis: number;
+  /** Non-taxable tax refunds; optional so older callers stack zero. */
+  taxRefund?: number;
 }
 
-const SERIES = ["Employment", "Other income", "Cash interest", "CPP", "OAS", "GIS"] as const;
+export const INCOME_SOURCE_SERIES = [
+  "Employment",
+  "Other income",
+  "Cash interest",
+  "CPP",
+  "OAS",
+  "GIS",
+  "Tax refunds",
+] as const;
+const SERIES = INCOME_SOURCE_SERIES;
 
 export function IncomeSourcesChart({ points, scalePoints = points }: { points: Point[]; scalePoints?: Point[] }) {
   const xs = points.map((p) => p.x);
@@ -24,7 +35,7 @@ export function IncomeSourcesChart({ points, scalePoints = points }: { points: P
   const it = useChartInteraction(xs, xDomain);
   if (xs.length === 0 || firstX === undefined || lastX === undefined)
     return <svg className="financial-chart" width="100%" viewBox={`0 0 ${W} ${H}`} aria-label="No data" role="img" />;
-  const values = (p: Point) => [p.employment, p.other, p.cashInterest, p.cpp, p.oas, p.gis];
+  const values = (p: Point) => [p.employment, p.other, p.cashInterest, p.cpp, p.oas, p.gis, p.taxRefund ?? 0];
   const totals = scalePoints.map((p) => {
     const parts = values(p);
     return parts.every(Number.isFinite) ? parts.reduce((a, b) => a + b, 0) : NaN;
@@ -50,8 +61,8 @@ export function IncomeSourcesChart({ points, scalePoints = points }: { points: P
       >
         <title>Income by source over age</title>
         <desc>
-          Stacked areas for employment, other income, cash-account interest, CPP, OAS and GIS at each age; the shift
-          from employment to public benefits is visible over time.
+          Stacked areas for employment, other income, cash-account interest, CPP, OAS, GIS and tax refunds at each age;
+          the shift from employment to public benefits is visible over time.
         </desc>
         {yTicks.map((t) => (
           <g key={t}>

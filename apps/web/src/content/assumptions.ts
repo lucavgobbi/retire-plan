@@ -110,6 +110,13 @@ export const ASSUMPTIONS: AssumptionEntry[] = [
     body: "Employment RRSP deposits go directly to the selected account before surplus is allocated and follow the employment schedule. Percentages use raised base salary before bonus. The personal deposit uses net wages before household bills and reduces taxable income by the amount that lands. Company deposits and matches are taxable employment benefits with an equal RRSP deduction, and count for enabled CPP and EI under the withdrawable group RRSP assumption. All deposits use shared RRSP room. Ordinary surplus RRSP deposits carry no modeled deduction.",
   },
   {
+    id: "tax-refund-income",
+    title: "Tax refunds are non-taxable cash in the same year",
+    category: "approximation",
+    since: "v1",
+    body: "A tax refund income adds non-taxable cash in the year it applies. It does not count as income for tax or GIS. A fixed refund uses the amount you enter. With the full RRSP contribution option, the refund is the federal and Ontario tax saved by deducting a full year's new RRSP room (18% of salary, up to the annual limit) beyond any employment RRSP deposits. It is estimated before any deficit withdrawals, paid only in salary years up to age 71, and arrives in the same year rather than the following spring. The option does not deposit anything into an RRSP; add an RRSP savings step to model the contribution.",
+  },
+  {
     id: "gis-sequencing",
     title: "GIS uses this year's income but LAST year's withdrawals",
     category: "approximation",
