@@ -8,6 +8,7 @@ const PINNED_IDS = [
   "mortgage-rate-convention",
   "negative-amortization",
   "tax-indexation-top-brackets",
+  "tax-refund-income",
   "oas-recovery-cap",
   "plan-assets",
   "gis-employment-exemption",
