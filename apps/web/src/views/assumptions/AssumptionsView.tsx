@@ -30,7 +30,12 @@ const TOPICS: readonly Topic[] = [
     title: "Taxes and contribution room",
     summary:
       "Tax results use the engine’s 2026 federal and Ontario tables, indexed for later projection years. Annually announced dollar limits stay at their base-table values; future announcements are not forecast.",
-    detailIds: ["tax-indexation-top-brackets", "projection-year-tax-indexation", "rrsp-room-in-year"],
+    detailIds: [
+      "tax-indexation-top-brackets",
+      "projection-year-tax-indexation",
+      "rrsp-room-in-year",
+      "tax-refund-income",
+    ],
   },
   {
     id: "withdrawals",
