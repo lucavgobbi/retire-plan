@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { validatePlan } from "../src/types";
+import { MAX_END_AGE, validatePlan } from "../src/types";
 import { makePlan } from "./fixtures";
 
 describe("validatePlan", () => {
@@ -95,5 +95,19 @@ describe("validatePlan", () => {
     const errors = validatePlan(plan);
     expect(errors.length).toBeGreaterThan(0);
     expect(errors.some((e) => e.includes("save-tfsa") && e.includes("perYearCap"))).toBe(true);
+  });
+
+  it("rejects a second mortgage", () => {
+    const plan = makePlan();
+    plan.debts.push({ ...plan.debts[0]!, id: "mortgage-2" });
+    expect(validatePlan(plan).some((e) => e.includes("2 mortgages") && e.includes("only one"))).toBe(true);
+  });
+
+  it("accepts the maximum end age and rejects the next one", () => {
+    const plan = makePlan();
+    plan.profile.endAge = MAX_END_AGE;
+    expect(validatePlan(plan)).toEqual([]);
+    plan.profile.endAge = MAX_END_AGE + 1;
+    expect(validatePlan(plan).some((e) => e.includes("endAge") && e.includes(String(MAX_END_AGE)))).toBe(true);
   });
 });

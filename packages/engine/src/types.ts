@@ -353,6 +353,9 @@ export interface SimulationResult {
   withdrawalPlan?: WithdrawalPlanMetadata;
 }
 
+/** Largest supported projection end age; bounds the per-year return arrays every runner allocates. */
+export const MAX_END_AGE = 120;
+
 function isCentAmount(value: number): boolean {
   const cents = Math.round(value * 100);
   return value >= 0 && Number.isSafeInteger(cents) && cents / 100 === value;
@@ -376,9 +379,19 @@ export function validatePlan(plan: Plan): string[] {
   if (profile.endAge <= 0) {
     errors.push(`profile.endAge must be a positive age (got ${profile.endAge}).`);
   }
+  if (Number.isFinite(profile.endAge) && profile.endAge > MAX_END_AGE) {
+    errors.push(`profile.endAge (${profile.endAge}) must be at most ${MAX_END_AGE}.`);
+  }
   // Projection horizon must extend beyond the current age.
   if (profile.endAge <= profile.currentAge) {
     errors.push(`profile.endAge (${profile.endAge}) must be greater than profile.currentAge (${profile.currentAge}).`);
+  }
+
+  const mortgages = plan.debts.filter((debt) => debt.kind === "mortgage");
+  if (mortgages.length > 1) {
+    errors.push(
+      `The plan has ${mortgages.length} mortgages but only one is supported; combine them or remove all but one.`,
+    );
   }
 
   for (const account of plan.accounts) {
