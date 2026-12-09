@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { NumberTextInput } from "./NumberTextInput";
+import { NumberTextInput, parseNumericText } from "./NumberTextInput";
 
 function ControlledNumberInput() {
   const [value, setValue] = useState("-1000");
@@ -60,5 +60,20 @@ describe("NumberTextInput malformed input", () => {
     expect(element.value).toBe("1.5");
     act(() => input(element, "1.5e", "insertText"));
     expect(element.value).toBe("1.5");
+  });
+});
+
+describe("parseNumericText", () => {
+  it.each(["0x10", "0b11", "Infinity", "", "  ", "1,5", "abc", "-"])("rejects %j", (raw) => {
+    expect(parseNumericText(raw)).toBeNaN();
+  });
+
+  it.each([
+    ["5", 5],
+    [" -2.5 ", -2.5],
+    [".5", 0.5],
+    ["1e3", 1000],
+  ])("parses %j", (raw, expected) => {
+    expect(parseNumericText(raw)).toBe(expected);
   });
 });

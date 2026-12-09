@@ -4,7 +4,7 @@ import type { Plan } from "@retire-plan/engine";
 import type { Action } from "../../domain/actions";
 import type { SectionKey } from "../../domain/types";
 import { useWorkspace } from "../../store/api";
-import { NumberTextInput } from "../../components/NumberTextInput";
+import { NumberTextInput, parseNumericText } from "../../components/NumberTextInput";
 import { InlineEditorPanel } from "../../components/InlineEditorPanel";
 
 export const SetupStepContext = createContext(false);
@@ -142,8 +142,7 @@ export function requiredNumber(raw: string, label: string, errors: string[], min
     errors.push(`${label} is required.`);
     return 0;
   }
-  // Plain decimals or explicit scientific notation only: Number() alone also accepts "0x10" and "Infinity".
-  const value = /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(raw.trim()) ? Number(raw) : NaN;
+  const value = parseNumericText(raw);
   if (!Number.isFinite(value)) {
     errors.push(`${label} must be a finite number.`);
     return 0;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { HISTORICAL_DATASET } from "@retire-plan/engine";
 import { useWorkspace, type AccountType, type Scenario } from "../store/api";
 import type { BenefitSettings, PayrollSettings, WithdrawalStrategy } from "../domain/types";
-import { NumberTextInput } from "./NumberTextInput";
+import { NumberTextInput, parseNumericText } from "./NumberTextInput";
 import { FormSection } from "./FormSection";
 import { PayrollOptions } from "./PayrollOptions";
 import { TAX_MINIMIZING_STRATEGY_HELP } from "../content/assumptions";
@@ -59,10 +59,6 @@ const EMPTY_BASE_SETTINGS: SettingsItem = {
   withdrawalOrder: ["tfsa", "nonreg", "rrsp"],
 };
 
-function enteredNumber(value: string) {
-  return value.trim() === "" ? NaN : Number(value);
-}
-
 function settingsDraftOf(base: SettingsItem): SettingsDraft {
   return {
     simMode: base.simMode ?? "deterministic",
@@ -95,12 +91,12 @@ function readSettingsDraft(
   latestWindowStart: number,
 ): { errors: string[]; item: SettingsItem } {
   const errors: string[] = [];
-  const retirementAge = Number(draft.retirementAge);
+  const retirementAge = parseNumericText(draft.retirementAge);
   if (!Number.isInteger(retirementAge) || retirementAge <= 0) errors.push("Use a positive whole retirement age.");
   const returnAssumptions = { ...stored.returnAssumptions };
   if (draft.simMode !== "historical") {
     for (const key of ["equity", "bond", "cash"] as const) {
-      const rate = enteredNumber(draft[key]);
+      const rate = parseNumericText(draft[key]);
       if (!Number.isFinite(rate)) errors.push(`Base ${key} return (%) must be a number.`);
       else
         returnAssumptions[key] =
@@ -115,13 +111,13 @@ function readSettingsDraft(
     errors.push("Choose each investment withdrawal account exactly once.");
   let mcConfig: Scenario["mcConfig"];
   if (draft.simMode === "montecarlo") {
-    const runs = Number(draft.runs);
-    const seed = enteredNumber(draft.seed);
+    const runs = parseNumericText(draft.runs);
+    const seed = parseNumericText(draft.seed);
     if (!Number.isInteger(runs) || runs < 1 || runs > 10_000)
       errors.push("Monte Carlo runs must be a whole number from 1 to 10,000.");
     if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff)
       errors.push("Monte Carlo seed must be an unsigned 32-bit whole number.");
-    const standardDeviations = [draft.equitySd, draft.bondSd, draft.cashSd].map(enteredNumber);
+    const standardDeviations = [draft.equitySd, draft.bondSd, draft.cashSd].map(parseNumericText);
     if (standardDeviations.some((value) => !Number.isFinite(value) || value < 0 || value > 100))
       errors.push("Monte Carlo standard deviations must be from 0% to 100%.");
     mcConfig = {
@@ -136,7 +132,7 @@ function readSettingsDraft(
   }
   let historicalConfig: Scenario["historicalConfig"];
   if (draft.simMode === "historical") {
-    const startYear = Number(draft.historicalStartYear);
+    const startYear = parseNumericText(draft.historicalStartYear);
     if (!Number.isInteger(startYear) || startYear < HISTORICAL_FIRST_YEAR || startYear > latestWindowStart) {
       errors.push(
         `Historical start year must be from ${HISTORICAL_FIRST_YEAR} through ${latestWindowStart}, the latest full window for this plan.`,
