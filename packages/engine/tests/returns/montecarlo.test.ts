@@ -64,13 +64,23 @@ describe("generateMonteCarloRun", () => {
 });
 
 describe("runMonteCarlo — aggregation over an injected (stub) simulate", () => {
+  // The runner streams every run, then replays the median seed, so a stub must give the
+  // same answer for the same seeded series. Identify a run by its (seed-determined) first draw.
+  function runIndexer() {
+    const seen = new Map<number, number>();
+    return (s: ReturnSeries): number => {
+      const key = s.years[0]!.equity;
+      if (!seen.has(key)) seen.set(key, seen.size);
+      return seen.get(key)!;
+    };
+  }
+
   function stubSimulate(outcomes: boolean[], failureAge = 80): { fn: SimulateFn; series: ReturnSeries[] } {
     const series: ReturnSeries[] = [];
-    let call = 0;
+    const indexOf = runIndexer();
     const fn: SimulateFn = (_plan, _scenario, s) => {
       series.push(s);
-      const ok = outcomes[Math.min(call, outcomes.length - 1)]!;
-      call++;
+      const ok = outcomes[Math.min(indexOf(s), outcomes.length - 1)]!;
       return {
         years: [],
         summary: {
@@ -99,7 +109,7 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
     // 10 runs, 3 failures -> successRate 0.7; finals: 7 x 500k, 3 x -20k
     const { fn, series } = stubSimulate([true, false, true, false, true, false, true, true, true, true]);
     const out = runMonteCarlo(makePlan(), mcScenario(10), stubTables(), fn);
-    expect(series).toHaveLength(10); // simulate ran once per configured run
+    expect(series).toHaveLength(11); // once per configured run, plus the median replay
     expect(out.successRate).toBeCloseTo(0.7, 10);
     // sorted finals: -20,000 x3 then 500,000 x7; nearest-rank idx floor(0.1 * 9) = 0
     expect(out.percentileNetWorth.p10).toBe(-20_000);
@@ -112,10 +122,10 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
 
   it("nearest-rank percentiles separate 1, 2 and 3 distinct terminal values", () => {
     const run = (finals: number[]) => {
-      let call = 0;
-      const fn: SimulateFn = () => ({
+      const indexOf = runIndexer();
+      const fn: SimulateFn = (_plan, _scenario, s) => ({
         years: [],
-        summary: { success: true, finalNetWorth: finals[call++]! },
+        summary: { success: true, finalNetWorth: finals[indexOf(s)]! },
       });
       return runMonteCarlo(makePlan(), mcScenario(finals.length), stubTables(), fn);
     };
@@ -145,7 +155,7 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
       return { years: [], summary: { success: true, finalNetWorth: s.years.length * 1_000 } };
     };
     runMonteCarlo(makePlan(), mcScenario(3), stubTables(), fn);
-    expect(captured).toHaveLength(3);
+    expect(captured).toHaveLength(4); // three runs plus the median replay
     expect(captured[0]!.years.map((y) => y.age)).toEqual(captured[1]!.years.map((y) => y.age));
     // Runs are seeded seed+runIndex, so distinct runs must differ in draw values.
     expect(captured[0]!.years[0]!.equity).not.toBe(captured[1]!.years[0]!.equity);
@@ -161,9 +171,9 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
       { netWorth: [30, 25, 20], shortfall: [1, 0, 0] },
       { netWorth: [40, 35, 30], shortfall: [0, 0, 0] },
     ];
-    let call = 0;
+    const indexOf = runIndexer();
     const fn: SimulateFn = (_plan, _scenario, returns) => {
-      const path = perRun[call++]!;
+      const path = perRun[indexOf(returns)]!;
       return {
         years: returns.years.map(
           (row, index) =>
@@ -191,9 +201,9 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
     const plan = makePlan();
     plan.profile.currentAge = 60;
     plan.profile.endAge = 62;
-    let call = 0;
+    const indexOf = runIndexer();
     const fn: SimulateFn = (_plan, _scenario, returns) => {
-      const thisCall = call++;
+      const thisCall = indexOf(returns);
       const years = returns.years.slice(0, thisCall === 0 ? 2 : 3).map(
         (row, index) =>
           ({
