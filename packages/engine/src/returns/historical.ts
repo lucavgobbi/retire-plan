@@ -13,7 +13,7 @@ import type { SimulateFn } from "./montecarlo";
 import { HISTORICAL_OBSERVATIONS } from "./historicalDataset";
 import { loadTables } from "../tax/tables";
 import tablesJson from "../../data/tax/ca-2026.json";
-import { nearestRankIndex } from "./nearestRank";
+import { nearestRankIndex, percentile } from "./nearestRank";
 
 /** One observed annual total-return row from a documented historical data source. */
 export interface HistoricalReturnObservation {
@@ -181,12 +181,4 @@ export function runHistorical(
     representativeWindow: results.indexOf(median) + 1,
     ...(withdrawalPlan ? { withdrawalPlan } : {}),
   };
-}
-
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) {
-    throw new Error("runHistorical: percentile of an empty window set.");
-  }
-  const idx = nearestRankIndex(p, sorted.length);
-  return sorted[idx]!;
 }
