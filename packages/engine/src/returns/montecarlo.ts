@@ -12,6 +12,7 @@ import { simulate as realSimulate } from "../simulate";
 import { planWithdrawalPolicy } from "../strategy/withdrawalPlanner";
 import tablesJson from "../../data/tax/ca-2026.json";
 import { loadTables } from "../tax/tables";
+import { nearestRankIndex } from "./nearestRank";
 
 /** Box–Muller: two uniform draws -> one standard-normal draw. */
 function gaussian(rand: Rand): number {
@@ -67,7 +68,7 @@ function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) {
     throw new Error("runMonteCarlo: percentile of an empty run set (mcConfig.runs must be >= 1).");
   }
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))));
+  const idx = nearestRankIndex(p, sorted.length);
   return sorted[idx]!;
 }
 
@@ -102,9 +103,8 @@ export type MonteCarloSummary = {
  * after retirement — exactly `SimulationResult.summary.success`, which the
  * stepper owns (Review Focus #3 semantics); this function only aggregates.
  *
- * `simulate` defaults to the real year stepper (wired in Task 12); tests may still
- * inject a stub via the optional fourth parameter. `tables` is forwarded so the
- * default stepper runs on the caller's table set.
+ * The default year stepper replays the representative seed after aggregation.
+ * An injected simulator is called once per seed and its original result is used.
  */
 export function runMonteCarlo(
   plan: Plan,
@@ -149,8 +149,7 @@ export function runMonteCarlo(
   }
   const plannedArg = policy ?? noopPolicy();
 
-  const results: { run: number; result: SimulationResult }[] = [];
-  for (let run = 0; run < cfg.runs; run++) {
+  const simulateRun = (run: number): SimulationResult => {
     const series = generateMonteCarloRun(
       seededRandom(cfg.seed + run),
       scenario.returnAssumptions,
@@ -158,36 +157,49 @@ export function runMonteCarlo(
       plan.profile.currentAge,
       plan.profile.endAge,
     );
-    results.push({ run, result: simulate(plan, scenario, series, tables, plannedArg) });
-  }
+    return simulate(plan, scenario, series, tables, plannedArg);
+  };
 
-  const sorted = [...results].sort((a, b) => a.result.summary.finalNetWorth - b.result.summary.finalNetWorth);
-  const finals = sorted.map((item) => item.result.summary.finalNetWorth);
-  const median = sorted[Math.floor(0.5 * (sorted.length - 1))]!;
-  const successCount = results.filter((item) => item.result.summary.success).length;
-  // Aggregate from every actual simulated year row, not the representative
-  // path or synthetic percentile paths. The real stepper always runs through
-  // endAge after shortfalls; sampleCount remains explicit for injected runners
-  // that may return only a subset of ages.
-  const annualSamples = new Map<number, { netWorth: number[]; cumulativeShortfallRuns: number; sampleCount: number }>();
-  for (const { result } of results) {
+  // Injected simulators can be stateful. Retain their original results and
+  // aggregate after all calls, as before.
+  const injectedResults =
+    simulate === realSimulate ? undefined : Array.from({ length: cfg.runs }, (_, run) => simulateRun(run));
+  const terminalRuns: { run: number; finalNetWorth: number }[] = [];
+  const annualSamples = new Map<number, { netWorth: number[]; cumulativeShortfallRuns: number }>();
+  let successCount = 0;
+  let sampleFailureAge: number | null | undefined;
+
+  for (let run = 0; run < cfg.runs; run++) {
+    const result = injectedResults?.[run] ?? simulateRun(run);
+    terminalRuns.push({ run, finalNetWorth: result.summary.finalNetWorth });
+    if (result.summary.success) {
+      successCount++;
+    } else if (sampleFailureAge === undefined) {
+      sampleFailureAge = result.summary.failureAge ?? null;
+    }
+
     let hasShortfall = false;
     for (const year of result.years) {
       if (year.shortfall > 0) hasShortfall = true;
       let sample = annualSamples.get(year.age);
       if (!sample) {
-        sample = { netWorth: [], cumulativeShortfallRuns: 0, sampleCount: 0 };
+        sample = { netWorth: [], cumulativeShortfallRuns: 0 };
         annualSamples.set(year.age, sample);
       }
       sample.netWorth.push(year.netWorth);
-      sample.sampleCount++;
       if (hasShortfall) sample.cumulativeShortfallRuns++;
     }
   }
+
+  // Stable sort keeps seed order for tied terminal values.
+  terminalRuns.sort((a, b) => a.finalNetWorth - b.finalNetWorth);
+  const finals = terminalRuns.map(({ finalNetWorth }) => finalNetWorth);
+  const median = terminalRuns[nearestRankIndex(0.5, terminalRuns.length)]!;
   const annualStats = [...annualSamples.entries()]
     .sort(([ageA], [ageB]) => ageA - ageB)
     .map(([age, sample]) => {
-      const sortedNetWorth = [...sample.netWorth].sort((a, b) => a - b);
+      const sortedNetWorth = sample.netWorth.sort((a, b) => a - b);
+      const sampleCount = sortedNetWorth.length;
       return {
         age,
         netWorth: {
@@ -195,22 +207,21 @@ export function runMonteCarlo(
           p50: percentile(sortedNetWorth, 0.5),
           p90: percentile(sortedNetWorth, 0.9),
         },
-        shortfallRate: sample.cumulativeShortfallRuns / sample.sampleCount,
-        sampleCount: sample.sampleCount,
+        shortfallRate: sample.cumulativeShortfallRuns / sampleCount,
+        sampleCount,
       };
     });
+  const representativeResult = injectedResults?.[median.run] ?? simulateRun(median.run);
   return {
-    successRate: successCount / results.length,
+    successRate: successCount / terminalRuns.length,
     percentileNetWorth: {
       p10: percentile(finals, 0.1),
       p50: percentile(finals, 0.5),
       p90: percentile(finals, 0.9),
     },
     annualStats,
-    sampleFailureAge: results.find((item) => !item.result.summary.success)?.result.summary.failureAge ?? null,
-    representativeResult: withdrawalPlan
-      ? { ...median.result, withdrawalPlan } // the SAME planning metadata, attached once
-      : median.result,
+    sampleFailureAge: sampleFailureAge ?? null,
+    representativeResult: withdrawalPlan ? { ...representativeResult, withdrawalPlan } : representativeResult,
     representativeRun: median.run + 1,
     ...(withdrawalPlan ? { withdrawalPlan } : {}),
   };

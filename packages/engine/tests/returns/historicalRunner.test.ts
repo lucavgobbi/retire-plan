@@ -88,9 +88,18 @@ describe("runHistorical — rolling-window ensemble", () => {
     plan.profile.currentAge = 45;
     plan.profile.endAge = 45; // 1-year horizon over 5 covered years → 1900..1904 → 5 windows
     const summary = runHistorical(plan, historicalScenario(1900), observations.slice(0, 5), tables, fn);
-    expect(summary.percentileNetWorth).toEqual({ p10: 100, p50: 300, p90: 400 }); // nearest-rank: floor(0.9·4)=3 → 400
+    expect(summary.percentileNetWorth).toEqual({ p10: 100, p50: 300, p90: 500 }); // nearest-rank: ceil(0.9·5)-1=4 → 500
     expect(summary.successRate).toBe(4 / 5);
     expect(summary.sampleFailureAge).toBe(80);
+  });
+
+  it("two distinct windows report distinct p10 and p90", () => {
+    const plan = makePlan();
+    plan.profile.currentAge = 45;
+    plan.profile.endAge = 45;
+    const { fn } = stubSimulate((startYear) => ({ success: true, finalNetWorth: startYear === 1900 ? 100 : 900 }));
+    const summary = runHistorical(plan, historicalScenario(1900), observations.slice(0, 2), tables, fn);
+    expect(summary.percentileNetWorth).toEqual({ p10: 100, p50: 100, p90: 900 });
   });
 
   it("representative run is an actual median window with its calendar-year provenance", () => {

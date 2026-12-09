@@ -110,6 +110,24 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
     expect(out.representativeResult.summary.finalNetWorth).toBe(500_000);
   });
 
+  it("nearest-rank percentiles separate 1, 2 and 3 distinct terminal values", () => {
+    const run = (finals: number[]) => {
+      let call = 0;
+      const fn: SimulateFn = () => ({
+        years: [],
+        summary: { success: true, finalNetWorth: finals[call++]! },
+      });
+      return runMonteCarlo(makePlan(), mcScenario(finals.length), stubTables(), fn);
+    };
+    expect(run([7]).percentileNetWorth).toEqual({ p10: 7, p50: 7, p90: 7 });
+    const two = run([200, 100]);
+    expect(two.percentileNetWorth).toEqual({ p10: 100, p50: 100, p90: 200 });
+    expect(two.representativeRun).toBe(2);
+    const three = run([300, 100, 200]);
+    expect(three.percentileNetWorth).toEqual({ p10: 100, p50: 200, p90: 300 });
+    expect(three.representativeRun).toBe(3);
+  });
+
   it("an all-success portfolio yields successRate 1 and sampleFailureAge null", () => {
     const { fn } = stubSimulate([true], 77);
     const out = runMonteCarlo(makePlan(), mcScenario(4), stubTables(), fn);
@@ -160,9 +178,9 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
     };
     const out = runMonteCarlo(plan, mcScenario(4), stubTables(), fn);
     expect(out.annualStats).toEqual([
-      { age: 60, netWorth: { p10: 10, p50: 20, p90: 30 }, shortfallRate: 0.25, sampleCount: 4 },
-      { age: 61, netWorth: { p10: 8, p50: 15, p90: 25 }, shortfallRate: 0.5, sampleCount: 4 },
-      { age: 62, netWorth: { p10: 5, p50: 10, p90: 20 }, shortfallRate: 0.75, sampleCount: 4 },
+      { age: 60, netWorth: { p10: 10, p50: 20, p90: 40 }, shortfallRate: 0.25, sampleCount: 4 },
+      { age: 61, netWorth: { p10: 8, p50: 15, p90: 35 }, shortfallRate: 0.5, sampleCount: 4 },
+      { age: 62, netWorth: { p10: 5, p50: 10, p90: 30 }, shortfallRate: 0.75, sampleCount: 4 },
     ]);
     expect(out.annualStats!.every((item) => item.shortfallRate >= 0 && item.shortfallRate <= 1)).toBe(true);
     expect(out.annualStats!.map((item) => item.shortfallRate)).toEqual([0.25, 0.5, 0.75]);
