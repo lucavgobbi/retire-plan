@@ -190,7 +190,10 @@ inspection and copying.
 An unreadable saved row opens a recovery screen. Restore an available backup,
 download the untouched raw data, or start with the sample plan after making a
 backup. Storage failures can be handled with an explicitly selected session-only
-workspace. Clearing the browser's site data removes local plans and backups.
+workspace. A row written by a newer RetirePlan is never replaced by this version: the
+screen says so and offers only the raw download and session-only use. Failed recovery
+attempts leave existing backups untouched. Clearing the browser's site data removes
+local plans and backups.
 
 ## Checks and current scope
 

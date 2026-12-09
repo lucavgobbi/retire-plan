@@ -4,6 +4,7 @@ import { createRowBackedStorageProvider, startFresh, WorkspaceConflictError } fr
 import { createMemoryRowDb } from "./memory";
 import { buildPlanFile, parsePlanFile } from "./exportImport";
 import { makeSampleWorkspace } from "../data/samplePlan";
+import { SCHEMA_VERSION } from "./schema";
 
 const TICKS = [
   "2026-01-01T00:00:00.000Z",
@@ -333,5 +334,45 @@ describe("cross-tab revisions", () => {
     await tabB.save(ws("Other tab"));
     await expect(tabA.save(ws("Recovered"))).rejects.toBeInstanceOf(WorkspaceConflictError);
     expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 5 });
+  });
+});
+
+describe("recovering a row written by a newer RetirePlan", () => {
+  const newerRow = { singleton: "singleton", schemaVersion: SCHEMA_VERSION + 1, revision: 7, workspace: ws("Newer") };
+
+  it("reports the newer version at load and keeps the row in place", async () => {
+    const { provider, rowDb } = buildHarness({ seedWorkspaceRow: newerRow });
+    expect(await provider.load()).toEqual({ kind: "recoverable", offered: null, newerVersion: SCHEMA_VERSION + 1 });
+    expect(await rowDb.getWorkspaceRow()).toBe(newerRow);
+  });
+
+  it("repeated failed recovery neither evicts nor duplicates the valid backups", async () => {
+    const backups = [TICKS[0]!, TICKS[1]!, TICKS[2]!].map((createdAt, i) => ({
+      createdAt,
+      workspace: ws(`Backup ${i + 1}`, `backup-${i + 1}`),
+    }));
+    const { provider, rowDb } = buildHarness({ seedWorkspaceRow: newerRow, seedBackupRows: backups, now: nowAt(3) });
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await expect(startFresh(provider, ws("Replacement"))).rejects.toThrow(/newer RetirePlan/);
+    }
+
+    const retained = await rowDb.getBackupRows();
+    expect(retained.map((row) => (row.workspace as Workspace).meta?.name)).toEqual([
+      "Backup 1",
+      "Backup 2",
+      "Backup 3",
+    ]);
+    expect((await provider.restore())?.meta?.name).toBe("Backup 3");
+    expect(await rowDb.getWorkspaceRow()).toBe(newerRow);
+  });
+
+  it("records the source schema version on new backups and restores them with it", async () => {
+    const { provider, rowDb } = buildHarness({ now: nowAt(0) });
+    await provider.save(ws("Current"));
+    await provider.snapshot("test");
+    const [backup] = await rowDb.getBackupRows();
+    expect(backup?.schemaVersion).toBe(SCHEMA_VERSION);
+    expect((await provider.restore())?.meta?.name).toBe("Current");
   });
 });
