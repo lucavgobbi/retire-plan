@@ -172,6 +172,12 @@ Applied changes autosave after 800 ms to IndexedDB database `retire-plan` (layou
 version 1). The live workspace and up to three recovery backups use separate
 object stores. The save indicator reports success or errors. There is no cloud
 sync; export a JSON backup to move or retain a workspace outside this browser.
+
+The saved plan carries a revision that each save increments. If the same plan is
+open in two tabs and another tab saves or imports first, a tab holding an older
+revision does not overwrite it: its save is refused, the indicator says the plan
+changed in another tab, and its edits stay in that tab only. Export a JSON copy from
+Settings, then use **Reload tab** to continue from the saved plan.
 The persisted metadata timestamp updates on save; metadata shown in an open
 session retains its loaded timestamp until the workspace is reopened.
 

@@ -9,7 +9,13 @@
 //     migrations (migrations.ts) need no DB bump.
 //
 // The IDBFactory is INJECTABLE so tests substitute fake-indexeddb directly.
-import { createRowBackedStorageProvider, type RowDb, type StorageProvider } from "./core";
+import {
+  createRowBackedStorageProvider,
+  revisionOfRow,
+  WorkspaceConflictError,
+  type RowDb,
+  type StorageProvider,
+} from "./core";
 
 export const DB_NAME = "retire-plan";
 /** Layout version of the object stores below; bump ONLY for store-shape changes. */
@@ -35,11 +41,22 @@ export function createStorageProvider(
         db.transaction(WORKSPACE_STORE, "readonly").objectStore(WORKSPACE_STORE).get("singleton"),
       );
     },
-    async putWorkspaceRow(row: unknown): Promise<void> {
+    async putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void> {
       const db = await open();
+      // The revision check and the put share one read-write transaction, so no other
+      // tab's write can land between them.
       const tx = db.transaction(WORKSPACE_STORE, "readwrite");
       const committed = transactionToPromise(tx);
-      tx.objectStore(WORKSPACE_STORE).put(row as object, "singleton");
+      const store = tx.objectStore(WORKSPACE_STORE);
+      if (expectedRevision !== undefined) {
+        const storedRevision = revisionOfRow(await requestToPromise(store.get("singleton")));
+        if (storedRevision !== expectedRevision) {
+          tx.abort();
+          await committed.catch(() => undefined);
+          throw new WorkspaceConflictError(expectedRevision, storedRevision);
+        }
+      }
+      store.put(row as object, "singleton");
       await committed;
     },
     async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]> {
@@ -132,5 +149,5 @@ function openDatabase(idbFactory: IDBFactory | undefined): Promise<IDBDatabase> 
 /** Process-wide singleton used by the autosave hook and shell boot. */
 export const storage: StorageProvider = createStorageProvider();
 
-export { createRowBackedStorageProvider, startFresh } from "./core";
+export { createRowBackedStorageProvider, startFresh, WorkspaceConflictError } from "./core";
 export type { LoadResult, LoadOutcome, RecoveryOutcome, StorageProvider, RowDb } from "./core";

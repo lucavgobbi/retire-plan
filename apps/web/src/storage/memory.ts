@@ -1,7 +1,13 @@
 // Lane B (Task 3). In-memory StorageProvider for unit tests and storybook-less
 // demos. Same semantics as the IndexedDB provider (built on the shared core) —
 // persistence tests exercise the recovery ladder here with zero dependencies.
-import { createRowBackedStorageProvider, type RowDb, type StorageProvider } from "./core";
+import {
+  createRowBackedStorageProvider,
+  revisionOfRow,
+  WorkspaceConflictError,
+  type RowDb,
+  type StorageProvider,
+} from "./core";
 
 export interface MemoryRowDbOptions {
   /** Seed a raw (possibly corrupt / foreign-version) workspace row before load. */
@@ -24,7 +30,12 @@ export function createMemoryRowDb(options: MemoryRowDbOptions = {}): RowDb {
     async getWorkspaceRow(): Promise<unknown> {
       return workspaceRow;
     },
-    async putWorkspaceRow(row: unknown): Promise<void> {
+    async putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void> {
+      // Check and write with no await in between: atomic for this in-memory backend.
+      const storedRevision = revisionOfRow(workspaceRow);
+      if (expectedRevision !== undefined && storedRevision !== expectedRevision) {
+        throw new WorkspaceConflictError(expectedRevision, storedRevision);
+      }
       workspaceRow = row;
     },
     async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]> {

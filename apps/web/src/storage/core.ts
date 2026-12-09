@@ -19,6 +19,12 @@
 // flows) write through the SAME provider. Every operation here is therefore
 // serialized through one shared chain, and destructive multi-step flows run via
 // runExclusive() so no interleaved save can land between their steps.
+//
+// CROSS-TAB REVISIONS: the workspace row carries a `revision` that every save
+// increments. A provider remembers the revision it last loaded or saved and sends
+// it with each write; the backend compares it with the stored row and writes in the
+// same transaction. A stale tab therefore gets a WorkspaceConflictError instead of
+// silently overwriting another tab's (or an import's) newer row.
 import type { Workspace } from "../domain/types";
 import { normalizeComparisonPreference } from "../domain/comparisonSelection";
 import { createEmptyWorkspace } from "../domain/defaults";
@@ -35,6 +41,31 @@ export interface RecoveryOutcome {
   offered: Workspace | null;
 }
 export type LoadResult = LoadOutcome | RecoveryOutcome;
+
+/**
+ * A save was refused because the stored row changed after this provider last loaded
+ * or saved it (another tab, or an import in another tab). Nothing was written; the
+ * caller's in-memory workspace is untouched and should be exported or reloaded.
+ */
+export class WorkspaceConflictError extends Error {
+  readonly expectedRevision: number;
+  readonly storedRevision: number;
+  constructor(expectedRevision: number, storedRevision: number) {
+    super(
+      "This plan was changed in another RetirePlan tab, so this tab's edits were not saved. " +
+        "Export a copy from Settings, then reload this tab to continue from the saved plan.",
+    );
+    this.name = "WorkspaceConflictError";
+    this.expectedRevision = expectedRevision;
+    this.storedRevision = storedRevision;
+  }
+}
+
+/** Revision of a persisted row. Rows written before revisions existed count as revision 0. */
+export function revisionOfRow(row: unknown): number {
+  const revision = isRecordRow(row) ? row.revision : undefined;
+  return typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 0 ? revision : 0;
+}
 
 export interface StorageProvider {
   load(): Promise<LoadResult>;
@@ -59,7 +90,12 @@ export interface StorageProvider {
 export interface RowDb {
   /** undefined = no row yet (clean). */
   getWorkspaceRow(): Promise<unknown>;
-  putWorkspaceRow(row: unknown): Promise<void>;
+  /**
+   * Replaces the workspace row. When expectedRevision is given, the backend must
+   * compare it with the stored row's revision and write in ONE read-write transaction;
+   * on mismatch it writes nothing and throws WorkspaceConflictError.
+   */
+  putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void>;
   getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]>;
   addBackupRow(createdAt: string, workspace: unknown): Promise<string>;
   deleteBackupRow(key: string): Promise<void>;
@@ -92,6 +128,9 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
     );
     return run;
   };
+
+  /** Revision this provider last loaded or saved; undefined until its first load or save. */
+  let baseRevision: number | undefined;
 
   async function newestValidBackup(): Promise<Workspace | null> {
     const rows = await backend.getBackupRows();
@@ -126,6 +165,7 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
   function loadDirect(): Promise<LoadResult> {
     return (async () => {
       const raw = await backend.getWorkspaceRow();
+      baseRevision = revisionOfRow(raw);
       if (raw === undefined) return { kind: "fresh", workspace: createEmptyWorkspace() } as const;
       const migrated = migrateWorkspaceRow(raw);
       const workspace: unknown = migrated.ok ? migrated.workspace : undefined;
@@ -152,13 +192,21 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
           "Snapshot it and update the app first.",
       );
     }
+    // A provider that has not loaded or saved yet adopts the stored revision; the
+    // compare-and-write below still rejects a row that changes before the write lands.
+    const expectedRevision = (baseRevision ??= revisionOfRow(existing));
     const normalized = normalizeComparisonPreference(w);
     const stamped = normalized.meta ? { ...normalized, meta: { ...normalized.meta, updatedAt: now() } } : normalized;
-    await backend.putWorkspaceRow({
-      singleton: "singleton",
-      schemaVersion: SCHEMA_VERSION,
-      workspace: structuredCloneJson(stamped),
-    });
+    await backend.putWorkspaceRow(
+      {
+        singleton: "singleton",
+        schemaVersion: SCHEMA_VERSION,
+        revision: expectedRevision + 1,
+        workspace: structuredCloneJson(stamped),
+      },
+      expectedRevision,
+    );
+    baseRevision = expectedRevision + 1;
   }
 
   async function snapshotDirect(): Promise<void> {
