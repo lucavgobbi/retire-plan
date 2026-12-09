@@ -23,11 +23,6 @@ export interface CashflowAmount {
 
 const toCents = (amount: number) => Math.round(amount * 100);
 const sum = (flows: FlowSpec[]) => flows.reduce((total, [, , , amount]) => total + toCents(amount), 0);
-const positive = (flows: FlowSpec[]) => flows.filter(([, , , amount]) => amount >= 0);
-const reversals = (flows: FlowSpec[]) =>
-  flows.flatMap(([id, label, kind, amount]): FlowSpec[] =>
-    amount < 0 ? [[`${id}-reversal`, `${label} reversal`, kind, -amount]] : [],
-  );
 const noCapture: NonNullable<YearResult["cashflow"]> = {
   scheduledMortgagePayment: 0,
   openingIdleCash: 0,
@@ -272,23 +267,15 @@ export function aggregateCashflow(
   let employerRrspContribution = 0;
   let shortfallCents = 0;
   let unknownCoverageYears = 0;
-  let categoryOffsetCents = 0;
   let unreconciledSourceCents = 0;
   let unreconciledUseCents = 0;
 
   function add(side: Side, [id, label, kind, amount]: FlowSpec, list?: Map<string, CashflowAmount>) {
     const cents = toCents(amount);
     if (cents === 0 && (!named || !id.startsWith("named:"))) return;
-    const target = cents >= 0 ? side : side === "sources" ? "uses" : "sources";
-    const key = cents >= 0 ? id : `${id}-reversal`;
-    const items = list ?? sides[target];
-    const previous = items.get(key)?.cents ?? 0;
-    items.set(key, {
-      id: key,
-      label: cents >= 0 ? label : `${label} reversal`,
-      kind,
-      cents: previous + Math.abs(cents),
-    });
+    const items = list ?? sides[side];
+    const previous = items.get(id)?.cents ?? 0;
+    items.set(id, { id, label, kind, cents: previous + cents });
   }
 
   const entries = rows.map(({ row, year }) => {
@@ -349,19 +336,7 @@ export function aggregateCashflow(
     const sourceItems = split(recordedSources, items?.sources);
     const billItems = split(recordedBills, items?.bills);
     const uses = split(recordedUses, items?.uses);
-    const sources = [...positive(sourceItems), ...reversals(billItems)];
-    const bills = [...positive(billItems), ...reversals(sourceItems)];
     const shortfall = toCents(row.shortfall);
-    // Categories net opposite-signed items before routing. Named ribbons show
-    // both sides of those offsets, while the period summary retains the net.
-    const categoryOffsets =
-      items && (shortfall === 0 || payroll !== undefined)
-        ? sum(sources) +
-          sum(reversals(uses)) -
-          sum(positive(recordedSources)) -
-          sum(reversals(recordedBills)) -
-          sum(reversals(recordedUses))
-        : 0;
     const valid =
       Number.isSafeInteger(shortfall) &&
       shortfall >= 0 &&
@@ -376,99 +351,95 @@ export function aggregateCashflow(
         ...(items?.employerContributions ?? []),
         ...(items?.directSales ?? []),
         ...(items?.saleDeposits ?? []),
-      ].every(([, , , amount]) => Number.isSafeInteger(toCents(amount))) &&
+      ].every(([, , , amount]) => Number.isSafeInteger(toCents(amount)) && toCents(amount) >= 0) &&
       Object.values(captured).every((amount) => Number.isSafeInteger(toCents(amount)));
     return {
       year,
       capture,
       hasPayroll: payroll !== undefined,
-      sources,
-      bills,
+      sources: sourceItems,
+      bills: billItems,
       uses,
       shortfall,
-      categoryOffsets,
       valid,
       items,
     };
   });
 
-  entries.forEach(
-    ({ year, capture, hasPayroll, sources, bills, uses, shortfall, categoryOffsets, valid, items }, index) => {
-      if (!valid) {
-        unavailableYears += 1;
-        return;
-      }
-      sources.forEach((flow) => add("sources", flow));
-      uses.forEach((flow) => add("uses", flow));
-      const totalBills = sum(bills);
-      shortfallCents += shortfall;
-      categoryOffsetCents += categoryOffsets;
-      bills.forEach((flow) => add("uses", flow, obligations));
-      let coveredBills = totalBills;
-      if (shortfall > 0) {
-        // The annual gap is known. Preserve modeled bill totals in the text breakdown
-        // and display their covered amount as a group so no bill gets a guessed allocation.
-        if (capture && hasPayroll) {
-          coveredBills = Math.max(0, totalBills - shortfall);
-          add("uses", ["covered-bills", "Covered obligations", "expense", coveredBills / 100]);
-        } else {
-          unknownCoverageYears += 1;
-          coveredBills = 0;
-        }
+  entries.forEach(({ year, capture, hasPayroll, sources, bills, uses, shortfall, valid, items }, index) => {
+    if (!valid) {
+      unavailableYears += 1;
+      return;
+    }
+    sources.forEach((flow) => add("sources", flow));
+    uses.forEach((flow) => add("uses", flow));
+    const totalBills = sum(bills);
+    shortfallCents += shortfall;
+    bills.forEach((flow) => add("uses", flow, obligations));
+    let coveredBills = totalBills;
+    if (shortfall > 0) {
+      // The annual gap is known. Preserve modeled bill totals in the text breakdown
+      // and display their covered amount as a group so no bill gets a guessed allocation.
+      if (capture && hasPayroll) {
+        coveredBills = Math.max(0, totalBills - shortfall);
+        add("uses", ["covered-bills", "Covered obligations", "expense", coveredBills / 100]);
       } else {
-        bills.forEach((flow) => add("uses", flow));
+        unknownCoverageYears += 1;
+        coveredBills = 0;
       }
-      if (!hasPayroll) missingPayrollYears += 1;
+    } else {
+      bills.forEach((flow) => add("uses", flow));
+    }
+    if (!hasPayroll) missingPayrollYears += 1;
 
-      if (capture) {
-        assetSaleToNonreg += toCents(capture.assetSaleToNonreg);
-        cashContributionsToIdleCash += toCents(capture.cashContributionsToIdleCash);
-        employerRrspMatch += toCents(capture.employerRrspMatch);
-        employerRrspContribution += toCents(capture.employerRrspContribution ?? 0);
-        items?.matches.forEach((flow) => add("uses", flow, matches));
-        items?.employerContributions.forEach((flow) => add("uses", flow, employerContributions));
-        items?.directSales.forEach((flow) => add("sources", flow, directSales));
-        items?.saleDeposits.forEach((flow) => add("uses", flow, saleDeposits));
-        const previous = entries[index - 1];
-        const next = entries[index + 1];
-        // A carried balance counts only where the neighboring row cannot cancel it.
-        if (
-          !previous?.valid ||
-          previous.year !== year - 1 ||
-          previous.capture?.closingIdleCash !== capture.openingIdleCash
-        ) {
-          add("sources", ["opening-cash", "Idle cash brought forward", "cash", capture.openingIdleCash]);
-        }
-        if (!next?.valid || next.year !== year + 1 || next.capture?.openingIdleCash !== capture.closingIdleCash) {
-          add("uses", ["closing-cash", "Idle cash carried forward", "cash", capture.closingIdleCash]);
-        }
-      } else {
-        legacyYears += 1;
+    if (capture) {
+      assetSaleToNonreg += toCents(capture.assetSaleToNonreg);
+      cashContributionsToIdleCash += toCents(capture.cashContributionsToIdleCash);
+      employerRrspMatch += toCents(capture.employerRrspMatch);
+      employerRrspContribution += toCents(capture.employerRrspContribution ?? 0);
+      items?.matches.forEach((flow) => add("uses", flow, matches));
+      items?.employerContributions.forEach((flow) => add("uses", flow, employerContributions));
+      items?.directSales.forEach((flow) => add("sources", flow, directSales));
+      items?.saleDeposits.forEach((flow) => add("uses", flow, saleDeposits));
+      const previous = entries[index - 1];
+      const next = entries[index + 1];
+      // A carried balance counts only where the neighboring row cannot cancel it.
+      if (
+        !previous?.valid ||
+        previous.year !== year - 1 ||
+        previous.capture?.closingIdleCash !== capture.openingIdleCash
+      ) {
+        add("sources", ["opening-cash", "Idle cash brought forward", "cash", capture.openingIdleCash]);
       }
+      if (!next?.valid || next.year !== year + 1 || next.capture?.openingIdleCash !== capture.closingIdleCash) {
+        add("uses", ["closing-cash", "Idle cash carried forward", "cash", capture.closingIdleCash]);
+      }
+    } else {
+      legacyYears += 1;
+    }
 
-      const difference =
-        sum(sources) -
-        sum(uses) -
-        coveredBills +
-        toCents(capture?.openingIdleCash ?? 0) -
-        toCents(capture?.closingIdleCash ?? 0);
-      if (difference === 0) return;
-      if (capture && inflationAdjusted && difference > 0 && capture.openingIdleCash > 0) {
-        add("uses", ["idle-cash-inflation", "Inflation on idle cash", "adjustment", difference / 100]);
-      } else if (capture && hasPayroll && Math.abs(difference) <= 5) {
-        add(difference > 0 ? "uses" : "sources", [
-          "rounding",
-          "Rounding adjustment",
-          "adjustment",
-          Math.abs(difference) / 100,
-        ]);
-      } else if (difference > 0) {
-        unreconciledSourceCents += difference;
-      } else {
-        unreconciledUseCents -= difference;
-      }
-    },
-  );
+    const difference =
+      sum(sources) -
+      sum(uses) -
+      coveredBills +
+      toCents(capture?.openingIdleCash ?? 0) -
+      toCents(capture?.closingIdleCash ?? 0);
+    if (difference === 0) return;
+    if (capture && inflationAdjusted && difference > 0 && capture.openingIdleCash > 0) {
+      add("uses", ["idle-cash-inflation", "Inflation on idle cash", "adjustment", difference / 100]);
+    } else if (capture && hasPayroll && Math.abs(difference) <= 5) {
+      add(difference > 0 ? "uses" : "sources", [
+        "rounding",
+        "Rounding adjustment",
+        "adjustment",
+        Math.abs(difference) / 100,
+      ]);
+    } else if (difference > 0) {
+      unreconciledSourceCents += difference;
+    } else {
+      unreconciledUseCents -= difference;
+    }
+  });
 
   const sources = [...sides.sources.values()];
   const uses = [...sides.uses.values()];
@@ -517,7 +488,6 @@ export function aggregateCashflow(
     named,
     namedUnavailable: showAccounts && !named,
     hasNamedGaps: allItems.some(({ id }) => id.startsWith("named-gap:")),
-    categoryOffsetCents,
     matches: matchItems,
     employerContributions: employerContributionItems,
     directSales: directSaleItems,

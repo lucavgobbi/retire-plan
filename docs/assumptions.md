@@ -401,5 +401,6 @@ Absent (or `"manual"`) means the configured `withdrawalOrder` runs exactly as be
 ## Plan limits
 
 - **Projection horizon:** the projection end age may be at most 120 (`MAX_END_AGE` in the engine). The profile form, JSON import and engine validation all reject larger values, so one mistyped age cannot allocate an unbounded return series.
+- **Non-negative amounts:** income and expense amounts must be ≥ 0 and growth rates ≥ -100%; validation rejects negative values, so the cashflow view has no reversal or offset handling (a saved run containing a negative flow is shown as unavailable for that year).
 - **One mortgage:** a plan may contain at most one mortgage; the simulator models a single mortgage, so import rejects plans with more.
 - **Unique IDs:** imported plan entries must have unique IDs within each section (accounts, assets, debts, incomes, expenses), and scenarios must have unique IDs, so edits and removals cannot affect several rows.

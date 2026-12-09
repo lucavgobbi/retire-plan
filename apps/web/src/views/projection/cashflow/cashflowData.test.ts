@@ -354,6 +354,17 @@ describe("aggregateCashflow", () => {
     expect(data.obligations).toMatchObject([{ id: "expenses", cents: 3_000 }]);
   });
 
+  it("treats a saved run containing a negative flow as unavailable for that year", () => {
+    const plan = planAt();
+    plan.expenses.push({ id: "bill", annualAmount: 30, startAge: 45, inflationRate: 0 });
+    const { years } = runDeterministic(plan, scenario);
+    const bad = years.map((row) => ({ ...row, expenses: -30 }));
+    const data = aggregateCashflow(bad, 1981, year(2026));
+    expect(data.unavailableYears).toBe(1);
+    expect(data.sources).toEqual([]);
+    expect(data.uses).toEqual([]);
+  });
+
   it.each(["montecarlo", "historical"] as const)("can reconcile a coherent %s representative result", (simMode) => {
     const plan = planAt();
     plan.accounts.push({ id: "tfsa", type: "tfsa", balance: 1_000, assetMix: { equity: 1, bond: 0, cash: 0 } });
