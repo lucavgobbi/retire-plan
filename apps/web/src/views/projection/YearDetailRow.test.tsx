@@ -208,6 +208,29 @@ describe("YearDetailRow legacy RRIF results", () => {
     expect(notices).toContain("Cash remaining at year end");
   });
 
+  it("shows the unpaid portion of scheduled mortgage payments in the net worth breakdown", () => {
+    const year = baseYear();
+    year.mortgageBreakdown = {
+      id: "mortgage",
+      openingBalance: 10_000,
+      scheduledPayment: 1_200,
+      unpaidPayment: 700,
+      prepayment: 0,
+      closingBalance: 9_500,
+    };
+    render(
+      <table>
+        <tbody>
+          <YearDetailRow age={65} year={year} expanded groupExpanded colSpan={10} />
+        </tbody>
+      </table>,
+    );
+    const breakdown = within(screen.getByRole("region", { name: "Net worth breakdown" }));
+    expect(breakdown.getByText("Unpaid mortgage payments added to balance").nextElementSibling?.textContent).toBe(
+      "$700.00",
+    );
+  });
+
   it("explains mortgage payoff, shortfall, negative amortization and depleted accounts", () => {
     const year = baseYear();
     year.savings.mortgage = 3_000;

@@ -110,12 +110,15 @@ describe("employment bonus rate (engine)", () => {
     const basePlan: Plan = {
       ...salaryPlan(),
       profile: { birthYear: 1981, currentAge: 65, province: "ON", endAge: 70 },
-      incomes: [{ id: "salary", kind: "employment", annualAmount: 5_000, startAge: 65, endAge: 70, raiseRate: 0 }],
+      incomes: [
+        { id: "salary", kind: "employment", annualAmount: 5_000, startAge: 65, endAge: 70, raiseRate: 0 },
+        { id: "oas", kind: "oas", annualAmount: 8_000, startAge: 65, raiseRate: 0 },
+      ],
       expenses: [{ id: "living", annualAmount: 0, startAge: 65, inflationRate: 0 }],
     };
     const bonusPlan: Plan = {
       ...basePlan,
-      incomes: [{ ...basePlan.incomes[0]!, bonusRate: 0.1 }],
+      incomes: [{ ...basePlan.incomes[0]!, bonusRate: 0.1 }, basePlan.incomes[1]!],
     };
     const base = yearOf(basePlan, 65);
     const bonus = yearOf(bonusPlan, 65);

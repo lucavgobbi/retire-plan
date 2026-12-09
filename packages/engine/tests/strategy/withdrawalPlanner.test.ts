@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import tablesJson from "../../data/tax/ca-2026.json";
-import { loadTables, type TaxYearTables } from "../../src/tax/tables";
+import { applyIndexation, loadTables, type TaxYearTables } from "../../src/tax/tables";
 import { buildDeterministicReturns } from "../../src/returns/deterministic";
-import { runMonteCarlo, type SimulateFn } from "../../src/returns/montecarlo";
+import { generateMonteCarloRun, runMonteCarlo, type SimulateFn } from "../../src/returns/montecarlo";
 import { runHistorical } from "../../src/returns/historical";
+import { seededRandom } from "../../src/returns/seededRandom";
 import { simulate as realSimulate } from "../../src/simulate";
+import { planWithdrawalPolicy } from "../../src/strategy/withdrawalPlanner";
 import { makePlan } from "../fixtures";
 import type { PlannedWithdrawals, Plan, Scenario, SimulationResult } from "../../src/types";
 
@@ -64,8 +66,14 @@ function suppressionPlan(policy: Plan["savingsPolicy"]): Plan {
   return p;
 }
 
-function simulateRun(plan: Plan, s: Scenario): SimulationResult {
-  return realSimulate(plan, s, buildDeterministicReturns(ZERO, plan.profile.currentAge, plan.profile.endAge), tables);
+function simulateRun(plan: Plan, s: Scenario, planned?: PlannedWithdrawals): SimulationResult {
+  return realSimulate(
+    plan,
+    s,
+    buildDeterministicReturns(ZERO, plan.profile.currentAge, plan.profile.endAge),
+    tables,
+    planned,
+  );
 }
 
 /** Delegates to the real stepper while recording every planned-arg pass-through. */
@@ -105,11 +113,11 @@ describe("tax-minimizing withdrawal strategy — real efficacy", () => {
       const y = optimized.years.find((yy) => yy.age === w.age)!;
       expect(y.plannedRrspDraw).toBe(w.netRrspDraw);
     }
-    // Smoothing property: every planned year's taxable income lands on the same target.
+    // Projected taxable income rises as the selected threshold is indexed.
     const taxables = new Set(
       meta.plannedWithdrawals.map((w) => optimized.years.find((yy) => yy.age === w.age)!.taxableIncome),
     );
-    expect(taxables.size).toBe(1);
+    expect(taxables.size).toBeGreaterThan(1);
     // Years without a planned draw do not carry the field.
     for (const y of optimized.years) {
       if (!plannedAges.includes(y.age)) expect(y.plannedRrspDraw).toBeUndefined();
@@ -126,12 +134,13 @@ describe("tax-minimizing withdrawal strategy — real efficacy", () => {
       { id: "tfsa-s", priority: 2, target: "tfsa", perYearCap: 7_000 },
     ]);
     const manual = simulateRun(plan, { ...scenario(), withdrawalStrategy: "manual" });
-    const optimized = simulateRun(plan, { ...scenario(), withdrawalStrategy: "tax-minimizing" });
-    const meta = optimized.withdrawalPlan!;
-    expect(meta.status).toBe("optimized");
-    const plannedAges = new Set(meta.plannedWithdrawals.map((w) => w.age));
-    const sample = optimized.years.find((y) => plannedAges.has(y.age) && y.shortfall === 0)!;
-    const sampleManual = manual.years.find((y) => y.age === sample.age)!;
+    const optimized = simulateRun(plan, scenario({ withdrawalStrategy: "tax-minimizing" }), {
+      strategy: "tax-minimizing",
+      fillTarget: "federal-bracket-1",
+      byAge: [],
+    });
+    const sample = optimized.years[0]!;
+    const sampleManual = manual.years[0]!;
     // Circular re-deposit prevented: the same cash must not flow RRSP -> out -> RRSP.
     expect(sample.plannedRrspDraw!).toBeGreaterThan(0);
     expect(sample.contributions.rrsp).toBe(0);
@@ -145,11 +154,12 @@ describe("tax-minimizing withdrawal strategy — real efficacy", () => {
       { id: "match-s", priority: 1, target: "rrsp-match", matchRate: 0.5 },
       { id: "tfsa-s", priority: 2, target: "tfsa", perYearCap: 7_000 },
     ]);
-    const optimized = simulateRun(plan, { ...scenario(), withdrawalStrategy: "tax-minimizing" });
-    const meta = optimized.withdrawalPlan!;
-    expect(meta.status).toBe("optimized");
-    const plannedAges = new Set(meta.plannedWithdrawals.map((w) => w.age));
-    const sample = optimized.years.find((y) => plannedAges.has(y.age) && y.shortfall === 0)!;
+    const optimized = simulateRun(plan, scenario({ withdrawalStrategy: "tax-minimizing" }), {
+      strategy: "tax-minimizing",
+      fillTarget: "federal-bracket-1",
+      byAge: [],
+    });
+    const sample = optimized.years[0]!;
     expect(sample.plannedRrspDraw!).toBeGreaterThan(0);
     expect(sample.contributions.rrsp).toBe(9_000);
     expect(sample.cashflow?.employerRrspMatch).toBe(3_000);
@@ -172,6 +182,44 @@ describe("tax-minimizing withdrawal strategy — real efficacy", () => {
 });
 
 describe("planning happens once and is replayed without lookahead", () => {
+  it("fills the selected indexed target in deterministic planning and representative replays", () => {
+    const plan = smoothingPlan(40_000);
+    const settings = scenario({ withdrawalStrategy: "tax-minimizing" });
+    const { planned } = planWithdrawalPolicy(plan, settings, tables);
+    expect(planned?.fillTarget).toBe("federal-bpa");
+
+    const deterministic = simulateRun(plan, settings);
+    const monteCarlo = runMonteCarlo(
+      plan,
+      {
+        ...settings,
+        simMode: "montecarlo",
+        mcConfig: { runs: 2, stdDev: ZERO, seed: 42 },
+      },
+      tables,
+    ).representativeResult;
+    const historical = runHistorical(
+      plan,
+      {
+        ...settings,
+        simMode: "historical",
+        historicalConfig: { startYear: 1980 },
+      },
+      undefined,
+      tables,
+    ).representativeResult;
+
+    for (const result of [deterministic, monteCarlo, historical]) {
+      const firstYears = result.years.slice(0, 3);
+      for (const year of firstYears) {
+        const indexed = applyIndexation(tables, plan.profile.birthYear + year.age - tables.year);
+        expect(year.plannedRrspDraw).toBeGreaterThan(0);
+        expect(year.taxableIncome).toBeCloseTo(indexed.federal.basicPersonalAmount, 2);
+      }
+      expect(firstYears[2]!.taxableIncome).toBeGreaterThan(firstYears[0]!.taxableIncome);
+    }
+  });
+
   it("montecarlo: every path receives the SAME policy object (planning never repeated per path)", () => {
     const plan = smoothingPlan(40_000);
     const scenarioMc: Scenario = {
@@ -229,5 +277,64 @@ describe("planning happens once and is replayed without lookahead", () => {
     const runArgs = plannedArgs;
     expect(runArgs.every((a) => a !== undefined && a === runArgs[0])).toBe(true);
     expect(summary.withdrawalPlan).toBeDefined();
+  });
+});
+
+describe("Monte Carlo equivalence with retained seeded paths", () => {
+  it.each([
+    { label: "mixed outcomes", stdDev: { ...ZERO, equity: 0.6 } },
+    { label: "tied terminal values", stdDev: ZERO },
+  ])("matches the full retained-path result for $label", ({ stdDev }) => {
+    const plan = smoothingPlan(40_000);
+    const { currentAge, endAge } = plan.profile;
+    const runs = 12;
+    const seed = 0xffff_fffc;
+    const config = scenario({
+      simMode: "montecarlo",
+      withdrawalStrategy: "tax-minimizing",
+      mcConfig: { runs, stdDev, seed },
+    });
+    const { planned, metadata } = planWithdrawalPolicy(plan, config, tables);
+    expect(planned).not.toBeNull();
+
+    const results = Array.from({ length: runs }, (_, run) => {
+      const returns = generateMonteCarloRun(seededRandom(seed + run), ZERO, stdDev, currentAge, endAge);
+      return { run, result: realSimulate(plan, config, returns, tables, planned!) };
+    });
+    const sorted = [...results].sort((a, b) => a.result.summary.finalNetWorth - b.result.summary.finalNetWorth);
+    const percentileIndex = (p: number) => Math.min(runs - 1, Math.max(0, Math.ceil(p * runs) - 1));
+    const median = sorted[percentileIndex(0.5)]!;
+    const percentiles = (values: number[]) => {
+      const ordered = values.sort((a, b) => a - b);
+      return {
+        p10: ordered[percentileIndex(0.1)],
+        p50: ordered[percentileIndex(0.5)],
+        p90: ordered[percentileIndex(0.9)],
+      };
+    };
+    const failures = results.filter(({ result }) => !result.summary.success);
+    if (stdDev.equity > 0) {
+      expect(failures.length).toBeGreaterThan(0);
+      expect(failures.length).toBeLessThan(runs);
+    } else {
+      expect(new Set(results.map(({ result }) => result.summary.finalNetWorth)).size).toBe(1);
+    }
+
+    expect(runMonteCarlo(plan, config, tables)).toStrictEqual({
+      successRate: (runs - failures.length) / runs,
+      percentileNetWorth: percentiles(results.map(({ result }) => result.summary.finalNetWorth)),
+      annualStats: results[0]!.result.years.map(({ age }, yearIndex) => ({
+        age,
+        netWorth: percentiles(results.map(({ result }) => result.years[yearIndex]!.netWorth)),
+        shortfallRate:
+          results.filter(({ result }) => result.years.slice(0, yearIndex + 1).some((year) => year.shortfall > 0))
+            .length / runs,
+        sampleCount: runs,
+      })),
+      sampleFailureAge: failures[0]?.result.summary.failureAge ?? null,
+      representativeRun: median.run + 1,
+      representativeResult: { ...median.result, withdrawalPlan: metadata },
+      withdrawalPlan: metadata,
+    });
   });
 });

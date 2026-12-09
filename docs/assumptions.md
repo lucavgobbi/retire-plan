@@ -210,11 +210,21 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
 - **RRIF minimum's own tax:** the year's obligation prices the mandatory RRIF minimum's
   marginal tax in, so a year funded only by the minimum lands in the funding branch it
   really belongs to (its tax is never silently swallowed by a surplus clamp).
-- **Deficit gross-up:** RRSP draws are iterated to a self-consistent gross amount
-  (draw = need + its own marginal tax); the residual after convergence is either drawn,
-  taken from the next account in the withdrawal order, or recorded as shortfall.
-- **Final mortgage year:** annual mortgage cash is capped at (opening balance +
-  interest) — a partial final year does not bill payments that were never due.
+- **Deficit gross-up:** RRSP and non-registered draws share one solver. It finds the
+  smallest whole-cent gross draw whose proceeds, after that draw's own incremental tax,
+  cover the remaining need. If the whole balance cannot cover it, the balance is drawn
+  and the residual is taken from the next account in the withdrawal order or recorded as
+  shortfall. A fully funded year therefore never reports a cent-level shortfall; the
+  last cent can overshoot the need by less than a cent of proceeds, which is not
+  tracked.
+- **Mortgage funding:** scheduled installments are capped at opening balance plus
+  scheduled interest in the payoff year. After payroll costs and any configured
+  employment deposits, available income, cash and withdrawals cover income tax,
+  then mortgage installments, then living expenses. Unpaid installments count
+  toward the annual shortfall and are added back to the mortgage balance at year
+  end. Interest for the current year follows the scheduled amortization. The next
+  year's interest starts from the higher balance, including the unpaid amount.
+  Year detail shows both scheduled installments and the unpaid portion.
 - **Savings overflow:** contributions that cannot land continue to the next
   savings-policy step. The default sweep uses a non-registered account when available
   and otherwise retains the surplus as idle cash. Savings steps accept whole
@@ -261,8 +271,10 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
   including earlier gains and mandatory or proactive RRSP draws. Losses offset current
   year gains only. TFSA withdrawals are tax-free.
 - **Mortgage-prepay step:** prepayments are capped at the debt remaining after scheduled
-  payments. The step is terminal in the savings policy; leftover surplus is kept as
-  uninvested projection cash. `untilAge` is inclusive: a step remains active at its
+  payments. The step is terminal in the savings policy: the first applicable
+  prepayment ends the walk, so a later prepayment or investment step never sees the
+  same debt again, and leftover surplus is kept as uninvested projection cash. A
+  prepayment skipped because there is no mortgage balance is not terminal. `untilAge` is inclusive: a step remains active at its
   specified age and stops in later years.
 - **Investment return floor:** account market values cannot fall below zero. Returns at
   or below -100% wipe out the affected holdings; larger losses do not create negative
@@ -277,10 +289,14 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
   matching the existing home-sale convention. V1 does not model principal-residence
   exemption, asset-specific cost base, depreciation/recapture, or capital-loss carryovers;
   asset-sale losses do not reduce taxable income.
-- **Realized gains count as GIS income:** prior-year realized capital gains feed
+- **Realized gains count as GIS income:** prior-year taxable capital gains feed
   the GIS income test (with the employment exemption unchanged) — GIS for tax
   year N is computed from tax year N-1 income, matching the existing
-  prior-year-withdrawals sequencing.
+  prior-year-withdrawals sequencing. The amount is the same one used for income
+  tax: asset-sale gains and non-registered withdrawal gains are combined, losses
+  from withdrawals offset gains in the same year, the net floors at zero, and 50% is
+  included. A sale whose proceeds go straight to idle cash therefore reduces the
+  next year's GIS like any other realized gain.
 
 ## Cash accounts
 
@@ -326,17 +342,16 @@ series, including its cash-class rate, is applied only to invested accounts.
 ## Benefit receipt toggles (`Scenario.benefits`)
 
 `Scenario.benefits = { cpp, oas, gis }` (all booleans) — **absent means every
-configured benefit is received (legacy behavior; results are byte-identical to the
-pre-flags engine)**. The flags only GATE income streams the user actually configured:
+configured benefit is enabled**. The flags only GATE income streams the user actually configured:
 no entitlement income is ever invented. `cpp: false` / `oas: false` zero the
 corresponding configured streams (they are not reclassified as other income).
 
 **GIS requires OAS (primary source, canada.ca — "Guaranteed Income Supplement"
 page, page dated 2026-10-28, consulted 2026-11-13):** GIS "is available to Old Age
 Security (OAS) pensioners with low income" and "To qualify for the GIS, you must also
-qualify for OAS." Therefore `benefits.oas: false` forces GIS off in the engine even
-when `gis: true` (a UI-level explanation/redirect is expected there; the engine gate
-is unconditional).
+qualify for OAS." The projection calculates GIS from age 65 onward when GIS is
+enabled and the plan pays positive gross OAS that year. During an OAS deferral,
+or in any year with no OAS payment, projected GIS is zero.
 
 **OAS recovery tax self-zeroes when OAS is off (canada.ca — "Old Age Security
 recovery tax" page, consulted 2026-11-13):** the recovery tax is 15% of income over
@@ -352,11 +367,10 @@ Absent (or `"manual"`) means the configured `withdrawalOrder` runs exactly as be
 
 - **Planning happens once per run** from deterministic known assumptions (the
   scenario's own return assumptions — never Monte Carlo noise, never future paths).
-  The chosen policy is a fixed execution RULE (`PlannedWithdrawals.fillTargetTaxable`,
-  a base-table federal taxable-income target re-resolved per year from the indexed
-  year tables) that every path — deterministic, Monte Carlo, historical — replays
-  with current-year information only. **No per-path lookahead**; the metadata is a
-  planning-time comparison, not a pathwise guarantee.
+  The chosen policy stores a target identifier. Every deterministic, Monte Carlo,
+  and historical path calculates the dollar target from that projection year's
+  indexed tax tables and uses current-year information to calculate the draw.
+  The comparison metadata describes the deterministic planning run.
 - **Candidate grid (bounded, reproducible, evaluated by full simulates):** proactive
   RRSP draws above the mandatory RRIF minimum fill the year's taxable income to one
   of — 0 (defer), federal basic personal amount, first federal bracket top, second
@@ -383,3 +397,9 @@ Absent (or `"manual"`) means the configured `withdrawalOrder` runs exactly as be
   withdrawals. TFSA, non-registered, cash and mortgage steps continue on their schedules.
 - Planned draws are taxed like any RRSP withdrawal and count as GIS income the
   following year via the standard prior-year withdrawal channel.
+
+## Plan limits
+
+- **Projection horizon:** the projection end age may be at most 120 (`MAX_END_AGE` in the engine). The profile form, JSON import and engine validation all reject larger values, so one mistyped age cannot allocate an unbounded return series.
+- **One mortgage:** a plan may contain at most one mortgage; the simulator models a single mortgage, so import rejects plans with more.
+- **Unique IDs:** imported plan entries must have unique IDs within each section (accounts, assets, debts, incomes, expenses), and scenarios must have unique IDs, so edits and removals cannot affect several rows.
