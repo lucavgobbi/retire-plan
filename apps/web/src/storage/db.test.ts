@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { createStorageProvider } from "./db";
 import { WorkspaceConflictError } from "./core";
@@ -70,6 +70,53 @@ describe("IndexedDB-backed provider", () => {
     expect(count).toBe(3);
     expect(db.objectStoreNames.contains("workspace")).toBe(true);
     db.close();
+  });
+
+  describe("open retries after a failed attempt", () => {
+    /** An IDBOpenDBRequest stand-in that fires one event on the next microtask. */
+    function scriptedRequest(event: "error" | "blocked", result?: unknown) {
+      const request: Record<string, unknown> = { result };
+      queueMicrotask(() => (request[`on${event}`] as (() => void) | undefined)?.());
+      return request;
+    }
+
+    it("retries on the same provider after the first open fails", async () => {
+      const real = new IDBFactory();
+      let attempts = 0;
+      const flaky = {
+        open: (name: string, version: number) => {
+          attempts += 1;
+          return attempts === 1 ? scriptedRequest("error") : real.open(name, version);
+        },
+      } as unknown as IDBFactory;
+      const provider = createStorageProvider(flaky);
+
+      await expect(provider.load()).rejects.toThrow(/IndexedDB open failed/);
+      expect(await provider.load()).toMatchObject({ kind: "fresh" });
+      expect(attempts).toBe(2);
+    });
+
+    it("closes a connection that arrives after a blocked attempt was abandoned, then retries", async () => {
+      const real = new IDBFactory();
+      const late = { close: vi.fn() };
+      let attempts = 0;
+      let blockedRequest: Record<string, unknown> | undefined;
+      const blocking = {
+        open: (name: string, version: number) => {
+          attempts += 1;
+          if (attempts > 1) return real.open(name, version);
+          blockedRequest = scriptedRequest("blocked", late);
+          return blockedRequest;
+        },
+      } as unknown as IDBFactory;
+      const provider = createStorageProvider(blocking);
+
+      await expect(provider.load()).rejects.toThrow(/blocked by another open RetirePlan tab/);
+      // The other tab closes; the queued request now succeeds and must not be left open.
+      (blockedRequest!.onsuccess as () => void)();
+      expect(late.close).toHaveBeenCalledTimes(1);
+      expect(await provider.load()).toMatchObject({ kind: "fresh" });
+    });
   });
 
   describe("two tabs sharing one database", () => {

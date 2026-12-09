@@ -29,8 +29,17 @@ export function createStorageProvider(
 ): StorageProvider {
   let dbPromise: Promise<IDBDatabase> | null = null;
 
+  // Only a successful or still-pending open is cached. A failed attempt (blocked,
+  // errored or throwing open) is forgotten so the next operation, such as the
+  // recovery screen's "start with the sample plan", retries in this session.
   const open = (): Promise<IDBDatabase> => {
-    dbPromise ??= openDatabase(idbFactory);
+    if (dbPromise === null) {
+      const attempt = openDatabase(idbFactory);
+      dbPromise = attempt;
+      attempt.catch(() => {
+        if (dbPromise === attempt) dbPromise = null;
+      });
+    }
     return dbPromise;
   };
 
@@ -129,6 +138,9 @@ function openDatabase(idbFactory: IDBFactory | undefined): Promise<IDBDatabase> 
       reject(new Error(`IndexedDB open failed: ${error instanceof Error ? error.message : String(error)}`));
       return;
     }
+    // A blocked attempt is rejected now, but its request stays queued and may still succeed
+    // once the other tab closes. Such a late connection is closed, not leaked.
+    let abandoned = false;
     request.onupgradeneeded = () => {
       const db = request.result;
       // BOTH stores in the first upgrade — backup retention must never require a
@@ -140,9 +152,18 @@ function openDatabase(idbFactory: IDBFactory | undefined): Promise<IDBDatabase> 
         db.createObjectStore(BACKUP_STORE, { keyPath: "key", autoIncrement: true });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      if (abandoned) {
+        request.result.close();
+        return;
+      }
+      resolve(request.result);
+    };
     request.onerror = () => reject(new Error(`IndexedDB open failed: ${request.error?.message ?? "unknown error"}`));
-    request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open RetirePlan tab."));
+    request.onblocked = () => {
+      abandoned = true;
+      reject(new Error("IndexedDB upgrade is blocked by another open RetirePlan tab."));
+    };
   });
 }
 
