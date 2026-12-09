@@ -249,7 +249,7 @@ export function readIncomeDraft(
   const startAge = requiredInteger(draft.startAge, "Start age", errors, 1);
   const endAtRetirement = draft.kind === "employment" && draft.endAtRetirement;
   const endAge = endAtRetirement ? undefined : optionalInteger(draft.endAge, "End age", errors, 1);
-  const raiseRate = requiredNumber(draft.raiseRate, "Annual raise (%)", errors) / 100;
+  const raiseRate = requiredNumber(draft.raiseRate, "Annual raise (%)", errors, -100) / 100;
   // Bonus (employment only, fraction of the raised base): blank = intentional
   // unset, so the patch always carries the key — an explicit `bonusRate: undefined`
   // makes the plan/updateItem merge ({ ...stored, ...patch }) actually REMOVE a

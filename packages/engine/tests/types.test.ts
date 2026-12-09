@@ -110,4 +110,28 @@ describe("validatePlan", () => {
     plan.profile.endAge = MAX_END_AGE + 1;
     expect(validatePlan(plan).some((e) => e.includes("endAge") && e.includes(String(MAX_END_AGE)))).toBe(true);
   });
+
+  it("rejects negative income and expense amounts", () => {
+    const plan = makePlan();
+    plan.expenses.push({ id: "bad-expense", annualAmount: -1, startAge: 50, inflationRate: 0 });
+    plan.incomes.push({ id: "bad-income", kind: "other", annualAmount: -1, startAge: 50, raiseRate: 0 });
+    const errors = validatePlan(plan);
+    expect(errors.some((e) => e.includes('Expense "bad-expense" annualAmount'))).toBe(true);
+    expect(errors.some((e) => e.includes('Income "bad-income" annualAmount'))).toBe(true);
+  });
+
+  it("allows growth rates down to -100% and rejects anything below", () => {
+    const plan = makePlan();
+    plan.expenses.push({ id: "e", annualAmount: 1, startAge: 50, inflationRate: -1 });
+    plan.incomes.push({ id: "i", kind: "other", annualAmount: 1, startAge: 50, raiseRate: -1 });
+    plan.assets.push({ id: "a", kind: "other", value: 1, appreciationRate: -1 });
+    expect(validatePlan(plan)).toEqual([]);
+    plan.expenses[plan.expenses.length - 1]!.inflationRate = -1.01;
+    plan.incomes[plan.incomes.length - 1]!.raiseRate = -1.01;
+    plan.assets[plan.assets.length - 1]!.appreciationRate = -1.01;
+    const errors = validatePlan(plan);
+    expect(errors.some((e) => e.includes("inflationRate"))).toBe(true);
+    expect(errors.some((e) => e.includes("raiseRate"))).toBe(true);
+    expect(errors.some((e) => e.includes("appreciationRate"))).toBe(true);
+  });
 });
