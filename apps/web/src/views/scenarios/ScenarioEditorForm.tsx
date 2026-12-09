@@ -8,7 +8,7 @@ import type {
   ScenarioDelta,
   WithdrawalStrategy,
 } from "../../domain/types";
-import { NumberTextInput } from "../../components/NumberTextInput";
+import { NumberTextInput, parseNumericText } from "../../components/NumberTextInput";
 import { FormSection } from "../../components/FormSection";
 import { deepEqual } from "../../domain/deepEqual";
 import { PayrollOptions } from "../../components/PayrollOptions";
@@ -180,11 +180,11 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
 
   const validate = (draftState: EditorDraft): string[] => {
     const validationErrors: string[] = [];
-    const age = Number(draftState.retirementAge);
+    const age = parseNumericText(draftState.retirementAge);
     if (!Number.isFinite(age) || age <= 0) validationErrors.push("Retirement age must be a positive number.");
     else if (!Number.isInteger(age)) validationErrors.push("Retirement age must be a whole number of years.");
     for (const label of ["equity", "bond", "cash"] as const) {
-      if (!Number.isFinite(Number(draftState[label])))
+      if (!Number.isFinite(parseNumericText(draftState[label])))
         validationErrors.push(`Return assumption (capital ${label}) must be a number.`);
     }
     if (
@@ -195,8 +195,8 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
       validationErrors.push("Choose each investment withdrawal account exactly once.");
     if (!draftState.name.trim()) validationErrors.push("Name the scenario.");
     if (draftState.simMode === "montecarlo") {
-      const runs = Number(draftState.runs);
-      const seed = Number(draftState.seed);
+      const runs = parseNumericText(draftState.runs);
+      const seed = parseNumericText(draftState.seed);
       if (!Number.isInteger(runs) || runs < 1 || runs > 10_000)
         validationErrors.push("Monte Carlo runs must be a whole number from 1 to 10,000.");
       if (!Number.isInteger(seed) || seed < 0 || seed > 0xffff_ffff)
@@ -206,13 +206,13 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
         ["bond", draftState.bondSd],
         ["cash", draftState.cashSd],
       ] as const) {
-        const deviation = Number(value);
+        const deviation = parseNumericText(value);
         if (!Number.isFinite(deviation) || deviation < 0 || deviation > 100)
           validationErrors.push(`${label} standard deviation must be from 0% to 100%.`);
       }
     }
     if (draftState.simMode === "historical") {
-      const startYear = Number(draftState.historicalStartYear);
+      const startYear = parseNumericText(draftState.historicalStartYear);
       if (!Number.isInteger(startYear) || startYear < HISTORICAL_FIRST_YEAR || startYear > latestWindowStart) {
         validationErrors.push(
           `Historical start year must be from ${HISTORICAL_FIRST_YEAR} through ${latestWindowStart}, the latest full window for this plan.`,
@@ -246,22 +246,22 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
     const overrides: Overrides = {
       // Each override key is independent. Edits to one area (or a reset of the
       // age) must not snapshot values that the delta was inheriting.
-      ...(next.retirementAgeOverridden ? { retirementAge: Number(next.retirementAge) } : {}),
+      ...(next.retirementAgeOverridden ? { retirementAge: parseNumericText(next.retirementAge) } : {}),
       ...(next.returnAssumptionsOverridden
         ? {
             returnAssumptions: {
               equity:
                 next.equity === fmtPercentInput(source.returnAssumptions.equity)
                   ? source.returnAssumptions.equity
-                  : Number(next.equity) / 100,
+                  : parseNumericText(next.equity) / 100,
               bond:
                 next.bond === fmtPercentInput(source.returnAssumptions.bond)
                   ? source.returnAssumptions.bond
-                  : Number(next.bond) / 100,
+                  : parseNumericText(next.bond) / 100,
               cash:
                 next.cash === fmtPercentInput(source.returnAssumptions.cash)
                   ? source.returnAssumptions.cash
-                  : Number(next.cash) / 100,
+                  : parseNumericText(next.cash) / 100,
             },
           }
         : {}),
@@ -282,12 +282,12 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
       ...(next.simMode === "montecarlo"
         ? {
             mcConfig: {
-              runs: Number(next.runs),
-              seed: Number(next.seed),
+              runs: parseNumericText(next.runs),
+              seed: parseNumericText(next.seed),
               stdDev: {
-                equity: Number(next.equitySd) / 100,
-                bond: Number(next.bondSd) / 100,
-                cash: Number(next.cashSd) / 100,
+                equity: parseNumericText(next.equitySd) / 100,
+                bond: parseNumericText(next.bondSd) / 100,
+                cash: parseNumericText(next.cashSd) / 100,
               },
             },
           }
@@ -295,7 +295,7 @@ export function ScenarioEditorForm({ delta, onDone }: { delta: ScenarioDelta | n
           ? { mcConfig: structuredClone(lastApplied.current.mcConfig) }
           : {}),
       ...(next.simMode === "historical"
-        ? { historicalConfig: { startYear: Number(next.historicalStartYear) } }
+        ? { historicalConfig: { startYear: parseNumericText(next.historicalStartYear) } }
         : lastApplied.current?.simMode === next.simMode && lastApplied.current.historicalConfig
           ? { historicalConfig: structuredClone(lastApplied.current.historicalConfig) }
           : {}),

@@ -12,6 +12,17 @@ export function formatGroupedNumber(value: string): string {
   return `${negative ? "-" : ""}${grouped}${fraction}`;
 }
 
+/**
+ * Strict grammar for a finished numeric draft: plain decimals or explicit
+ * scientific notation. `Number()` alone also accepts "0x10", "0b11" and
+ * "Infinity"; use this instead when parsing form drafts. Empty or malformed
+ * text yields NaN.
+ */
+export function parseNumericText(raw: string): number {
+  const text = raw.trim();
+  return /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text) ? Number(text) : NaN;
+}
+
 /** Plain numeric grammar for a draft once formatting (commas, spaces, "$") is removed. */
 const NUMERIC_DRAFT = /^-?\d*\.?\d*$/;
 
