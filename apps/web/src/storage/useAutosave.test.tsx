@@ -242,6 +242,32 @@ describe("useAutosave page lifecycle", () => {
     expect(await backend.getWorkspaceRow()).toMatchObject({ workspace: { meta: { name: "Last valid" } } });
   });
 
+  it("does not ask before unloading a freshly loaded tab that has no edits", () => {
+    const provider = createRowBackedStorageProvider(createMemoryRowDb());
+    const hook = renderHook(() => useAutosave(ws("Just loaded"), { storage: provider, delayMs: 60_000 }));
+    const guarded = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(guarded);
+    });
+    expect(guarded.defaultPrevented).toBe(false);
+    hook.unmount();
+  });
+
+  it("asks before unloading a first edit that has not been saved yet", () => {
+    const provider = createRowBackedStorageProvider(createMemoryRowDb());
+    const hook = renderHook(
+      ({ value }: { value: Workspace }) => useAutosave(value, { storage: provider, delayMs: 60_000 }),
+      { initialProps: { value: ws("Just loaded") } },
+    );
+    act(() => hook.rerender({ value: ws("First edit") }));
+    const guarded = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(guarded);
+    });
+    expect(guarded.defaultPrevented).toBe(true);
+    hook.unmount();
+  });
+
   it("asks before unloading until the latest workspace is confirmed, and not after", async () => {
     const { hook } = await editWithDebounceStillPending(ws("Confirmed"), ws("Unconfirmed"));
     const guarded = new Event("beforeunload", { cancelable: true });
