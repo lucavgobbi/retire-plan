@@ -142,7 +142,8 @@ export function requiredNumber(raw: string, label: string, errors: string[], min
     errors.push(`${label} is required.`);
     return 0;
   }
-  const value = Number(raw);
+  // Plain decimals or explicit scientific notation only: Number() alone also accepts "0x10" and "Infinity".
+  const value = /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(raw.trim()) ? Number(raw) : NaN;
   if (!Number.isFinite(value)) {
     errors.push(`${label} must be a finite number.`);
     return 0;

@@ -12,6 +12,13 @@ export function formatGroupedNumber(value: string): string {
   return `${negative ? "-" : ""}${grouped}${fraction}`;
 }
 
+/** Plain numeric grammar for a draft once formatting (commas, spaces, "$") is removed. */
+const NUMERIC_DRAFT = /^-?\d*\.?\d*$/;
+
+function stripFormatting(value: string): string {
+  return value.replace(/[,\s$]/g, "");
+}
+
 function cleanNumericDraft(value: string): string {
   const source = value.replace(/,/g, "");
   // Keep a typed/pasted sign even where it is not allowed. The owning field's
@@ -66,7 +73,8 @@ export function NumberTextInput({
   const input = useRef<HTMLInputElement>(null);
   const pendingCaret = useRef<number | null>(null);
   const [focused, setFocused] = useState(false);
-  const display = group ? formatGroupedNumber(value) : value;
+  // A malformed draft (e.g. a pasted "1e5" or "1.2.3") is shown as typed so its error is visible.
+  const display = group && NUMERIC_DRAFT.test(value) ? formatGroupedNumber(value) : value;
   useLayoutEffect(() => {
     if (focused && pendingCaret.current !== null && input.current) {
       const position = caretForSemanticLength(display, pendingCaret.current);
@@ -93,6 +101,16 @@ export function NumberTextInput({
       onChange={(event) => {
         const element = event.currentTarget;
         const caret = semanticLength(element.value, element.selectionStart ?? element.value.length);
+        const inputType = (event.nativeEvent as InputEvent).inputType;
+        const formatted = stripFormatting(element.value);
+        if (!NUMERIC_DRAFT.test(formatted) && inputType !== undefined) {
+          // A keystroke that would make the draft malformed is ignored. Pasted or
+          // dropped text is kept verbatim so the field reports it instead of silently
+          // turning "1e5" into 15 or "1.2.3" into 1.23.
+          if (inputType === "insertText") return;
+          onChange(element.value);
+          return;
+        }
         const clean = cleanNumericDraft(element.value);
         pendingCaret.current = caret;
         onChange(keepInvalidDraft && element.value.trim() !== "" && clean === "" ? element.value : clean);
