@@ -85,6 +85,19 @@ function triggerDownload(text: string, fileName: string, dom: DomHelpers): strin
 
 // --- import reading + preview ---------------------------------------------------
 
+/** Largest import file accepted (supported exports are far smaller); checked before any read. */
+export const MAX_IMPORT_FILE_BYTES = 5 * 1024 * 1024;
+/** Most validation messages shown for one rejected import. */
+export const MAX_IMPORT_ERRORS = 25;
+
+export function capImportErrors(errors: string[]): string[] {
+  if (errors.length <= MAX_IMPORT_ERRORS) return errors;
+  return [
+    ...errors.slice(0, MAX_IMPORT_ERRORS),
+    `…and ${errors.length - MAX_IMPORT_ERRORS} more problems not shown. Fix these first and import again.`,
+  ];
+}
+
 /**
  * Reads a chosen File as text. `readText` is injected in tests (jsdom implements
  * FileReader, but a stub keeps failure-order tests deterministic); default
@@ -160,7 +173,6 @@ export function previewPlanFile(
 
 export interface ImportCandidate {
   fileName: string;
-  sourceText: string;
   preview: ImportPreview;
   workspace: Workspace;
 }
@@ -198,25 +210,31 @@ export function useExportImport(options: { storage?: StorageProvider } = {}): Ex
       setErrors(null);
       setRejectedSourceText(null);
       try {
+        if (file.size > MAX_IMPORT_FILE_BYTES) {
+          setErrors([
+            `"${file.name}" is ${(file.size / (1024 * 1024)).toFixed(1)} MB, larger than the ${MAX_IMPORT_FILE_BYTES / (1024 * 1024)} MB import limit. Nothing was changed.`,
+          ]);
+          setCandidate(null);
+          return;
+        }
         const sourceText = await readImportFile(file, readText);
         const parsed = parseImportText(sourceText);
         if (!parsed.ok) {
           setRejectedSourceText(sourceText);
-          setErrors(parsed.errors); // NO backup, NO state change on failure
+          setErrors(capImportErrors(parsed.errors)); // NO backup, NO state change on failure
           setCandidate(null);
           return;
         }
         const currentWorkspace = withCurrentAge(parsed.workspace, calendarYear);
         const currentErrors = validateWorkspace(currentWorkspace);
         if (currentErrors.length > 0) {
-          setErrors(currentErrors);
+          setErrors(capImportErrors(currentErrors));
           setRejectedSourceText(sourceText);
           setCandidate(null);
           return;
         }
         setCandidate({
           fileName: file.name,
-          sourceText,
           preview: {
             ...previewPlanFile(parsed.planFile, { fileName: file.name, importedFrom: parsed.migratedFrom }),
             profile: `age ${currentWorkspace.plan.profile.currentAge} → ${currentWorkspace.plan.profile.endAge} (ON)`,
