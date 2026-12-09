@@ -14,8 +14,9 @@ import {
   type WithdrawalPlanMetadata,
   type YearResult,
 } from "./types";
-import { planWithdrawalPolicy } from "./strategy/withdrawalPlanner";
-import { federalTax, taxableIncome, type IncomeForTax } from "./tax/federal";
+import { solveTaxableWithdrawal } from "./accounts/taxableWithdrawal";
+import { planWithdrawalPolicy, resolveWithdrawalFillTarget } from "./strategy/withdrawalPlanner";
+import { federalTax, taxableCapitalGain, taxableIncome, type IncomeForTax } from "./tax/federal";
 import { ontarioTax } from "./tax/ontario";
 import { annualPayroll } from "./tax/payroll";
 import { oasClawback } from "./tax/oasClawback";
@@ -157,8 +158,8 @@ function taxOf(
  *     eligible at projection start (it already includes the 2026 limit).
  *  6. account growth on post-flow balances, each account at its own asset mix;
  *  7. final tax including RRSP withdrawals; marginalRate recorded numerically;
- *  8. shortfall = unfunded need; expenses absorb it — successive years stay runnable
- *     (Review Focus #3): never NaN, never negative balances.
+ *  8. shortfall = unfunded need after prioritizing tax, then mortgage, then living
+ *     expenses. Unpaid installments stay owed in the mortgage balance.
  *
  * Employer-funded RRSP amounts are direct deposits and taxable employment
  * benefits offset by a deduction. Configured personal deposits use net wages and also earn a deduction.
@@ -266,7 +267,7 @@ export function simulate(
   // Aggregate non-reg basis (ACB), plan Task 14 — tracked in aggregate because
   // Withdrawals are proportional by balance, so the aggregate basis ratio applies to every draw.
   let nonregBook = plan.accounts.reduce((sum, a) => sum + (a.type === "nonreg" ? (a.bookValue ?? a.balance) : 0), 0);
-  let prevNonregGains = 0; // prior year's realized gains count as GIS income (with the taper)
+  let prevTaxableGains = 0; // prior year's taxable capital gains (sales + non-reg draws) count as GIS income
 
   let failureAge: number | undefined;
   let worstShortfallAge: number | undefined;
@@ -286,6 +287,10 @@ export function simulate(
     const projectedYear = plan.profile.birthYear + age;
     const yearOffset = Math.max(0, projectedYear - tables.year);
     const yearTables = applyIndexation(tables, yearOffset);
+    const fillTargetTaxable =
+      policy?.fillTarget === undefined
+        ? (policy?.fillTargetTaxable ?? 0)
+        : resolveWithdrawalFillTarget(policy.fillTarget, yearTables);
     const r = returnByAge.get(age) ?? { age, equity: 0, bond: 0, cash: 0 };
     const events: string[] = [];
     const warnings: string[] = [];
@@ -331,9 +336,7 @@ export function simulate(
 
     // ---- 2. Income (streams grow at their own raiseRate; CG streams are event-driven)
     // Benefit flags (absent = all received, legacy) only GATE the user's configured
-    // streams — no entitlement income is ever invented. GIS additionally requires OAS
-    // (canada.ca GIS: "available to Old Age Security pensioners", "To qualify for the
-    // GIS, you must also qualify for OAS"), so oas:false forces GIS off.
+    // streams. GIS additionally requires positive gross OAS income in the current year.
     const benefits = scenario.benefits ?? { cpp: true, oas: true, gis: true };
     const isActive = (s: { startAge: number; endAge?: number }) =>
       age >= s.startAge && (s.endAge === undefined || age <= s.endAge);
@@ -554,25 +557,25 @@ export function simulate(
         personal,
       );
       const gis =
-        age >= 65 && benefits.gis && benefits.oas
+        age >= 65 && benefits.gis && oas > 0
           ? gisAnnual(
               age,
               {
                 cpp,
                 rrspRrifWithdrawals: prevWithdrawals.rrsp,
                 employmentIncome: employment - netPayrollCost,
-                otherTaxableIncome: otherPlan + Math.max(0, prevNonregGains) + prevCashInterest,
+                otherTaxableIncome: otherPlan + prevTaxableGains + prevCashInterest,
                 tfsaWithdrawals: prevWithdrawals.tfsa,
               },
               yearTables,
             )
           : 0;
       const plannedRrspDraw =
-        policy && policy.fillTargetTaxable > 0
+        fillTargetTaxable > 0
           ? roundCent(
               Math.min(
                 Math.max(0, rrspAtStart - rrifDue),
-                Math.max(0, policy.fillTargetTaxable - taxableIncome(incomeAfterWithdrawals(rrifDue, 0))),
+                Math.max(0, fillTargetTaxable - taxableIncome(incomeAfterWithdrawals(rrifDue, 0))),
               ),
             )
           : 0;
@@ -682,6 +685,7 @@ export function simulate(
     const legacyMatch = roundCent(allocation?.employerMatch ?? 0);
     const employerMatch = roundCent(employmentMatch + legacyMatch);
     let mortgagePrepay = 0;
+    let unpaidMortgage = 0;
     let shortfall = 0;
     let finalTax = taxWithDue;
     let nonregGains = 0;
@@ -708,49 +712,31 @@ export function simulate(
         const available = Math.max(0, sumType(accounts, type) - (withdrawals[type] ?? 0));
         if (available === 0) continue;
         const taxBeforeDraw = finalTax.total;
-        if (type === "rrsp") {
-          // The tax baseline includes mandatory and proactive RRSP draws and
-          // any gains already realized earlier in the withdrawal order.
-          const taxAfterDraw = (draw: number) =>
-            taxForYear(incomeAfterWithdrawals(withdrawals.rrsp + draw, nonregGains));
-          let draw = Math.min(available, need);
-          for (let iter = 0; iter < 24; iter++) {
-            const extra = taxAfterDraw(draw).total - taxBeforeDraw;
-            const next = Math.min(available, Math.max(0, need + extra));
-            if (Math.abs(next - draw) < 0.005) {
-              draw = next;
-              break;
-            }
-            draw = next;
-          }
-          finalTax = taxAfterDraw(draw);
-          withdrawals.rrsp += draw;
-          need -= draw - (finalTax.total - taxBeforeDraw);
-        } else if (type === "nonreg") {
+        if (type === "rrsp" || type === "nonreg") {
+          // Both taxable branches price the draw against the running liability
+          // (mandatory/proactive RRSP draws and gains realized earlier in the order).
           const gainOnDraw = (draw: number) =>
-            draw >= available ? available - nonregBook : draw * (1 - nonregBook / available);
+            type === "nonreg" ? (draw >= available ? available - nonregBook : draw * (1 - nonregBook / available)) : 0;
           const taxAfterDraw = (draw: number) =>
-            taxForYear(incomeAfterWithdrawals(withdrawals.rrsp, nonregGains + gainOnDraw(draw)));
-          const netProceeds = (draw: number) => draw - (taxAfterDraw(draw).total - taxBeforeDraw);
-          let draw = available;
-          if (netProceeds(available) > need) {
-            // Net proceeds increase with the gross draw. A capital loss can
-            // make them rise faster than the draw by reducing tax on prior gains.
-            let low = 0;
-            let high = available;
-            for (let iter = 0; iter < 64 && high - low > 0.000001; iter++) {
-              const middle = low + (high - low) / 2;
-              if (netProceeds(middle) >= need) high = middle;
-              else low = middle;
-            }
-            draw = high;
-          }
+            taxForYear(
+              incomeAfterWithdrawals(withdrawals.rrsp + (type === "rrsp" ? draw : 0), nonregGains + gainOnDraw(draw)),
+            );
+          const { draw, netProceeds } = solveTaxableWithdrawal({
+            need,
+            available,
+            taxBefore: taxBeforeDraw,
+            taxAfter: (gross) => taxAfterDraw(gross).total,
+          });
           finalTax = taxAfterDraw(draw);
-          const realizedGain = gainOnDraw(draw);
-          nonregGains += realizedGain;
-          nonregBook = Math.max(0, nonregBook - (draw - realizedGain));
-          withdrawals.nonreg += draw;
-          need -= draw - (finalTax.total - taxBeforeDraw);
+          if (type === "rrsp") {
+            withdrawals.rrsp += draw;
+          } else {
+            const realizedGain = gainOnDraw(draw);
+            nonregGains += realizedGain;
+            nonregBook = Math.max(0, nonregBook - (draw - realizedGain));
+            withdrawals.nonreg += draw;
+          }
+          need -= netProceeds;
         } else {
           // TFSA and named-cash draws: neither carries tax in v1 (cash principal is
           // never taxed; cash interest was already taxed at the year's opening).
@@ -760,7 +746,9 @@ export function simulate(
         }
       }
       shortfall = Math.max(0, roundCent(need));
-      // Expenses absorb the shortfall: the household simply cannot fund the rest.
+      // After tax, fund the mortgage before living expenses. Negative expenses
+      // are cash inflows already reflected in the obligation.
+      unpaidMortgage = Math.min(mortgageCash, Math.max(0, need - Math.max(0, expenses)));
     }
     // Book contributions at par (ACB grows with every fresh dollar that lands in non-reg).
     nonregBook += contributions.nonreg;
@@ -817,9 +805,10 @@ export function simulate(
       else otherAssetValue += asset.value;
     }
 
-    // Debt: month loop paydown, then voluntary prepay (local state only — the plan is never mutated).
-    const debtEnd = Math.max(0, mres.endBalance - mortgagePrepay);
+    // Restore unpaid installments at year-end so they accrue interest from the next year.
+    const debtEnd = Math.max(0, mres.endBalance + unpaidMortgage - mortgagePrepay);
     debtBalance = debtEnd;
+    const reportedUnpaidMortgage = roundCent(unpaidMortgage);
 
     // ---- Rooms roll to next year (Task 9 contract: room passed already net of contributions)
     tfsaRoom = roundCent(
@@ -926,6 +915,7 @@ export function simulate(
               openingBalance: roundCent(mortgageStart),
               closingBalance: roundCent(debtEnd),
               scheduledPayment: roundCent(mortgageCash),
+              ...(reportedUnpaidMortgage > 0 ? { unpaidPayment: reportedUnpaidMortgage } : {}),
               prepayment: roundCent(mortgagePrepay),
             },
           }
@@ -979,7 +969,7 @@ export function simulate(
     }
     years.push(year);
     prevWithdrawals = { tfsa: year.withdrawals.tfsa, rrsp: year.withdrawals.rrsp, nonreg: year.withdrawals.nonreg };
-    prevNonregGains = nonregGains;
+    prevTaxableGains = taxableCapitalGain(capitalGains + nonregGains);
     prevCashInterest = cashInterest;
   }
 

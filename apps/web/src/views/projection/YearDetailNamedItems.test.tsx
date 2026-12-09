@@ -147,6 +147,7 @@ describe("expanded year account and item details", () => {
     plan.incomes = [
       { id: "first", name: "GIS", kind: "other", startAge: 71, annualAmount: 100, raiseRate: 0 },
       { id: "second", name: "GIS (Other income 1)", kind: "other", startAge: 71, annualAmount: 200, raiseRate: 0 },
+      { id: "oas", kind: "oas", startAge: 71, annualAmount: 8_000, raiseRate: 0 },
     ];
     const year = simulate(plan, scenario, buildDeterministicReturns(noGrowth, 71, 72)).years[0]!;
     expect(year.income.gis).toBeGreaterThan(0);

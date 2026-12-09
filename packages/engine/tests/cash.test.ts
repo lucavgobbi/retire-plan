@@ -222,6 +222,7 @@ describe("cash accounts — GIS treatment", () => {
     const plan = cashPlan((p) => {
       p.profile.currentAge = 65;
       p.profile.endAge = 66;
+      p.incomes.push({ id: "oas", kind: "oas", annualAmount: 8_000, startAge: 65, raiseRate: 0 });
     });
     const out = simulate(plan, detScenario(), detReturns(65, 66));
     const y2 = out.years[1]!;

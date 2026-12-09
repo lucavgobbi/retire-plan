@@ -251,11 +251,15 @@ export interface YearResult {
     id: string;
     openingBalance: number;
     closingBalance: number;
+    /** Total installments due, including any unpaid amount. */
     scheduledPayment: number;
+    /** Portion of scheduled installments added back to debt and included in shortfall. */
+    unpaidPayment?: number;
     prepayment: number;
   };
   /** Cash routing details captured by the stepper; absent in older stored runs. */
   cashflow?: {
+    /** Total installments due before applying the annual funding shortfall. */
     scheduledMortgagePayment: number;
     /** Floating cash outside named accounts, before this year's sales and at year-end. */
     openingIdleCash: number;
@@ -292,20 +296,19 @@ export interface YearResult {
   warnings: string[];
 }
 
-/** Per-age proactive RRSP draws planned by the tax-minimizing strategy (net draws above the mandatory RRIF minimum). */
-export interface PlannedWithdrawals {
+export type WithdrawalFillTarget =
+  "none" | "federal-bpa" | "federal-bracket-1" | "federal-bracket-2" | "clawback-threshold";
+
+/** Fixed execution rule for proactive RRSP draws above the mandatory RRIF minimum. */
+export type PlannedWithdrawals = {
   strategy: "tax-minimizing";
-  /**
-   * Execution RULE (fixed per run, applied pathwise with current-year state only —
-   * no lookahead): proactively draw the RRSP above the mandatory RRIF minimum until
-   * the year's taxable income reaches the resolved target. Target resolvers, from the
-   * planner's candidate grid: 0 = defer (minimum/deficit draws only), a positive
-   * number = federal bracket top for the year (indexed by the year tables).
-   */
-  fillTargetTaxable: number;
   /** Planning-time deterministic schedule; the rule reproduces it on the known assumptions. */
   byAge: { age: number; netRrspDraw: number }[];
-}
+} & (
+  | { fillTarget: WithdrawalFillTarget; fillTargetTaxable?: never }
+  /** Explicit, fixed-dollar target supplied by a caller. */
+  | { fillTargetTaxable: number; fillTarget?: never }
+);
 
 /**
  * Planning-time comparison metadata for the tax-minimizing strategy. All figures come

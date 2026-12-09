@@ -33,6 +33,11 @@ export interface IncomeForTax {
 }
 
 const CAPITAL_GAINS_INCLUSION = 0.5; // ITA s.38: half of taxable capital gains are taxable.
+
+/** Taxable amount of a year's net realized gain: losses offset gains in-year and floor at zero. */
+export function taxableCapitalGain(netRealizedGain: number): number {
+  return Math.max(0, netRealizedGain) * CAPITAL_GAINS_INCLUSION;
+}
 const AGE_CREDIT_ELIGIBILITY = 65;
 
 interface RateBracket {
@@ -56,7 +61,7 @@ export function taxableIncome(income: IncomeForTax): number {
     income.employmentIncome +
     income.otherTaxableIncome +
     income.rrspWithdrawals +
-    Math.max(0, income.capitalGains) * CAPITAL_GAINS_INCLUSION -
+    taxableCapitalGain(income.capitalGains) -
     (income.enhancedCppDeduction ?? 0) -
     (income.employmentRrspDeduction ?? 0)
   );

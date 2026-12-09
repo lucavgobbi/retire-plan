@@ -354,6 +354,12 @@ function NetWorthDetails({ year }: { year: YearResult }) {
             <dd>{fmtMoneyDetail(mortgage.openingBalance)}</dd>
             <dt>Mortgage scheduled payments</dt>
             <dd>{fmtMoneyDetail(mortgage.scheduledPayment)}</dd>
+            {mortgage.unpaidPayment !== undefined && (
+              <>
+                <dt>Unpaid mortgage payments added to balance</dt>
+                <dd>{fmtMoneyDetail(mortgage.unpaidPayment)}</dd>
+              </>
+            )}
             <dt>Mortgage prepayment</dt>
             <dd>{fmtMoneyDetail(mortgage.prepayment)}</dd>
             <dt>Mortgage closing balance</dt>
