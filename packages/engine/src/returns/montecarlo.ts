@@ -12,6 +12,7 @@ import { simulate as realSimulate } from "../simulate";
 import { planWithdrawalPolicy } from "../strategy/withdrawalPlanner";
 import tablesJson from "../../data/tax/ca-2026.json";
 import { loadTables } from "../tax/tables";
+import { MAX_END_AGE } from "../types";
 import { nearestRankIndex } from "./nearestRank";
 
 /** Box–Muller: two uniform draws -> one standard-normal draw. */
@@ -112,6 +113,10 @@ export function runMonteCarlo(
   tables: TaxYearTables = loadTables(tablesJson),
   simulate: SimulateFn = realSimulate,
 ): MonteCarloSummary {
+  // Bound the return series before any path is generated, as buildDeterministicReturns does.
+  if (!Number.isSafeInteger(plan.profile.endAge) || plan.profile.endAge > MAX_END_AGE) {
+    throw new Error(`runMonteCarlo: profile.endAge must be a whole number of at most ${MAX_END_AGE}.`);
+  }
   const cfg = scenario.mcConfig;
   if (!cfg) {
     throw new Error("runMonteCarlo: scenario.mcConfig (runs, stdDev, seed) must be set.");

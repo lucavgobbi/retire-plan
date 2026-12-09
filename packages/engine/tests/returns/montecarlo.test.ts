@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TaxYearTables } from "../../src/tax/tables";
 import { generateMonteCarloRun, runMonteCarlo, type SimulateFn } from "../../src/returns/montecarlo";
 import { seededRandom } from "../../src/returns/seededRandom";
-import type { ReturnSeries, Scenario, SimulationResult } from "../../src/types";
+import { MAX_END_AGE, type ReturnSeries, type Scenario, type SimulationResult } from "../../src/types";
 import { makePlan } from "../fixtures";
 
 const assumptions: Scenario["returnAssumptions"] = { equity: 0.06, bond: 0.03, cash: 0.02 };
@@ -224,5 +224,21 @@ describe("runMonteCarlo — aggregation over an injected (stub) simulate", () =>
         fn,
       ),
     ).toThrow(/stdDev/);
+  });
+
+  it("rejects an end age above MAX_END_AGE before generating any return series", () => {
+    const plan = makePlan();
+    plan.profile.endAge = MAX_END_AGE + 1;
+    const { fn, series } = stubSimulate([true]);
+    expect(() => runMonteCarlo(plan, mcScenario(3), stubTables(), fn)).toThrow(/endAge/);
+    expect(series).toHaveLength(0);
+  });
+
+  it("accepts an end age of exactly MAX_END_AGE", () => {
+    const plan = makePlan();
+    plan.profile.endAge = MAX_END_AGE;
+    const { fn, series } = stubSimulate([true]);
+    runMonteCarlo(plan, mcScenario(1), stubTables(), fn);
+    expect(series[0]!.years.at(-1)!.age).toBe(MAX_END_AGE);
   });
 });
