@@ -24,7 +24,15 @@ function yearRange(start: number, end: number) {
   return start === end ? String(start) : `${start}–${end}`;
 }
 
-export function CompareTable({ comparison, birthYear }: { comparison: Comparison; birthYear: number }) {
+export function CompareTable({
+  comparison,
+  birthYear,
+  todaysDollars = false,
+}: {
+  comparison: Comparison;
+  birthYear: number;
+  todaysDollars?: boolean;
+}) {
   const { columns, start, end, retirementStart, differentHorizons } = comparison;
   const baseline = columns[0]!;
   const money: [string, "retirementIncome" | "retirementWithdrawals" | "lifetimeTax" | "finalNetWorth"][] = [
@@ -151,7 +159,7 @@ export function CompareTable({ comparison, birthYear }: { comparison: Comparison
       <p className="hint">
         {start === undefined || end === undefined
           ? "These paths have no shared projection years."
-          : `Shared household projection years ${yearRange(start, end)} (CAD, nominal dollars).`}
+          : `Shared household projection years ${yearRange(start, end)} (CAD, ${todaysDollars ? "today’s" : "nominal"} dollars).`}
         {end !== undefined && retirementStart !== undefined
           ? ` Retirement averages use ${yearRange(retirementStart, end)}, when every selected scenario has reached retirement age.`
           : " Retirement averages are unavailable without a shared retirement period."}

@@ -299,6 +299,15 @@ describe("structural schema checks", () => {
       /projectionSankeyRange/,
     );
     expect(validateWorkspace({ ...workspace, projectionSankeyShowAccounts: false })).toEqual([]);
+    expect(validateWorkspace({ ...workspace, projectionTodaysDollars: true, projectionInflationRate: 0.02 })).toEqual(
+      [],
+    );
+    expect(validateWorkspace({ ...workspace, projectionTodaysDollars: "yes" }).join(" ")).toMatch(
+      /projectionTodaysDollars/,
+    );
+    expect(validateWorkspace({ ...workspace, projectionInflationRate: 2 }).join(" ")).toMatch(
+      /projectionInflationRate/,
+    );
     expect(validateWorkspace({ ...workspace, projectionSankeyShowAccounts: "true" }).join(" ")).toMatch(
       /projectionSankeyShowAccounts/,
     );

@@ -75,8 +75,15 @@ columns. The diagram's **Start year** and **End year** are inclusive and affect 
 the diagram. A failed plan still displays every projected year. **Jump to failing
 year** opens Cashflow and focuses the disclosure for that year.
 
-The active tab, chart visibility, table columns, and diagram year range autosave
-with the workspace and are included in JSON exports.
+**Show in today's dollars**, above the tabs on Projection and Compare, divides
+each year's amounts by (1 + inflation) for every year after the first projection
+year. Inflation defaults to 2% and can be edited. Ages, rates and success
+results do not change. In the Sankey, idle cash loses real value between years;
+that loss appears as **Inflation on idle cash**. The tax strategy panel's
+lifetime tax and GIS totals stay nominal and are labeled.
+
+The active tab, chart visibility, table columns, diagram year range, and dollar
+basis autosave with the workspace and are included in JSON exports.
 
 On **Scenarios**, create named variations and run them. **Compare** selects stored
 runs and an optional baseline to show differences and net-worth curves. Up to 20

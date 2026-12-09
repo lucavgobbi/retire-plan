@@ -1579,3 +1579,46 @@ describe("Reset runs", () => {
     expect(document.querySelector(".run-stamp")).toBeNull();
   });
 });
+
+describe("today's dollars toggle", () => {
+  function DollarBasisProbe() {
+    const { workspace } = useWorkspace();
+    return (
+      <output data-testid="dollar-basis">
+        {JSON.stringify([workspace.projectionTodaysDollars, workspace.projectionInflationRate])}
+      </output>
+    );
+  }
+
+  const lastDecadeText = () => Array.from(document.querySelectorAll(".decade-row")).at(-1)!.textContent;
+
+  it("deflates later years, persists the choice, and validates the inflation rate", async () => {
+    render(
+      <StoreProvider initialWorkspace={makeWorkspace()} initialBaseScenario={DEFAULT_SCENARIO_BASE}>
+        <ProjectionView />
+        <DollarBasisProbe />
+      </StoreProvider>,
+    );
+    await runProjectionToCashflow();
+    await waitFor(() => expect(document.querySelectorAll(".decade-row").length).toBeGreaterThan(1));
+    const nominal = lastDecadeText();
+    expect(screen.getByText(/Amounts are nominal/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show in today’s dollars" }));
+    expect(screen.getByTestId("dollar-basis").textContent).toBe("[true,0.02]");
+    expect(screen.getByText(/discounted 2% per year/)).toBeTruthy();
+    await waitFor(() => expect(lastDecadeText()).not.toBe(nominal));
+
+    const rate = screen.getByLabelText("Inflation (% per year)");
+    fireEvent.change(rate, { target: { value: "80" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/between −50% and 50%/);
+    expect(screen.getByTestId("dollar-basis").textContent).toBe("[true,0.02]");
+    fireEvent.change(rate, { target: { value: "0" } });
+    expect(screen.getByTestId("dollar-basis").textContent).toBe("[true,0]");
+    await waitFor(() => expect(lastDecadeText()).toBe(nominal));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show in today’s dollars" }));
+    expect(screen.getByTestId("dollar-basis").textContent).toBe("[false,0]");
+    expect(screen.queryByLabelText("Inflation (% per year)")).toBeNull();
+  });
+});

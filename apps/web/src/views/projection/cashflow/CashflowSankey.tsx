@@ -22,6 +22,8 @@ interface CashflowSankeyProps {
   onRangeChange: (range: CashflowRange) => void;
   showAccounts: boolean;
   onShowAccountsChange: (showAccounts: boolean) => void;
+  /** Years are converted to today's dollars. */
+  inflationAdjusted?: boolean;
 }
 
 const nodeWidth = 14;
@@ -250,6 +252,7 @@ export function CashflowSankey({
   onRangeChange,
   showAccounts,
   onShowAccountsChange,
+  inflationAdjusted = false,
 }: CashflowSankeyProps) {
   const id = useId();
   const availableYears = useMemo(() => cashflowYears(years, birthYear), [years, birthYear]);
@@ -265,8 +268,8 @@ export function CashflowSankey({
     () =>
       startYear === undefined || endYear === undefined
         ? undefined
-        : aggregateCashflow(years, birthYear, { startYear, endYear }, showAccounts),
-    [years, birthYear, startYear, endYear, showAccounts],
+        : aggregateCashflow(years, birthYear, { startYear, endYear }, showAccounts, inflationAdjusted),
+    [years, birthYear, startYear, endYear, showAccounts, inflationAdjusted],
   );
   const employerTransfers = data ? [...data.matches, ...data.employerContributions] : [];
 

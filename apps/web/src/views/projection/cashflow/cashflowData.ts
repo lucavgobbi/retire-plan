@@ -244,7 +244,14 @@ export function cashflowYears(years: YearResult[], birthYear: number): number[] 
 }
 
 /** Aggregate recorded transfers through one pool without assigning individual sources to uses. */
-export function aggregateCashflow(years: YearResult[], birthYear: number, range: CashflowRange, showAccounts = false) {
+export function aggregateCashflow(
+  years: YearResult[],
+  birthYear: number,
+  range: CashflowRange,
+  showAccounts = false,
+  /** Years are in today's dollars: a source surplus is idle cash lost to inflation, not a gap. */
+  inflationAdjusted = false,
+) {
   const rows = years
     .map((row) => ({ row, year: yearForAge(birthYear, row.age) }))
     .filter(({ year }) => year >= range.startYear && year <= range.endYear)
@@ -446,7 +453,9 @@ export function aggregateCashflow(years: YearResult[], birthYear: number, range:
         toCents(capture?.openingIdleCash ?? 0) -
         toCents(capture?.closingIdleCash ?? 0);
       if (difference === 0) return;
-      if (capture && hasPayroll && Math.abs(difference) <= 5) {
+      if (capture && inflationAdjusted && difference > 0 && capture.openingIdleCash > 0) {
+        add("uses", ["idle-cash-inflation", "Inflation on idle cash", "adjustment", difference / 100]);
+      } else if (capture && hasPayroll && Math.abs(difference) <= 5) {
         add(difference > 0 ? "uses" : "sources", [
           "rounding",
           "Rounding adjustment",

@@ -333,6 +333,20 @@ describe("parsePlanFile", () => {
     if (restored.ok) expect(restored.workspace.projectionSankeyShowAccounts).toBe(showAccounts);
   });
 
+  it("round-trips the today's dollars preference and inflation rate through JSON", () => {
+    const workspace = makeSampleWorkspace();
+    workspace.projectionTodaysDollars = true;
+    workspace.projectionInflationRate = 0.025;
+    const json = JSON.parse(workspaceToText(workspace));
+    expect(json).toMatchObject({ projectionTodaysDollars: true, projectionInflationRate: 0.025 });
+    const restored = parsePlanFile(json);
+    expect(restored.ok).toBe(true);
+    if (restored.ok) {
+      expect(restored.workspace.projectionTodaysDollars).toBe(true);
+      expect(restored.workspace.projectionInflationRate).toBe(0.025);
+    }
+  });
+
   it("exports valid plan, account, base, scenario, mode and projection configuration together", () => {
     const ws = makeSampleWorkspace({ id: "prefs-plan" });
     const nonreg = ws.plan.accounts.find((account) => account.type === "nonreg")!;

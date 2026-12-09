@@ -3,6 +3,8 @@ import { focusAfterAction } from "../../components/buttonFocus";
 import { ResetRunsButton } from "../../components/ResetRunsButton";
 import { IconButton } from "../../components/IconButton";
 import { ViewHeader } from "../../components/ViewHeader";
+import { DollarBasisControl } from "../../components/DollarBasisControl";
+import { displayRun, dollarBasisOf } from "../../domain/todaysDollars";
 import { comparisonScenarios, comparisonSelection } from "../../domain/comparisonSelection";
 import { useStore } from "../../store/api";
 import { CompareAssumptions, CompareTable, displayedPath } from "./CompareTable";
@@ -79,9 +81,14 @@ export function CompareView() {
   };
 
   const { birthYear } = workspace.plan.profile;
+  const basis = dollarBasisOf(workspace);
   const comparison =
     scenarios.length > 0 && comparisonRun?.status === "ready"
-      ? computeComparison(comparisonRun.records, birthYear, new Map(choices.map(({ id, label }) => [id, label])))
+      ? computeComparison(
+          comparisonRun.records.map((record) => displayRun(record, basis)),
+          birthYear,
+          new Map(choices.map(({ id, label }) => [id, label])),
+        )
       : null;
   const activeTab = workspace.projectionComparisonActiveTab ?? "charts";
   const panels = comparison?.columns.map(({ run, label }, index) => ({
@@ -201,6 +208,7 @@ export function CompareView() {
       </section>
       {comparison && panels && (
         <>
+          <DollarBasisControl />
           <ProjectionTabs
             prefix="compare"
             label="Comparison view"
@@ -258,7 +266,7 @@ export function CompareView() {
               </span>
             </summary>
             <div className="compare-results">
-              <CompareTable comparison={comparison} birthYear={birthYear} />
+              <CompareTable comparison={comparison} birthYear={birthYear} todaysDollars={basis.todaysDollars} />
               <CompareAssumptions columns={comparison.columns} plan={workspace.plan} />
               {panels.some(({ run }) => run.analysis || run.result.withdrawalPlan || !run.result.summary.success) && (
                 <div className="compare-scenario-grid" data-scenario-count={panels.length}>
@@ -273,7 +281,7 @@ export function CompareView() {
                       {!run.result.summary.success && (
                         <p className="hint">First shortfall at age {run.result.summary.failureAge ?? "unknown"}.</p>
                       )}
-                      <RunAnalysisSummary run={run} />
+                      <RunAnalysisSummary run={run} todaysDollars={basis.todaysDollars} />
                       {run.result.summary.success && !run.analysis && !run.result.withdrawalPlan && (
                         <p className="hint">Completed without a shortfall.</p>
                       )}

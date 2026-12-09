@@ -3,8 +3,10 @@ import type { RunRecord } from "../../domain/types";
 import { fmtMoney } from "./fmt";
 import "./runAnalysis.css";
 
-export function RunAnalysisSummary({ run }: { run: RunRecord }) {
-  const planSummary = run.result.withdrawalPlan ? <WithdrawalPlanSummary run={run} /> : null;
+export function RunAnalysisSummary({ run, todaysDollars = false }: { run: RunRecord; todaysDollars?: boolean }) {
+  const planSummary = run.result.withdrawalPlan ? (
+    <WithdrawalPlanSummary run={run} todaysDollars={todaysDollars} />
+  ) : null;
   if (!run.analysis) return planSummary;
   const { successRate, percentileNetWorth } = run.analysis;
   if (run.analysis.mode === "montecarlo") {
@@ -104,7 +106,9 @@ export function RunAnalysisSummary({ run }: { run: RunRecord }) {
   );
 }
 
-function WithdrawalPlanSummary({ run }: { run: RunRecord }) {
+function WithdrawalPlanSummary({ run, todaysDollars }: { run: RunRecord; todaysDollars: boolean }) {
+  // Lifetime totals are sums across years and cannot be re-based per year.
+  const totalBasis = todaysDollars ? " (nominal)" : "";
   const metadata = run.result.withdrawalPlan!;
   const { comparison } = metadata;
   return (
@@ -112,15 +116,15 @@ function WithdrawalPlanSummary({ run }: { run: RunRecord }) {
       <h3>Tax strategy planning comparison</h3>
       <p>{metadata.planningBasis}</p>
       <dl>
-        <dt>Total projected income tax · manual order</dt>
+        <dt>Total projected income tax · manual order{totalBasis}</dt>
         <dd>{fmtMoney(comparison.manualTotalTax)}</dd>
-        <dt>Total projected income tax · selected plan</dt>
+        <dt>Total projected income tax · selected plan{totalBasis}</dt>
         <dd>{fmtMoney(comparison.optimizedTotalTax)}</dd>
         <dt>Final net worth · manual order</dt>
         <dd>{fmtMoney(comparison.manualFinalNetWorth)}</dd>
         <dt>Final net worth · selected plan</dt>
         <dd>{fmtMoney(comparison.optimizedFinalNetWorth)}</dd>
-        <dt>Modeled GIS · manual / selected plan</dt>
+        <dt>Modeled GIS · manual / selected plan{totalBasis}</dt>
         <dd>
           {fmtMoney(comparison.manualGisTotal)} / {fmtMoney(comparison.optimizedGisTotal)}
         </dd>
