@@ -3,7 +3,26 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#173d39" />
+    <meta name="theme-color" content="#f2f4f1" />
+    <script>
+      // Apply the saved theme before first paint so dark users never see a light flash.
+      // Keep in sync with src/theme.ts (storage key, resolution rules, theme colours);
+      // theme.test.tsx runs this script to enforce that.
+      (function () {
+        var pref = null;
+        try {
+          pref = localStorage.getItem("retire-plan:theme");
+        } catch (error) {} // blocked storage: fall through to the system setting
+        var systemDark = false;
+        try {
+          systemDark = matchMedia("(prefers-color-scheme: dark)").matches;
+        } catch (error) {}
+        var theme = pref === "dark" || (pref !== "light" && systemDark) ? "dark" : "light";
+        document.documentElement.dataset.theme = theme;
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#111816" : "#f2f4f1");
+      })();
+    </script>
     <title>RetirePlan — Ontario retirement planning</title>
   </head>
   <body>

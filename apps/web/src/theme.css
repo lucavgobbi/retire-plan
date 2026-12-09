@@ -1,0 +1,153 @@
+/* Design tokens. Light is the default; dark applies when <html data-theme="dark">
+   (set by theme.ts from the saved choice or the OS setting). Components must use
+   these variables instead of literal colours. */
+:root {
+  color-scheme: light;
+
+  /* Surfaces, lightest/most elevated first */
+  --page-bg: #f2f4f1;
+  --surface: #fff;
+  --surface-subtle: #f8faf7;
+  --surface-hover: #edf3ef;
+  --surface-sunken: #e7edf2;
+  --surface-strong: #dde5ea;
+
+  /* Text */
+  --text-color: #233b3a;
+  --ink: #1f2933;
+  --muted: #60706b;
+  --muted-cool: #52606d;
+  --muted-faint: #7b8794;
+  --chip-text: #355b4d;
+
+  /* Borders */
+  --border: #d9e1dc;
+  --border-input: #c3cfc7;
+  --border-strong: #c6d1d8;
+  --border-emphasis: #9aa7b0;
+  --border-cool: #d3d9de;
+  --hairline: #e0e7e2;
+
+  /* Accent: --accent is for text, links, outlines; --accent-solid is a filled
+     button background that carries --on-accent text. */
+  --accent: #24665a;
+  --accent-solid: #24665a;
+  --accent-solid-hover: #173e34;
+  --on-accent: #fff;
+  --tab-active-bg: #e0ebe2;
+  --tab-active-text: #173e34;
+  --tab-active-line: #35735b;
+
+  /* Status */
+  --danger: #8c342c;
+  --danger-surface: #f8ebe9;
+  --icon-danger-color: #b0665e;
+  --error-bg: #fff4ef;
+  --error-border: #e9b9af;
+  --alert-bg: #fef2f2;
+  --alert-border: #dc2626;
+  --alert-text: #7f1d1d;
+  --warn-bg: #fffbeb;
+  --warn-border: #b45309;
+  --warn-text: #92400e;
+  --highlight-bg: #fff3d2;
+  --success-bg: #eaf2e7;
+  --success-border: #c7d8c8;
+  --info-bg: #eff6ff;
+  --info-border: #bfdbfe;
+  --info-text: #1e3a5f;
+  --purple-bg: #f6f3fc;
+  --purple-border: #7c3aed;
+
+  /* Floating layers */
+  --tooltip-bg: #22302b;
+  --tooltip-text: #fff;
+  --overlay: rgb(23 43 38 / 45%);
+  --shadow-popover: 0 4px 14px rgb(23 43 77 / 14%);
+  --shadow-modal: 0 12px 40px rgb(23 43 38 / 25%);
+
+  /* Chart series; also used for compared scenarios and Sankey node kinds */
+  --chart-ink: #1f2933;
+  --chart-muted: #7b8794;
+  --chart-1: #2563eb;
+  --chart-2: #0f766e;
+  --chart-3: #b45309;
+  --chart-4: #7c3aed;
+  --chart-5: #dc2626;
+  --chart-debt: #9f3459;
+  --chart-cash: #3f7187;
+  --chart-adjustment: #64748b;
+}
+
+/* Screen only: print always uses the light tokens above, no JS required. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --page-bg: #111816;
+    --surface: #1a2321;
+    --surface-subtle: #1f2a28;
+    --surface-hover: #26332f;
+    --surface-sunken: #2a3835;
+    --surface-strong: #33433f;
+
+    --text-color: #dde7e3;
+    --ink: #e6ecef;
+    --muted: #a5b6b0;
+    --muted-cool: #a8b5bf;
+    --muted-faint: #8e9ba6;
+    --chip-text: #b4d3c6;
+
+    --border: #33423e;
+    --border-input: #667b73;
+    --border-strong: #475a5f;
+    --border-emphasis: #6b7c84;
+    --border-cool: #3a4a4f;
+    --hairline: #2a3835;
+
+    --accent: #62c4ab;
+    --accent-solid: #2a7a69;
+    --accent-solid-hover: #236b5b;
+    --on-accent: #fff;
+    --tab-active-bg: #1f3a34;
+    --tab-active-text: #b8e6d8;
+    --tab-active-line: #5bbfa5;
+
+    --danger: #f2a69d;
+    --danger-surface: #3a2523;
+    --icon-danger-color: #d98a80;
+    --error-bg: #3a2420;
+    --error-border: #7a4a43;
+    --alert-bg: #3b1c1c;
+    --alert-border: #f87171;
+    --alert-text: #fecaca;
+    --warn-bg: #33291a;
+    --warn-border: #d9902f;
+    --warn-text: #f5c27a;
+    --highlight-bg: #4a3f1c;
+    --success-bg: #1d3326;
+    --success-border: #3f6a52;
+    --info-bg: #172a40;
+    --info-border: #2f5a8c;
+    --info-text: #bcd6f5;
+    --purple-bg: #261f38;
+    --purple-border: #a78bfa;
+
+    --tooltip-bg: #e6efeb;
+    --tooltip-text: #12201c;
+    --overlay: rgb(0 0 0 / 60%);
+    --shadow-popover: 0 4px 14px rgb(0 0 0 / 50%);
+    --shadow-modal: 0 12px 40px rgb(0 0 0 / 60%);
+
+    --chart-ink: #e6ecef;
+    --chart-muted: #8e9ba6;
+    --chart-1: #6ea0ff;
+    --chart-2: #2fc4b2;
+    --chart-3: #f0a34a;
+    --chart-4: #b697ff;
+    --chart-5: #ff7b72;
+    --chart-debt: #e57a9c;
+    --chart-cash: #6fb0c9;
+    --chart-adjustment: #94a3b8;
+  }
+}

@@ -68,9 +68,17 @@ Running from Plan or Scenarios opens Projection on the saved tab, which defaults
 to Charts. Results are marked stale after an input change until you run again.
 
 **Charts** shows the dashboard charts for the selected run. The **Chart settings**
-gear controls which charts appear. **Cashflow** contains the year-by-year table
-and a Sankey diagram. Expand an age in the table for its events, warnings, and
-detailed amounts. Use the **Table settings** gear beside the table to choose
+gear controls which charts appear.
+
+Hover or tap a chart to see its values at a selected age. With a chart focused,
+use the arrow keys, Home, or End to select an age and hear its values. Other
+dashboard charts mark the same age when they have data for it. In Compare, the
+marker is shared by the scenarios in the same chart row. The tooltip opens to
+the left of the marker when it runs out of room on the right.
+
+**Cashflow** contains the year-by-year table and a Sankey diagram. Expand an age
+in the table for its events, warnings, and detailed amounts. Use the
+**Table settings** gear beside the table to choose
 columns. The diagram's **Start year** and **End year** are inclusive and affect only
 the diagram. A failed plan still displays every projected year. **Jump to failing
 year** opens Cashflow and focuses the disclosure for that year.
@@ -140,6 +148,23 @@ every step is prefilled from them. Annual earnings are re-indexed from the year 
 were saved at the saved wage growth, so they stay in current dollars. Estimates are
 informational and not an entitlement decision. See the
 [assumptions](assumptions.md) for what is modelled.
+
+## Appearance (light and dark theme)
+
+**Settings → Appearance** offers **System** (default, follows the device's
+`prefers-color-scheme` live), **Light** and **Dark**. The choice is a per-device
+display preference stored in `localStorage` (`retire-plan:theme`), not in the
+workspace: it is not part of a plan and is not included in JSON export/import. An
+unknown or unreadable stored value falls back to System, and the choice still
+applies for the session if storage is blocked.
+
+The resolved theme is set as `data-theme="light|dark"` on `<html>`; an inline
+script in `index.html` sets it before first paint to avoid a flash. All colours are
+CSS variables in `src/theme.css` (dark overrides live under
+`:root[data-theme="dark"]`, which also sets `color-scheme` for native controls).
+Chart, Sankey and compared-scenario series colours are `--chart-*` variables with
+lighter tints in dark, so new components must use tokens, not literal colours.
+Printing always uses the light theme.
 
 ## Saving, backup, and recovery
 

@@ -40,7 +40,7 @@
   border: 0;
   border-inline-end: 1px solid var(--border);
   padding: 0.45rem 0.65rem;
-  background: #eef2ed;
+  background: var(--surface-hover);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -67,6 +67,7 @@
 .file-controls .banner {
   margin-top: 12px;
 }
+.settings-dialog-panel > .theme-setting,
 .settings-dialog-panel > .file-controls {
   margin-bottom: 18px;
 }

@@ -5,6 +5,7 @@ import { ChartCard } from "./ChartCard";
 import { IncomeSpendChart } from "./IncomeSpendChart";
 import { NetWorthChart } from "./NetWorthChart";
 import { TaxStackChart } from "./TaxStackChart";
+import { ChartCrosshair, ChartInteractionProvider, InteractiveChart, placeTooltip } from "./chartInteraction";
 import { W, xScale } from "./svg";
 
 type IncomePoint = { x: number; income: number; expenses: number; shortfall: number };
@@ -20,8 +21,8 @@ function chartWith(child: ReactNode) {
   );
 }
 
-function setSvgRect(svg: SVGSVGElement, box = rect) {
-  vi.spyOn(svg, "getBoundingClientRect").mockReturnValue({
+function setRect(element: Element, box = rect) {
+  vi.spyOn(element, "getBoundingClientRect").mockReturnValue({
     ...box,
     right: box.left + box.width,
     bottom: box.top + box.height,
@@ -56,6 +57,29 @@ function tooltipText(container: HTMLElement) {
   return container.querySelector(".chart-interaction-tooltip")?.textContent ?? "";
 }
 
+describe("tooltip placement", () => {
+  const layout = { plotWidth: 300, plotLeft: 50, viewportWidth: 450, tooltipWidth: 120 };
+
+  it("uses the right side when the measured width fits, including an exact fit", () => {
+    expect(placeTooltip({ ...layout, anchor: 100 })).toBe(108);
+    expect(placeTooltip({ ...layout, anchor: 172 })).toBe(180);
+  });
+
+  it("moves the full width to the left when the right side runs out of room", () => {
+    expect(placeTooltip({ ...layout, anchor: 173 })).toBe(45);
+    expect(placeTooltip({ ...layout, anchor: 90, plotWidth: 180 })).toBe(-38);
+  });
+
+  it("accounts for the plot offset when clamping at either viewport edge", () => {
+    expect(placeTooltip({ ...layout, anchor: 90, plotWidth: 180, plotLeft: 20, viewportWidth: 220 })).toBe(-14);
+    expect(placeTooltip({ ...layout, anchor: 130, plotLeft: 110, viewportWidth: 240 })).toBe(4);
+  });
+
+  it("uses both viewport gutters when the natural width exceeds the available space", () => {
+    expect(placeTooltip({ ...layout, anchor: 35, plotWidth: 75, plotLeft: 8, viewportWidth: 90 })).toBe(-2);
+  });
+});
+
 describe("chart interactions through rendered charts", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -70,7 +94,7 @@ describe("chart interactions through rendered charts", () => {
     ];
     const view = render(chartWith(<IncomeSpendChart points={points} />));
     const svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     pointer(svg, "pointermove", "mouse", clientXForAge(50, [40, 60]));
 
     expect(tooltipText(view.container)).toContain("Age 50");
@@ -93,7 +117,7 @@ describe("chart interactions through rendered charts", () => {
       ),
     );
     const svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     pointer(svg, "pointermove", "mouse", clientXForAge(66, [65, 66]));
 
     const text = tooltipText(view.container);
@@ -138,7 +162,7 @@ describe("chart interactions through rendered charts", () => {
       ),
     );
     const svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     pointer(svg, "pointermove", "mouse", clientXForAge(71, [70, 71]));
 
     const text = tooltipText(view.container);
@@ -174,6 +198,31 @@ describe("chart interactions through rendered charts", () => {
     expect(view.container.querySelector(".chart-interaction-tooltip")).toBeNull();
   });
 
+  it("leaves a clicked point silent and announces it when reached with keyboard focus", () => {
+    const points: IncomePoint[] = [45, 55, 65].map((x) => ({
+      x,
+      income: 10_000,
+      expenses: 8_000,
+      shortfall: 0,
+    }));
+    const view = render(chartWith(<IncomeSpendChart points={points} />));
+    const svg = view.container.querySelector<SVGSVGElement>("svg.chart-interactive")!;
+    setRect(svg);
+    const focusVisible = vi.spyOn(svg, "matches").mockReturnValue(false);
+    const target = clientXForAge(55, [45, 65]);
+    pointer(svg, "pointerdown", "mouse", target);
+    fireEvent.focus(svg);
+    expect(focusVisible).toHaveBeenCalledWith(":focus-visible");
+    expect(tooltipText(view.container)).toContain("Age 55");
+    expect(view.queryByRole("status")).toBeNull();
+
+    fireEvent.blur(svg);
+    pointer(svg, "pointermove", "mouse", target);
+    focusVisible.mockReturnValue(true);
+    fireEvent.focus(svg);
+    expect(view.getByRole("status").textContent).toContain("Age 55");
+  });
+
   it("keeps a tap tooltip after touch pointerleave, then dismisses it for mouse leave", () => {
     const view = render(
       chartWith(
@@ -186,7 +235,7 @@ describe("chart interactions through rendered charts", () => {
       ),
     );
     const svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     const targetX = clientXForAge(55, [45, 55]);
     pointer(svg, "pointerdown", "touch", targetX);
     pointer(svg, "pointerup", "touch", targetX);
@@ -195,6 +244,93 @@ describe("chart interactions through rendered charts", () => {
 
     pointer(svg, "pointerout", "mouse", targetX);
     expect(view.container.querySelector(".chart-interaction-tooltip")).toBeNull();
+  });
+
+  it("shares exact ages and dots within a group, with one tooltip and keyboard announcement", () => {
+    const points: IncomePoint[] = [45, 55, 65].map((x) => ({
+      x,
+      income: 10_000,
+      expenses: 8_000,
+      shortfall: 0,
+    }));
+    const view = render(
+      <>
+        <ChartInteractionProvider>
+          {chartWith(<IncomeSpendChart points={points} />)}
+          {chartWith(<IncomeSpendChart points={points.slice(1)} />)}
+        </ChartInteractionProvider>
+        <ChartInteractionProvider>{chartWith(<IncomeSpendChart points={points} />)}</ChartInteractionProvider>
+      </>,
+    );
+    const [source, peer, separate] = view.container.querySelectorAll<SVGSVGElement>("svg.chart-interactive");
+    const peerCrosshair = () => peer!.querySelector(".chart-interaction-crosshair");
+    setRect(source!);
+
+    pointer(source!, "pointermove", "mouse", clientXForAge(55, [45, 65]));
+    expect(tooltipText(source!.parentElement!)).toContain("Age 55");
+    expect(peerCrosshair()?.getAttribute("x1")).toBe(String(xScale(55, [55, 65])));
+    expect(peer!.querySelectorAll(".chart-interaction-marker")).toHaveLength(2);
+    expect(separate!.querySelector(".chart-interaction-crosshair")).toBeNull();
+    expect(view.container.querySelectorAll(".chart-interaction-tooltip")).toHaveLength(1);
+    expect(view.queryByRole("status")).toBeNull();
+
+    fireEvent.keyDown(source!, { key: "ArrowRight" });
+    expect(view.getByRole("status").textContent).toContain("Age 65");
+    fireEvent.keyDown(peer!, { key: "ArrowLeft" });
+    expect(tooltipText(peer!.parentElement!)).toContain("Age 55");
+
+    pointer(source!, "pointermove", "mouse", clientXForAge(45, [45, 65]));
+    expect(peerCrosshair()).toBeNull();
+    expect(peer!.querySelector(".chart-interaction-marker")).toBeNull();
+
+    const lastX = clientXForAge(65, [45, 65]);
+    pointer(source!, "pointerdown", "touch", lastX);
+    pointer(source!, "pointerup", "touch", lastX);
+    pointer(source!, "pointerout", "touch", lastX);
+    expect(peerCrosshair()?.getAttribute("x1")).toBe(String(xScale(65, [55, 65])));
+    pointer(source!, "pointerout", "mouse", lastX);
+    expect(view.container.querySelector(".chart-interaction-crosshair")).toBeNull();
+    expect(view.container.querySelector(".chart-interaction-tooltip")).toBeNull();
+
+    pointer(source!, "pointermove", "mouse", lastX);
+    fireEvent.focus(peer!);
+    expect(view.getByRole("status").textContent).toContain("Age 65");
+    expect(tooltipText(peer!.parentElement!)).toContain("Age 65");
+    expect(tooltipText(source!.parentElement!)).toBe("");
+    expect(source!.querySelector(".chart-interaction-crosshair")?.getAttribute("x1")).toBe(
+      String(xScale(65, [45, 65])),
+    );
+    fireEvent.blur(peer!);
+    expect(view.queryByRole("status")).toBeNull();
+    expect(view.container.querySelector(".chart-interaction-crosshair")).toBeNull();
+  });
+
+  it("updates each overlay without rendering the plot again", () => {
+    const ages = [45, 55, 65];
+    const domain: [number, number] = [45, 65];
+    const Plot = vi.fn(() => <path d="M0 0 L1 1" />);
+    const chart = () => (
+      <InteractiveChart
+        ages={ages}
+        xDomain={domain}
+        renderMarkers={(index) => <ChartCrosshair x={xScale(ages[index]!, domain)} />}
+        renderTooltip={() => null}
+      >
+        <Plot />
+      </InteractiveChart>
+    );
+    const view = render(
+      <ChartInteractionProvider>
+        {chart()}
+        {chart()}
+      </ChartInteractionProvider>,
+    );
+    const svg = view.container.querySelector<SVGSVGElement>("svg.chart-interactive")!;
+    fireEvent.keyDown(svg, { key: "Home" });
+    fireEvent.keyDown(svg, { key: "End" });
+    const crosshairs = view.container.querySelectorAll(".chart-interaction-crosshair");
+    expect([...crosshairs].map((line) => line.getAttribute("x1"))).toEqual(Array(2).fill(String(xScale(65, domain))));
+    expect(Plot).toHaveBeenCalledTimes(2);
   });
 
   it("clears active ages across long, short, empty, and changed datasets", () => {
@@ -206,7 +342,7 @@ describe("chart interactions through rendered charts", () => {
     const short = long.slice(0, 2);
     const view = render(chartWith(<IncomeSpendChart points={long} />));
     let svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     svg.focus();
     fireEvent.keyDown(svg, { key: "End" });
     expect(tooltipText(view.container)).toContain("Age 65");
@@ -226,44 +362,68 @@ describe("chart interactions through rendered charts", () => {
     view.rerender(chartWith(<IncomeSpendChart points={changed} />));
     expect(view.container.querySelector(".chart-interaction-tooltip")).toBeNull();
     svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
+    setRect(svg);
     fireEvent.focus(svg);
     expect(tooltipText(view.container)).toContain("Age 70");
     expect(tooltipText(view.container)).not.toContain("Age 45");
   });
 
-  it("reclamps a wide tooltip after the plot container resizes", () => {
+  it("flips a full-width tooltip after the plot container resizes", () => {
     let notifyResize: (() => void) | undefined;
+    const observeTooltip = vi.fn();
+    const observeTarget = vi.fn();
     vi.stubGlobal(
       "ResizeObserver",
       class {
         constructor(callback: ResizeObserverCallback) {
+          observeTooltip();
           notifyResize = () => callback([], this as unknown as ResizeObserver);
         }
-        observe() {}
+        observe(target: Element) {
+          observeTarget(target);
+        }
         disconnect() {}
       },
     );
+    const viewportWidth = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(1024);
     const view = render(
       chartWith(
         <IncomeSpendChart
           points={[
             { x: 45, income: 10_000, expenses: 8_000, shortfall: 0 },
             { x: 55, income: 20_000, expenses: 15_000, shortfall: 0 },
+            { x: 65, income: 30_000, expenses: 25_000, shortfall: 0 },
           ]}
         />,
       ),
     );
     const plot = view.container.querySelector(".chart-plot") as HTMLElement;
-    Object.defineProperty(plot, "clientWidth", { configurable: true, value: 220 });
+    setRect(plot);
+    let plotWidth = 440;
+    vi.spyOn(plot, "clientWidth", "get").mockImplementation(() => plotWidth);
     const svg = view.container.querySelector("svg.chart-interactive") as SVGSVGElement;
-    setSvgRect(svg);
-    pointer(svg, "pointermove", "mouse", clientXForAge(55, [45, 55]));
+    setRect(svg);
+    pointer(svg, "pointermove", "mouse", clientXForAge(55, [45, 65]));
 
     const tooltip = view.container.querySelector(".chart-interaction-tooltip") as HTMLElement;
     Object.defineProperty(tooltip, "offsetWidth", { configurable: true, value: 160 });
+    const fraction = xScale(55, [45, 65]) / W;
     notifyResize?.();
-    expect(tooltip.style.left).toBe("54px");
-    expect(Number.parseFloat(tooltip.style.left) + tooltip.offsetWidth).toBeLessThanOrEqual(plot.clientWidth - 6);
+    expect(Number.parseFloat(tooltip.style.left)).toBeCloseTo(fraction * plotWidth + 8);
+
+    plotWidth = 320;
+    notifyResize?.();
+    expect(Number.parseFloat(tooltip.style.left) + tooltip.offsetWidth).toBeCloseTo(fraction * plotWidth - 8);
+
+    pointer(svg, "pointermove", "mouse", clientXForAge(45, [45, 65]));
+    notifyResize?.();
+    expect(Number.parseFloat(tooltip.style.left)).toBeCloseTo((xScale(45, [45, 65]) / W) * plotWidth + 8);
+    expect(observeTooltip).toHaveBeenCalledTimes(1);
+    expect(observeTarget.mock.calls).toEqual([[plot], [tooltip]]);
+
+    viewportWidth.mockReturnValue(120);
+    fireEvent(window, new Event("resize"));
+    expect(tooltip.style.getPropertyValue("--chart-tooltip-available-width")).toBe("108px");
+    expect(Number.parseFloat(tooltip.style.left) + rect.left).toBe(6);
   });
 });

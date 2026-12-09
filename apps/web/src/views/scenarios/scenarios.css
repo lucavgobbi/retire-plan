@@ -27,7 +27,7 @@
 }
 
 .scenario-editor fieldset {
-  border: 1px solid #d3d9de;
+  border: 1px solid var(--border-cool);
   border-radius: 6px;
 }
 
@@ -43,10 +43,10 @@
 }
 
 .form-errors {
-  border: 1px solid #dc2626;
+  border: 1px solid var(--alert-border);
   border-radius: 6px;
-  background: #fef2f2;
-  color: #7f1d1d;
+  background: var(--alert-bg);
+  color: var(--alert-text);
   padding: 4px 10px;
 }
 

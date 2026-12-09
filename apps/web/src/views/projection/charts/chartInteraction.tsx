@@ -1,20 +1,11 @@
 /**
- * Shared chart interaction — ONE bounded mechanism reused by all seven
- * projection charts (no per-chart duplicated logic, no new engine/library).
- *
- * Pointer/tap/focus is mapped through the chart's RENDERED SVG rect into
- * viewBox units, then through the inverse of the chart's ACTUAL x-scale
- * domain (same PAD, so one-point charts match their centred scale) to the
- * nearest real age point. Keyboard (Arrow/Home/End, Escape) navigates the
- * same index; a live region announces values only for keyboard navigation.
- *
- * The tooltip is a bounded card inside the chart's plot box, clamped to the
- * measured container box (not a heuristic), pointer-events: none so it never
- * blocks the chart, its ⓘ help or toolbar controls. Labels say "Age N" — the
- * chart points carry age only; no calendar year is invented.
+ * A chart group shares one age selection. Each chart matches that age against its
+ * own points, and the source alone shows a tooltip and announces keyboard values.
+ * Pointer coordinates map through the rendered SVG and back through its x-scale.
+ * Tooltips prefer the right side, flip left when needed, and stay in the viewport.
  */
-import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
-import type { ComponentPropsWithoutRef } from "react";
+import { createContext, useContext, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ComponentPropsWithoutRef, Dispatch, ReactNode, SetStateAction } from "react";
 import { fmtMoney, fmtPercent, yearForAge } from "../fmt";
 import { H, PAD, W } from "./svg";
 import "./chartInteraction.css";
@@ -29,6 +20,17 @@ export interface TooltipRow {
 }
 
 export const ChartScenarioContext = createContext<{ label: string; birthYear: number } | undefined>(undefined);
+
+/** An age selected by a chart within this provider. */
+type ChartSelection = { source: string; age: number; keyboard: boolean } | null;
+type ChartInteractionState = readonly [ChartSelection, Dispatch<SetStateAction<ChartSelection>>];
+const ChartInteractionContext = createContext<ChartInteractionState | null>(null);
+
+export function ChartInteractionProvider({ children }: { children: ReactNode }) {
+  const [selection, setSelection] = useState<ChartSelection>(null);
+  const value = useMemo<ChartInteractionState>(() => [selection, setSelection], [selection]);
+  return <ChartInteractionContext.Provider value={value}>{children}</ChartInteractionContext.Provider>;
+}
 
 const PLOT_WIDTH = W - PAD.left - PAD.right;
 
@@ -59,33 +61,33 @@ function nearestIndex(xs: number[], dataX: number): number {
   return best;
 }
 
-export interface ChartInteraction {
-  /** Index into the chart's `points` of the active (hovered/tapped/focused) age, or null. */
-  active: number | null;
-  /** True while the active point was reached via keyboard (drives the live region). */
-  keyboard: boolean;
-  /** Spread onto the chart's <svg>; the early "No data" return path spreads nothing. */
-  svgProps: ComponentPropsWithoutRef<"svg">;
-}
-
-export function useChartInteraction(xs: number[], xDomain: readonly [number, number]): ChartInteraction {
-  const [active, setActive] = useState<number | null>(null);
-  const [keyboard, setKeyboard] = useState(false);
+function useChartInteraction(xs: number[], xDomain: readonly [number, number]) {
+  const source = useId();
+  const groupSelection = useContext(ChartInteractionContext);
+  const localSelection = useState<ChartSelection>(null);
+  const [selection, setSelection] = groupSelection ?? localSelection;
   const touching = useRef(false);
 
-  // A new dataset (new run: shorter, longer, empty, or SAME LENGTH with different
-  // ages) invalidates the stored index synchronously DURING RENDER — before any
-  // consumer effect or `points[active]` access — so a stale index can never point
-  // outside the current dataset or describe a point that no longer exists.
-  const xsKey = xs.join(",");
-  const [lastKey, setLastKey] = useState(xsKey);
-  if (xsKey !== lastKey) {
-    setLastKey(xsKey);
-    setActive(null);
-    setKeyboard(false);
-  }
-  // Clamp against the CURRENT dataset as well (defence in depth).
-  const safeActive = active === null || xs.length === 0 ? null : Math.min(active, xs.length - 1);
+  const index = selection ? xs.indexOf(selection.age) : -1;
+  const active = index === -1 ? null : index;
+  const tooltipIndex = selection?.source === source ? active : null;
+  const clear = () => setSelection((current) => (current?.source === source ? null : current));
+
+  // Clear the age when the source chart goes away or its age data changes.
+  const agesKey = xs.join(",");
+  useLayoutEffect(() => {
+    return () => setSelection((current) => (current?.source === source ? null : current));
+  }, [agesKey, setSelection, source]);
+
+  const activate = (pointIndex: number, keyboard: boolean) => {
+    const age = xs[pointIndex];
+    if (age === undefined) return;
+    setSelection((current) =>
+      current?.source === source && current.age === age && current.keyboard === keyboard
+        ? current
+        : { source, age, keyboard },
+    );
+  };
 
   // Pointer (client px) → viewBox units → data x via the chart's own domain → nearest age.
   const locate = (clientX: number, el: Element) => {
@@ -98,70 +100,96 @@ export function useChartInteraction(xs: number[], xDomain: readonly [number, num
     const localVB = t * W;
     const [lo, hi] = xDomain;
     const dataX = hi > lo ? lo + ((localVB - PAD.left) / PLOT_WIDTH) * (hi - lo) : (xs[0] ?? 0);
-    setActive(nearestIndex(xs, dataX));
+    activate(nearestIndex(xs, dataX), false);
   };
 
   const move = (delta: number) => {
-    if (xs.length === 0) return;
-    setActive((current) => {
-      const from =
-        current === null ? (delta > 0 ? 0 : xs.length - 1) : Math.min(xs.length - 1, Math.max(0, current + delta));
-      return from;
-    });
+    const from = active ?? (delta > 0 ? -1 : xs.length);
+    activate(Math.min(xs.length - 1, Math.max(0, from + delta)), true);
   };
 
   const svgProps: ComponentPropsWithoutRef<"svg"> = {
     tabIndex: 0,
     onPointerMove: (event) => {
       if (event.pointerType === "touch" && !touching.current) return; // touch interacts on tap/drag only
-      setKeyboard(false);
       locate(event.clientX, event.currentTarget);
     },
     onPointerDown: (event) => {
       touching.current = event.pointerType === "touch";
-      setKeyboard(false);
       locate(event.clientX, event.currentTarget);
     },
     onPointerUp: () => {
       touching.current = false; // tap keeps the tooltip visible until the next tap / blur
     },
+    onPointerCancel: () => {
+      touching.current = false;
+      clear();
+    },
     onPointerLeave: (event) => {
       touching.current = false;
       // Touch fires pointerleave after pointerup — don't dismiss the tapped tooltip.
-      if (event.pointerType !== "touch") setActive(null);
+      if (event.pointerType !== "touch") clear();
     },
     onKeyDown: (event) => {
       if (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End")
         event.preventDefault();
       if (event.key === "ArrowLeft") {
-        setKeyboard(true);
         move(-1);
       } else if (event.key === "ArrowRight") {
-        setKeyboard(true);
         move(1);
       } else if (event.key === "Home") {
-        setKeyboard(true);
-        setActive(xs.length > 0 ? 0 : null);
+        activate(0, true);
       } else if (event.key === "End") {
-        setKeyboard(true);
-        setActive(xs.length > 0 ? xs.length - 1 : null);
+        activate(xs.length - 1, true);
       } else if (event.key === "Escape") {
-        setActive(null);
+        clear();
       } // dismiss, keep focus
     },
-    onFocus: () => {
-      if (active === null) {
-        setKeyboard(true);
-        setActive(xs.length > 0 ? 0 : null);
+    onFocus: (event) => {
+      // A pointer selection may focus the SVG as well. Keep it silent unless focus is keyboard-visible.
+      if (tooltipIndex === null || event.currentTarget.matches(":focus-visible")) {
+        activate(active ?? 0, true);
       }
     },
-    onBlur: () => {
-      setKeyboard(false);
-      setActive(null);
-    },
+    onBlur: clear,
   };
 
-  return { active: safeActive, keyboard, svgProps };
+  return { active, tooltipIndex, keyboard: tooltipIndex !== null && selection?.keyboard === true, svgProps };
+}
+
+interface InteractiveChartProps extends ComponentPropsWithoutRef<"svg"> {
+  ages: number[];
+  xDomain: readonly [number, number];
+  renderMarkers: (index: number) => ReactNode;
+  renderTooltip: (index: number, keyboard: boolean) => ReactNode;
+}
+
+/** Receives the plot as stable children so shared selections only update the interaction layer. */
+export function InteractiveChart({
+  ages,
+  xDomain,
+  renderMarkers,
+  renderTooltip,
+  children,
+  ...props
+}: InteractiveChartProps) {
+  const { active, tooltipIndex, keyboard, svgProps } = useChartInteraction(ages, xDomain);
+  return (
+    <>
+      <svg
+        className="financial-chart chart-interactive"
+        width="100%"
+        viewBox={`0 0 ${W} ${H}`}
+        role="img"
+        {...props}
+        {...svgProps}
+      >
+        {children}
+        {active !== null && renderMarkers(active)}
+      </svg>
+      {tooltipIndex !== null && renderTooltip(tooltipIndex, keyboard)}
+    </>
+  );
 }
 
 /** Vertical crosshair at the active age (aria-hidden — decorative reinforcement of the tooltip). */
@@ -184,7 +212,7 @@ export function ChartMarkers({ coords }: { coords: { cx: number; cy: number; col
           cy={c.cy}
           r={3.5}
           fill={c.color}
-          stroke="#fff"
+          stroke="var(--surface)"
           strokeWidth={1}
           className="chart-interaction-marker"
           aria-hidden="true"
@@ -194,11 +222,36 @@ export function ChartMarkers({ coords }: { coords: { cx: number; cy: number; col
   );
 }
 
-/**
- * Bounded tooltip card + keyboard live region. The card is clamped to the
- * measured plot box (real offsetWidth/clientWidth — no percentage heuristic),
- * so wide tooltips cannot leak out of the chart on mobile.
- */
+const TOOLTIP_GAP = 8;
+const VIEWPORT_GUTTER = 6;
+
+function viewportSpace(viewportWidth: number) {
+  return Math.max(0, viewportWidth - 2 * VIEWPORT_GUTTER);
+}
+
+/** Returns the tooltip's left edge in plot coordinates, after accounting for the viewport width cap. */
+export function placeTooltip({
+  anchor,
+  plotWidth,
+  plotLeft,
+  viewportWidth,
+  tooltipWidth,
+}: {
+  anchor: number;
+  plotWidth: number;
+  plotLeft: number;
+  viewportWidth: number;
+  tooltipWidth: number;
+}): number {
+  const space = viewportSpace(viewportWidth);
+  const width = Math.min(tooltipWidth, space);
+  const right = anchor + TOOLTIP_GAP;
+  const left = right + width <= plotWidth ? right : anchor - TOOLTIP_GAP - width;
+  const minLeft = VIEWPORT_GUTTER - plotLeft;
+  return Math.max(minLeft, Math.min(left, minLeft + space - width));
+}
+
+/** Visual tooltip and optional live announcement. A calendar year appears when supplied by the run or scenario. */
 export function ChartTooltip({
   age,
   calendarYear,
@@ -228,30 +281,43 @@ export function ChartTooltip({
           : "—"
         : fmtMoney(row.value);
 
+  const position = useEffectEvent(() => {
+    const el = tipRef.current;
+    const plot = el?.parentElement;
+    if (!el || !plot) return;
+    const viewportWidth = document.documentElement.clientWidth;
+    el.style.setProperty("--chart-tooltip-available-width", `${viewportSpace(viewportWidth)}px`);
+    const plotWidth = plot.clientWidth;
+    const left = placeTooltip({
+      anchor: fraction * plotWidth,
+      plotWidth,
+      plotLeft: plot.getBoundingClientRect().left,
+      viewportWidth,
+      tooltipWidth: el.offsetWidth,
+    });
+    el.style.left = `${left}px`;
+  });
+
+  const visible = rows.length > 0;
+  useLayoutEffect(() => {
+    position();
+  }, [age, fraction, visible]);
   useLayoutEffect(() => {
     const el = tipRef.current;
-    const container = el?.parentElement;
-    if (!el || !container) return;
-    // Clamp the card inside the MEASURED plot box (real offsetWidth/clientWidth —
-    // no percentage heuristic), re-measured on container resize (width changes
-    // move the clamp; card text/font width is re-read on every apply).
-    const apply = () => {
-      const cw = container.clientWidth;
-      const tw = el.offsetWidth;
-      const raw = fraction * cw - tw / 2;
-      const clamped = Math.min(Math.max(raw, 6), Math.max(6, cw - tw - 6));
-      el.style.left = `${clamped}px`;
+    const plot = el?.parentElement;
+    if (!el || !plot) return;
+    const resize = () => position();
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(resize) : undefined;
+    observer?.observe(plot);
+    observer?.observe(el);
+    window.addEventListener("resize", resize);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", resize);
     };
-    apply();
-    let observer: ResizeObserver | undefined;
-    if (typeof ResizeObserver === "function") {
-      observer = new ResizeObserver(apply);
-      observer.observe(container);
-    }
-    return () => observer?.disconnect();
-  }, [fraction, age, rows]);
+  }, [visible]);
 
-  if (rows.length === 0) return null;
+  if (!visible) return null;
 
   return (
     <>
@@ -261,7 +327,7 @@ export function ChartTooltip({
         </span>
       )}
       {/* Visual-only card; the live region above carries the announced content. */}
-      <div ref={tipRef} className="chart-interaction-tooltip" aria-hidden="true" style={{ left: `${fraction * 100}%` }}>
+      <div ref={tipRef} className="chart-interaction-tooltip" aria-hidden="true">
         <p className="chart-interaction-tooltip-title">{title}</p>
         <dl>
           {rows.map((row) => (

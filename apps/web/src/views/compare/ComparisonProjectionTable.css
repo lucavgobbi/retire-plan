@@ -5,7 +5,7 @@
   max-width: 100%;
   max-height: 70vh;
   overflow: auto;
-  border: 1px solid #d3d9de;
+  border: 1px solid var(--border-cool);
   border-radius: 6px;
   container-type: inline-size;
 }
@@ -34,14 +34,14 @@
 .comparison-projection > thead > tr > th,
 .comparison-projection > tbody > tr > :is(th, td) {
   padding: 5px 8px;
-  border-bottom: 1px solid #d3d9de;
+  border-bottom: 1px solid var(--border-cool);
 }
 
 .comparison-projection > thead > tr > th {
   position: sticky;
   top: 0;
   z-index: 4;
-  background: #eef2f5;
+  background: var(--surface-hover);
   text-align: left;
 }
 
@@ -56,28 +56,27 @@
 }
 
 .comparison-projection colgroup[data-parity="even"] {
-  background: #f1f5f8;
+  background: var(--surface-subtle);
 }
 
 .comparison-projection colgroup[data-parity="odd"] {
-  background: #e5edf2;
+  background: var(--surface-sunken);
 }
 
 .comparison-projection > thead > tr > th[data-parity="even"] {
-  background: #e9eff3;
+  background: var(--surface-sunken);
 }
 
 .comparison-projection > thead > tr > th[data-parity="odd"] {
-  background: #dae4eb;
+  background: var(--surface-strong);
 }
 
 .comparison-projection > thead > tr > .comparison-scenario-header {
   min-width: 6rem;
   max-width: 10rem;
-  border-top: 3px solid var(--comparison-scenario-color, #64748b);
-  background: #f8fafc;
-  background: color-mix(in srgb, var(--comparison-scenario-color, #64748b) 13%, white);
-  color: #172333;
+  border-top: 3px solid var(--comparison-scenario-color, var(--chart-adjustment));
+  background: var(--surface-subtle);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
 
@@ -90,7 +89,7 @@
   width: var(--comparison-age-width);
   min-width: var(--comparison-age-width);
   max-width: var(--comparison-age-width);
-  background: #fff;
+  background: var(--surface);
   text-align: left;
 }
 
@@ -99,18 +98,18 @@
   width: var(--comparison-year-width);
   min-width: var(--comparison-year-width);
   max-width: var(--comparison-year-width);
-  border-right: 1px solid #c6d1d8;
+  border-right: 1px solid var(--border-strong);
 }
 
 .comparison-projection > thead > tr > :is(.comparison-age, .comparison-year) {
   z-index: 5;
-  background: #dde5ea;
+  background: var(--surface-strong);
   vertical-align: bottom;
   overflow-wrap: anywhere;
 }
 
 .comparison-projection > tbody > .comparison-decade > :is(.comparison-age, .comparison-year) {
-  background: #e7edf2;
+  background: var(--surface-sunken);
   font-weight: 600;
 }
 
@@ -122,17 +121,32 @@
 }
 
 .comparison-projection .comparison-value {
-  background: color-mix(in srgb, var(--comparison-scenario-color, #64748b) 5%, transparent);
+  background: var(--surface-subtle);
   text-align: right;
   white-space: nowrap;
 }
 
 .comparison-projection .comparison-decade .comparison-value {
-  background: color-mix(in srgb, var(--comparison-scenario-color, #64748b) 12%, transparent);
+  background: var(--surface-hover);
+}
+
+/* Tinted backgrounds need color-mix(); engines without it keep the solid token
+   backgrounds above (a var()-bearing fallback declaration would otherwise win
+   the cascade and compute to transparent). */
+@supports (color: color-mix(in srgb, black, white)) {
+  .comparison-projection > thead > tr > .comparison-scenario-header {
+    background: color-mix(in srgb, var(--comparison-scenario-color, var(--chart-adjustment)) 13%, var(--surface));
+  }
+  .comparison-projection .comparison-value {
+    background: color-mix(in srgb, var(--comparison-scenario-color, var(--chart-adjustment)) 5%, transparent);
+  }
+  .comparison-projection .comparison-decade .comparison-value {
+    background: color-mix(in srgb, var(--comparison-scenario-color, var(--chart-adjustment)) 12%, transparent);
+  }
 }
 
 .comparison-projection [data-metric-start] {
-  border-left: 1px solid #c6d1d8;
+  border-left: 1px solid var(--border-strong);
 }
 
 .comparison-projection [data-total] {
@@ -141,7 +155,7 @@
 
 .comparison-projection > tbody > tr > .comparison-detail-cell {
   padding: 0;
-  background: #f5f8fa;
+  background: var(--surface-subtle);
 }
 
 .comparison-year-details {
@@ -159,10 +173,10 @@
 
 .comparison-scenario-detail {
   min-width: 0;
-  border: 1px solid #d3d9de;
-  border-top: 3px solid var(--comparison-scenario-color, #64748b);
+  border: 1px solid var(--border-cool);
+  border-top: 3px solid var(--comparison-scenario-color, var(--chart-adjustment));
   border-radius: 4px;
-  background: #f5f8fa;
+  background: var(--surface-subtle);
 }
 
 .comparison-scenario-detail > :is(h4, p) {
@@ -224,7 +238,7 @@
 
   .comparison-projection-print > div > table :is(th, td) {
     padding: 3px 5px;
-    border-bottom: 1px solid #c6d1d8;
+    border-bottom: 1px solid var(--border-strong);
     text-align: right;
     overflow-wrap: anywhere;
   }
@@ -235,7 +249,7 @@
   }
 
   .comparison-projection-print thead th {
-    border-top: 3px solid var(--comparison-scenario-color, #64748b);
+    border-top: 3px solid var(--comparison-scenario-color, var(--chart-adjustment));
   }
 
   .comparison-projection-print tr,

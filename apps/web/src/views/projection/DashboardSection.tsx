@@ -19,8 +19,9 @@ import {
   runCapturesRrifMinimum,
   taxStackSeries,
 } from "./charts/adapters";
-import { PALETTE, STACK_COLORS } from "./charts/palette";
+import { FADED_OPACITY, PALETTE, STACK_COLORS } from "./charts/palette";
 import { ChartCard } from "./charts/ChartCard";
+import { ChartInteractionProvider } from "./charts/chartInteraction";
 import { AccountFlowsChart } from "./charts/AccountFlowsChart";
 import { ContributionRoomChart } from "./charts/ContributionRoomChart";
 import { DrawDownChart } from "./charts/DrawDownChart";
@@ -116,13 +117,15 @@ export function DashboardSection({ result, analysis }: { result?: SimulationResu
   return (
     <section aria-label="Dashboard" className="dashboard">
       <div className="chart-grid">
-        {charts
-          .filter((chart) => !workspace.hiddenProjectionCharts?.includes(chart.id))
-          .map((chart) => (
-            <ChartCard key={chart.id} {...chart}>
-              {chart.body}
-            </ChartCard>
-          ))}
+        <ChartInteractionProvider>
+          {charts
+            .filter((chart) => !workspace.hiddenProjectionCharts?.includes(chart.id))
+            .map((chart) => (
+              <ChartCard key={chart.id} {...chart}>
+                {chart.body}
+              </ChartCard>
+            ))}
+        </ChartInteractionProvider>
       </div>
     </section>
   );
@@ -167,7 +170,7 @@ function dashboardCharts(data: DashboardData, peers?: DashboardData[]) {
             subtitle: "p10–p90 band across simulated paths; dashed median (ensemble, not one path)",
             ariaLabel: "Monte Carlo net worth range chart",
             legend: [
-              { label: "Middle 80% of paths (p10–p90)", color: "rgba(37, 99, 235, 0.35)" },
+              { label: "Middle 80% of paths (p10–p90)", color: PALETTE.color1, opacity: 0.25 },
               { label: "Median path (p50)", color: PALETTE.color1 },
             ],
             help: MC_FAN_HELP,
@@ -206,7 +209,7 @@ function dashboardCharts(data: DashboardData, peers?: DashboardData[]) {
           label,
           color: STACK_COLORS[i % STACK_COLORS.length]!,
         })),
-        { label: "Debt (owed, below zero)", color: "rgba(220, 38, 38, 0.55)" },
+        { label: "Debt (owed, below zero)", color: PALETTE.color5, opacity: FADED_OPACITY },
         { label: "Net worth marker", color: PALETTE.ink },
       ],
       help: NET_WORTH_HELP,
@@ -260,10 +263,11 @@ function dashboardCharts(data: DashboardData, peers?: DashboardData[]) {
           label: `${label} contributions`,
           color: STACK_COLORS[i]!,
         })),
-        // Withdrawal swatches reuse the account color at reduced alpha (8-digit hex).
+        // Withdrawal swatches reuse the account color at reduced opacity.
         ...["TFSA", "RRSP", "Non-registered", "Cash"].map((label, i) => ({
           label: `${label} withdrawals (below zero)`,
-          color: `${STACK_COLORS[i]}59`,
+          color: STACK_COLORS[i]!,
+          opacity: FADED_OPACITY,
         })),
       ],
       help: ACCOUNT_FLOWS_HELP,
@@ -380,21 +384,23 @@ export function ComparisonDashboard({ scenarios }: { scenarios: ComparisonChartS
           role="group"
           aria-label={title}
         >
-          {scenarios.map(({ run, label, color, birthYear, path }, index) => {
-            const chart = charts[index]?.find((item) => item.id === id);
-            const ensemble = id === "mc-fan" || id === "shortfall-risk";
-            const scenario = { label, color, birthYear, path: ensemble ? "Monte Carlo ensemble" : path };
-            return chart ? (
-              <ChartCard key={run.id} {...chart} scenario={scenario}>
-                {chart.body}
-              </ChartCard>
-            ) : (
-              <div className="item-surface compare-scenario-card" key={run.id} style={{ borderTopColor: color }}>
-                <strong>{label}</strong>
-                <p className="hint">Available for Monte Carlo runs.</p>
-              </div>
-            );
-          })}
+          <ChartInteractionProvider>
+            {scenarios.map(({ run, label, color, birthYear, path }, index) => {
+              const chart = charts[index]?.find((item) => item.id === id);
+              const ensemble = id === "mc-fan" || id === "shortfall-risk";
+              const scenario = { label, color, birthYear, path: ensemble ? "Monte Carlo ensemble" : path };
+              return chart ? (
+                <ChartCard key={run.id} {...chart} scenario={scenario}>
+                  {chart.body}
+                </ChartCard>
+              ) : (
+                <div className="item-surface compare-scenario-card" key={run.id} style={{ borderTopColor: color }}>
+                  <strong>{label}</strong>
+                  <p className="hint">Available for Monte Carlo runs.</p>
+                </div>
+              );
+            })}
+          </ChartInteractionProvider>
         </div>
       ))}
     </section>

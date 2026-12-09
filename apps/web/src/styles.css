@@ -1,3 +1,4 @@
+@import "./theme.css";
 @import "./components/layout.css";
 
 :root {
@@ -10,20 +11,13 @@
     "Segoe UI",
     sans-serif;
   color: var(--text-color);
-  background: #f2f4f1;
+  background: var(--page-bg);
   font-synthesis: none;
   line-height: 1.5;
   font-weight: 400;
-  --text-color: #233b3a;
-  --accent: #24665a;
-  --danger: #8c342c;
-  --danger-surface: #f8ebe9;
-  --border: #d9e1dc;
-  --muted: #60706b;
-  --surface: #fff;
+  accent-color: var(--accent-solid);
   --control-height: 2rem;
   --icon-color: var(--muted);
-  --icon-danger-color: #b0665e;
 }
 * {
   box-sizing: border-box;
@@ -48,13 +42,13 @@ button {
   cursor: pointer;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   min-height: 40px;
   padding: 0.5rem 0.8rem;
 }
 button:hover:where(:not(:disabled)) {
-  background: #edf3ef;
+  background: var(--surface-hover);
 }
 button:disabled {
   cursor: default;
@@ -65,13 +59,13 @@ button:disabled {
   padding-block: 0;
 }
 .button-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: white;
+  background: var(--accent-solid);
+  border-color: var(--accent-solid);
+  color: var(--on-accent);
 }
 button.button-primary:hover:not(:disabled) {
-  background: #173e34;
-  border-color: #173e34;
+  background: var(--accent-solid-hover);
+  border-color: var(--accent-solid-hover);
 }
 .button-danger {
   color: var(--danger);
@@ -93,9 +87,9 @@ a {
 input,
 select,
 textarea {
-  border: 1px solid #c3cfc7;
+  border: 1px solid var(--border-input);
   border-radius: 5px;
-  background: white;
+  background: var(--surface);
   color: inherit;
   padding: 0.45rem 0.55rem;
   max-width: 100%;
@@ -147,7 +141,7 @@ p {
   font-size: 0.62rem;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: #637b72;
+  color: var(--muted);
 }
 .brand {
   font-size: 1.65rem;
@@ -156,8 +150,8 @@ p {
 }
 .local-badge {
   margin-left: auto;
-  border: 1px solid #bfd1c5;
-  background: #e7eee8;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-hover);
   padding: 5px 10px;
   border-radius: 20px;
   font-size: 0.72rem;
@@ -166,7 +160,7 @@ p {
 .main-nav {
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid #cdd8cf;
+  border-bottom: 1px solid var(--border-strong);
   margin-bottom: 24px;
 }
 .main-nav button {
@@ -179,16 +173,16 @@ p {
   font-weight: 600;
 }
 .main-nav button[aria-current="page"] {
-  background: #e0ebe2;
-  color: #173e34;
-  box-shadow: inset 0 -3px #35735b;
+  background: var(--tab-active-bg);
+  color: var(--tab-active-text);
+  box-shadow: inset 0 -3px var(--tab-active-line);
 }
 main {
   min-height: 65vh;
 }
 .app-footer {
   padding: 18px 0 22px;
-  color: #6a7c73;
+  color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.5;
   text-align: center;
@@ -202,7 +196,7 @@ main {
   max-width: 100%;
 }
 .app-footer-separator {
-  color: #a3b0a9;
+  color: var(--muted-faint);
 }
 .app-footer-link {
   display: inline-flex;
@@ -235,7 +229,7 @@ main {
   position: absolute;
   left: 10px;
   top: -50px;
-  background: white;
+  background: var(--surface);
   padding: 8px;
   z-index: 100;
 }
@@ -264,19 +258,19 @@ main {
 }
 .error,
 .field-error {
-  color: #9d3030;
+  color: var(--danger);
 }
 .error-banner,
 [role="alert"] {
-  border: 1px solid #e9b9af;
+  border: 1px solid var(--error-border);
   border-radius: 6px;
-  background: #fff4ef;
+  background: var(--error-bg);
   padding: 12px 16px;
-  color: #8c342c;
+  color: var(--danger);
 }
 .banner {
-  border: 1px solid #c7d8c8;
-  background: #eaf2e7;
+  border: 1px solid var(--success-border);
+  background: var(--success-bg);
   padding: 12px 16px;
   border-radius: 6px;
   margin-bottom: 18px;
@@ -295,14 +289,14 @@ th,
 td {
   text-align: left;
   padding: 9px 11px;
-  border-bottom: 1px solid #e2e8e2;
+  border-bottom: 1px solid var(--hairline);
 }
 th {
-  background: #edf2ed;
+  background: var(--surface-hover);
   font-weight: 650;
 }
 tbody tr:nth-child(even) {
-  background: #f8faf7;
+  background: var(--surface-subtle);
 }
 .numeric,
 .money {
@@ -386,15 +380,15 @@ main {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: #f2f4f1;
-  box-shadow: 0 1px 0 #cdd8cf;
+  background: var(--page-bg);
+  box-shadow: 0 1px 0 var(--border-strong);
   padding: 14px 0;
 }
 .dialog-overlay {
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: rgba(23, 43, 38, 0.45);
+  background: var(--overlay);
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -402,7 +396,7 @@ main {
   overflow: auto;
 }
 .dialog-panel {
-  box-shadow: 0 12px 40px rgba(23, 43, 38, 0.25);
+  box-shadow: var(--shadow-modal);
   max-width: 680px;
   width: 100%;
   padding: 20px 22px;
@@ -459,20 +453,20 @@ main {
   padding: 0.65rem 0.9rem;
   border-radius: 6px;
   font-size: 0.85rem;
-  border: 1px solid #e9b9af;
-  background: #fff4ef;
-  color: #8c342c;
+  border: 1px solid var(--error-border);
+  background: var(--error-bg);
+  color: var(--danger);
 }
 .edit-notice {
   padding: 0.65rem 0.9rem;
   border-left: 3px solid var(--accent);
-  background: #e9f2e8;
+  background: var(--success-bg);
   font-weight: 600;
   margin-bottom: 8px;
 }
 .draft-notice {
-  color: #70571f;
-  background: #fff8e7;
+  color: var(--warn-text);
+  background: var(--warn-bg);
   border-radius: 5px;
   padding: 0.5rem 0.75rem;
   font-size: 0.85rem;

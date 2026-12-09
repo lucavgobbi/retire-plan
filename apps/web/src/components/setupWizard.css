@@ -26,11 +26,11 @@ body:has(.setup-wizard[open]) {
   margin: auto;
   overflow: auto;
   color: inherit;
-  box-shadow: 0 12px 40px rgb(23 43 38 / 25%);
+  box-shadow: var(--shadow-modal);
 }
 
 .setup-wizard::backdrop {
-  background: rgb(23 43 38 / 45%);
+  background: var(--overlay);
 }
 
 .setup-wizard-header,

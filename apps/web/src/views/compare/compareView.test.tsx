@@ -95,8 +95,14 @@ describe("Compare tab", () => {
     const baselineChart = within(charts.getByRole("figure", { name: /Base scenario/ }));
     const alternativeChart = within(charts.getByRole("figure", { name: /Earlier retirement/ }));
     fireEvent.keyDown(baselineChart.getByRole("img"), { key: "End" });
-    fireEvent.keyDown(alternativeChart.getByRole("img"), { key: "End" });
     expect(baselineChart.getByRole("status").textContent).toMatch(/Base scenario · 2048 \(age 67\).*CPP \$8,000/);
+    const crosshairX = (chart: ReturnType<typeof within>) =>
+      chart.getByRole("img").querySelector(".chart-interaction-crosshair")?.getAttribute("x1") ?? null;
+    expect(crosshairX(baselineChart)).not.toBeNull();
+    expect(crosshairX(alternativeChart)).toBe(crosshairX(baselineChart));
+    expect(alternativeChart.queryByRole("status")).toBeNull();
+    fireEvent.keyDown(alternativeChart.getByRole("img"), { key: "End" });
+    expect(baselineChart.queryByRole("status")).toBeNull();
     expect(alternativeChart.getByRole("status").textContent).toMatch(/Earlier retirement · 2048 \(age 67\).*CPP \$0/);
     const yTicks = (chart: ReturnType<typeof within>) =>
       [...chart.getByRole("img").querySelectorAll('text[text-anchor="end"]')].map((row) => row.textContent);

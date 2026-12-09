@@ -23,7 +23,7 @@
 :is(button, summary).icon-button:hover:not(:disabled),
 :is(button, summary).icon-button:focus-visible {
   color: var(--accent);
-  background: #edf3ef;
+  background: var(--surface-hover);
 }
 :is(button, summary).icon-button:focus-visible {
   outline: 2px solid var(--accent);
@@ -46,7 +46,7 @@ summary.icon-button::-webkit-details-marker {
   display: none;
 }
 details[open] > summary.icon-button {
-  background: #edf3ef;
+  background: var(--surface-hover);
 }
 button.icon-button.icon-button-with-label {
   width: auto;
@@ -66,7 +66,7 @@ button.icon-button.icon-button-with-label {
   background: var(--surface);
 }
 .icon-button-with-label:is(:hover:not(:disabled), :focus-visible) .icon-button-glyph {
-  background: #edf3ef;
+  background: var(--surface-hover);
 }
 .icon-button-chevron svg {
   transition: transform 0.12s;
@@ -90,8 +90,8 @@ button.icon-button.icon-button-with-label {
   overflow: auto;
   padding: 0.25rem 0.5rem;
   border-radius: 4px;
-  background: #22302b;
-  color: #fff;
+  background: var(--tooltip-bg);
+  color: var(--tooltip-text);
   font-size: 0.75rem;
   line-height: 1.2;
   overflow-wrap: anywhere;

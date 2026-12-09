@@ -18,7 +18,7 @@ export function ChartCard({
   ariaLabel: string;
   children: ReactNode;
   axisLabel?: string;
-  legend?: { label: string; color: string }[];
+  legend?: { label: string; color: string; opacity?: number }[];
   /** Shared explanatory copy ("what it shows / how to read it"); renders the accessible ⓘ help. */
   help?: string;
   scenario?: { label: string; color: string; birthYear: number; path: string };
@@ -45,7 +45,11 @@ export function ChartCard({
         <ul className="chart-legend" aria-label={`${title} series`}>
           {legend.map((item) => (
             <li key={item.label}>
-              <span className="legend-swatch" aria-hidden="true" style={{ backgroundColor: item.color }} />
+              <span
+                className="legend-swatch"
+                aria-hidden="true"
+                style={{ backgroundColor: item.color, opacity: item.opacity }}
+              />
               <span>{item.label}</span>
             </li>
           ))}

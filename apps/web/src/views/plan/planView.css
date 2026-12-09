@@ -27,10 +27,10 @@
   height: 1rem;
 }
 .plan-errors {
-  border: 1px solid #e9b9af;
+  border: 1px solid var(--error-border);
   border-radius: 6px;
-  background: #fff4ef;
-  color: #8c342c;
+  background: var(--error-bg);
+  color: var(--danger);
   padding: 10px 13px;
   margin: 0.8rem 0;
   font-size: 0.87rem;
@@ -89,8 +89,8 @@
   line-height: 1.4;
 }
 .plan-field > input[readonly] {
-  background: #eef2ed;
-  color: #4f6259;
+  background: var(--surface-hover);
+  color: var(--muted);
 }
 .plan-actions {
   flex-wrap: wrap;
@@ -136,16 +136,16 @@
   min-width: 0;
   border: 1px solid var(--border);
   border-radius: 7px;
-  background: #f6f8f5;
+  background: var(--surface-subtle);
   padding: 0.75rem 0.9rem;
 }
 .benefit-amount-guide > summary {
   cursor: pointer;
   font-weight: 650;
-  color: #315747;
+  color: var(--chip-text);
 }
 .benefit-amount-guide > summary:focus-visible {
-  outline: 2px solid #24665a;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 3px;
 }
