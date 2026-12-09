@@ -379,6 +379,28 @@ describe("structural schema checks", () => {
     expect(validatePlanShape(plan)).toEqual([]);
   });
 
+  it("rejects a second mortgage, duplicate ids and an over-long horizon", () => {
+    const plan = sample() as {
+      debts: Record<string, unknown>[];
+      expenses: Record<string, unknown>[];
+      profile: Record<string, unknown>;
+    };
+    plan.debts.push({ ...plan.debts[0]!, id: "other-mortgage" });
+    expect(validatePlanShape(plan).some((e) => e.includes("mortgages"))).toBe(true);
+    plan.debts.pop();
+    plan.expenses.push({ ...plan.expenses[0]! });
+    expect(validatePlanShape(plan).some((e) => e.includes('"expenses"') && e.includes("share the id"))).toBe(true);
+    plan.expenses.pop();
+    plan.profile.endAge = 121;
+    expect(validatePlanShape(plan).some((e) => e.includes("endAge"))).toBe(true);
+  });
+
+  it("rejects duplicate scenario ids in workspaces and files", () => {
+    const s = { id: "s1", name: "S", basePlanId: "p", simMode: "deterministic" };
+    const errors = validateWorkspace({ meta: null, plan: makeSamplePlan(), scenarios: [s, { ...s }] });
+    expect(errors.some((e) => e.includes("scenarios 1 and 2") && e.includes('"s1"'))).toBe(true);
+  });
+
   it("validates the mortgage payment frequency", () => {
     const plan = sample() as { debts: Record<string, unknown>[] };
     plan.debts[0]!.paymentFrequency = "weekly";

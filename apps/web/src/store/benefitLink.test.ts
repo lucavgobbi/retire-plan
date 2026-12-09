@@ -58,18 +58,14 @@ describe("resolveBenefitLink", () => {
     ["cpp", "other"],
     ["other", "cpp"],
     ["cpp", "cpp"],
-  ] as const)("imports duplicate income IDs in %s / %s order as unlinked", (firstKind, secondKind) => {
+  ] as const)("rejects duplicate income IDs in %s / %s order on import", (firstKind, secondKind) => {
     const workspace = createEmptyWorkspace();
     workspace.plan = planWith(firstKind, "b");
     workspace.plan.incomes.splice(1, 0, { id: "a", kind: secondKind, annualAmount: 2, startAge: 65, raiseRate: 0 });
 
     const imported = parsePlanFile(JSON.parse(JSON.stringify(buildPlanFile(workspace))));
-    expect(imported.ok).toBe(true);
-    if (!imported.ok) return;
-    const { plan } = imported.workspace;
-    expect(plan.incomes.filter(({ id }) => id === "a").map(({ kind }) => kind)).toEqual([firstKind, secondKind]);
-    expect(plan.benefitEstimates?.cpp?.incomeId).toBe("a");
-    expect(resolveBenefitLink(plan, "cpp")).toBeUndefined();
-    expect(resolveBenefitLink(plan, "oas")?.id).toBe("b");
+    expect(imported.ok).toBe(false);
+    if (imported.ok) return;
+    expect(imported.errors.some((e) => e.includes('"incomes"') && e.includes('share the id "a"'))).toBe(true);
   });
 });

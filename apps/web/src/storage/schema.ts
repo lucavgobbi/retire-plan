@@ -11,7 +11,7 @@
 //   (engine validatePlan)  →  import/parse result  {ok:false, errors:[...]}  when any
 //   layer objects. Nothing here ever mutates or wipes data (see db.ts recovery flow).
 import type { Plan, PlanMeta, PlanFile, ScenarioDelta, Workspace } from "../domain/types";
-import { HISTORICAL_DATASET, futureEarningsKind, validatePlan } from "@retire-plan/engine";
+import { HISTORICAL_DATASET, MAX_END_AGE, futureEarningsKind, validatePlan } from "@retire-plan/engine";
 
 /** Current PlanFile JSON payload version (NOT the IndexedDB layout version; see db.ts). */
 export const SCHEMA_VERSION = 3;
@@ -324,8 +324,18 @@ export function validatePlanShape(value: unknown): string[] {
       errors.push(`Plan section "${section}" must be a list.`);
       continue;
     }
+    const firstIndexById = new Map<string, number>();
     list.forEach((item, i) => {
       const label = `Plan section "${section}" entry ${i + 1}`;
+      if (isRecord(item) && isNonEmptyString(item.id)) {
+        const first = firstIndexById.get(item.id);
+        if (first === undefined) firstIndexById.set(item.id, i + 1);
+        else {
+          errors.push(
+            `Plan section "${section}" entries ${first} and ${i + 1} share the id "${item.id}"; each entry needs a unique id.`,
+          );
+        }
+      }
       if (!isRecord(item)) {
         errors.push(`${label} is not an object.`);
         return;
@@ -537,6 +547,9 @@ export function validatePlanShape(value: unknown): string[] {
   if (!isInteger(profile.endAge)) {
     errors.push('Plan profile "endAge" must be a whole number of years.');
   }
+  if (isInteger(profile.endAge) && profile.endAge > MAX_END_AGE) {
+    errors.push(`Plan profile "endAge" must be at most ${MAX_END_AGE}.`);
+  }
   if (!isEnum(profile.province, SUPPORTED_PROVINCES)) {
     errors.push(
       `Plan profile province "${String(profile.province)}" is not supported by this ` +
@@ -693,7 +706,21 @@ export function validateWorkspace(value: unknown): string[] {
     value.scenarios.forEach((s, i) => {
       validateScenarioDelta(s).forEach((e) => errors.push(`Scenario ${i + 1}: ${e}`));
     });
+    errors.push(...duplicateScenarioIds(value.scenarios, "Workspace"));
   }
+  return errors;
+}
+
+function duplicateScenarioIds(scenarios: unknown[], label: string): string[] {
+  const seen = new Map<string, number>();
+  const errors: string[] = [];
+  scenarios.forEach((s, i) => {
+    if (!isRecord(s) || !isNonEmptyString(s.id)) return;
+    const first = seen.get(s.id);
+    if (first === undefined) seen.set(s.id, i + 1);
+    else
+      errors.push(`${label} scenarios ${first} and ${i + 1} share the id "${s.id}"; each scenario needs a unique id.`);
+  });
   return errors;
 }
 
@@ -737,6 +764,7 @@ export function validatePlanFile(value: unknown): string[] {
   value.scenarios.forEach((s, i) => {
     validateScenarioDelta(s).forEach((e) => errors.push(`File scenario ${i + 1}: ${e}`));
   });
+  errors.push(...duplicateScenarioIds(value.scenarios, "File"));
   return errors;
 }
 
