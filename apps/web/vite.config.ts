@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react()],
   test: {
     environment: "jsdom",
+    // theme.test.tsx reads theme.css as text (?raw); vitest otherwise blanks every CSS module.
+    css: { include: [/theme\.css/] },
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["./src/testSetup.ts"],
   },

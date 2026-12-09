@@ -36,7 +36,7 @@
 }
 
 .benefits-tutorial .tutorial-field .tutorial-field-error {
-  color: var(--danger, #a52020);
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -54,7 +54,7 @@
 }
 
 .benefits-tutorial .tutorial-field input[aria-invalid="true"] {
-  border-color: var(--danger, #a52020);
+  border-color: var(--danger);
 }
 
 .benefits-tutorial .tutorial-choice {
@@ -112,8 +112,13 @@
 }
 
 .benefits-tutorial .tutorial-table tr[aria-current="true"] {
-  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  background: var(--surface-hover);
   font-weight: 700;
+}
+@supports (color: color-mix(in srgb, black, white)) {
+  .benefits-tutorial .tutorial-table tr[aria-current="true"] {
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  }
 }
 
 .benefits-tutorial .tutorial-table input {
@@ -211,11 +216,13 @@
 }
 
 .benefits-tutorial .tutorial-chart-bar {
-  fill: color-mix(in srgb, var(--accent) 65%, var(--surface));
+  fill: var(--accent);
+  fill-opacity: 0.65;
 }
 
 .benefits-tutorial .tutorial-chart-bar-selected {
   fill: var(--accent);
+  fill-opacity: 1;
 }
 
 .benefits-tutorial .tutorial-chart-tick,

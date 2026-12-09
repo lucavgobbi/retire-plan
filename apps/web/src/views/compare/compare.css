@@ -44,7 +44,7 @@
 .compare-table-wrap {
   width: 100%;
   overflow: auto;
-  border: 1px solid #d3d9de;
+  border: 1px solid var(--border-cool);
   border-radius: 6px;
 }
 .compare-table {
@@ -58,7 +58,7 @@
   padding: 7px 10px;
   text-align: left;
   vertical-align: top;
-  border-bottom: 1px solid #d3d9de;
+  border-bottom: 1px solid var(--border-cool);
   overflow-wrap: anywhere;
 }
 .compare-table td,
@@ -67,18 +67,18 @@
 }
 .compare-table thead th,
 .compare-section-row th {
-  background: #dde5ea;
+  background: var(--surface-strong);
 }
 .compare-table tbody th[scope="row"] {
-  background: #eef2f5;
+  background: var(--surface-hover);
 }
 .compare-delta {
   display: block;
   font-size: 12px;
-  color: #354454;
+  color: var(--ink);
 }
 .compare-changed {
-  background: #fff3d2;
+  background: var(--highlight-bg);
 }
 .compare-definitions {
   margin-top: 10px;

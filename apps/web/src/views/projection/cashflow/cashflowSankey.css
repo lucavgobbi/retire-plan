@@ -21,7 +21,7 @@
 
 .cashflow-range legend,
 .cashflow-period {
-  color: #52606d;
+  color: var(--muted-cool);
   font-size: 0.82rem;
 }
 
@@ -50,7 +50,7 @@
 
 .cashflow-tooltip {
   align-items: center;
-  background: #f4f7fa;
+  background: var(--surface-subtle);
   border-radius: 6px;
   display: flex;
   flex-wrap: wrap;
@@ -78,7 +78,7 @@
   }
 }
 .cashflow-svg-heading {
-  fill: #52606d;
+  fill: var(--muted-cool);
   font-size: 15px;
   font-weight: 700;
 }
@@ -86,7 +86,7 @@
   cursor: pointer;
 }
 .cashflow-flow text {
-  fill: #1f2933;
+  fill: var(--ink);
   font-size: 15px;
 }
 .cashflow-ribbon {
@@ -104,7 +104,7 @@
   outline: none;
 }
 .cashflow-flow:focus-visible rect {
-  stroke: #1f2933;
+  stroke: var(--ink);
   stroke-width: 2;
 }
 
@@ -114,24 +114,24 @@
   margin-block: 0.5rem;
 }
 .cashflow-notes strong {
-  color: #9a3412;
+  color: var(--warn-text);
 }
 .cashflow-direct-transfer {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.25rem 1rem;
-  border-inline-start: 3px solid #7c3aed;
-  background: #f6f3fc;
+  border-inline-start: 3px solid var(--purple-border);
+  background: var(--purple-bg);
   padding: 0.55rem 0.75rem;
 }
 .cashflow-direct-transfer span span {
   display: block;
   font-size: 0.82rem;
-  color: #52606d;
+  color: var(--muted-cool);
 }
 .cashflow-breakdown {
-  border-top: 1px solid #dbe3eb;
+  border-top: 1px solid var(--hairline);
   padding-top: 0.7rem;
   margin-top: 0.5rem;
 }
@@ -161,7 +161,7 @@
   padding-block: 0.2rem;
 }
 .cashflow-breakdown-total {
-  border-top: 1px solid #dbe3eb;
+  border-top: 1px solid var(--hairline);
   font-weight: 700;
   margin-top: 0.25rem;
 }

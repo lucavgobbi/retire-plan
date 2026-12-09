@@ -3,6 +3,7 @@ import type { StorageProvider } from "../storage";
 import { BaseScenarioSettings } from "./BaseScenarioSettings";
 import { IconButton } from "./IconButton";
 import { FileControls } from "./FileControls";
+import { ThemeSetting } from "./ThemeSetting";
 import { trapTab } from "./tabbable";
 import "../settingsDialog.css";
 
@@ -41,6 +42,7 @@ export function SettingsDialog({ provider, onClose }: { provider?: StorageProvid
           </div>
           <IconButton icon="close" label="Close settings" onClick={onClose} />
         </header>
+        <ThemeSetting />
         {provider && <FileControls provider={provider} />}
         <BaseScenarioSettings />
       </div>

@@ -1,7 +1,7 @@
 import type { RunRecord, YearResult } from "../../domain/types";
 import { yearForAge } from "../projection/fmt";
 
-export const COMPARISON_COLORS = ["#2563eb", "#0f766e", "#b45309"];
+export const COMPARISON_COLORS = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)"];
 
 export interface ComparisonColumn {
   run: RunRecord;

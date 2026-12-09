@@ -36,9 +36,9 @@ const colors: Record<FlowKind, string> = {
   transfer: PALETTE.color4,
   expense: PALETTE.color2,
   tax: PALETTE.color3,
-  debt: "#9f3459",
-  cash: "#3f7187",
-  adjustment: "#64748b",
+  debt: "var(--chart-debt)",
+  cash: "var(--chart-cash)",
+  adjustment: "var(--chart-adjustment)",
 };
 const money = (cents: number) => fmtMoneyDetail(cents / 100);
 
