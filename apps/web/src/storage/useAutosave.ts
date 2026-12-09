@@ -46,6 +46,9 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
   const paused = useRef(false);
   const expectedJson = useRef<string | null>(null);
   const completedJson = useRef<string | null>(null);
+  // The workspace this tab started with: leaving without edits never needs a prompt.
+  const loadedJson = useRef<string | null>(null);
+  loadedJson.current ??= JSON.stringify(workspace);
   const enqueuedJson = useRef<string | null>(null);
   const generation = useRef(0);
   const mounted = useRef(true);
@@ -142,7 +145,9 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
     };
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       flushPending();
-      if (JSON.stringify(workspaceRef.current) === completedJson.current) return;
+      const current = JSON.stringify(workspaceRef.current);
+      if (current === completedJson.current || (completedJson.current === null && current === loadedJson.current))
+        return;
       event.preventDefault();
       event.returnValue = "";
     };
