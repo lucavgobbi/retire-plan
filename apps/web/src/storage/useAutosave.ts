@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Workspace } from "../domain/types";
 import { storage, type StorageProvider } from "./db";
 import { WorkspaceConflictError } from "./core";
+import { validateWorkspace } from "./schema";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 export interface AutosaveOptions {
@@ -125,6 +126,35 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
       if (timer.current !== null) clearTimeout(timer.current);
     };
   }, [workspace, delayMs, enabled, requestSave, revision]);
+
+  // Page lifecycle. A debounced edit is otherwise lost if the tab is hidden, closed or reloaded
+  // during the debounce window: flush it now, and ask before unloading while the latest
+  // workspace is not yet confirmed by the provider. Invalid mid-edit input keeps its debounce.
+  useEffect(() => {
+    if (!enabled) return;
+    const flushPending = () => {
+      if (validateWorkspace(workspaceRef.current).length > 0) return;
+      if (timer.current !== null) clearTimeout(timer.current);
+      requestSave();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushPending();
+    };
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      flushPending();
+      if (JSON.stringify(workspaceRef.current) === completedJson.current) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", flushPending);
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", flushPending);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [enabled, requestSave]);
 
   const saveNow = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current);

@@ -170,7 +170,10 @@ Printing always uses the light theme.
 
 Applied changes autosave after 800 ms to IndexedDB database `retire-plan` (layout
 version 1). The live workspace and up to three recovery backups use separate
-object stores. The save indicator reports success or errors. There is no cloud
+object stores. The save indicator shows unsaved or saving edits, and reports errors. When the tab is
+hidden or closed, a valid edit still waiting for the 800 ms delay is written at once,
+and closing or reloading the tab asks for confirmation until the latest edit is saved.
+There is no cloud
 sync; export a JSON backup to move or retain a workspace outside this browser.
 
 The saved plan carries a revision that each save increments. If the same plan is
