@@ -10,7 +10,7 @@
 //   SC taupe checks (this module)  →  migrations (schema version)  →  plan semantics
 //   (engine validatePlan)  →  import/parse result  {ok:false, errors:[...]}  when any
 //   layer objects. Nothing here ever mutates or wipes data (see db.ts recovery flow).
-import type { Plan, PlanMeta, PlanFile, ScenarioDelta, Workspace } from "../domain/types";
+import type { Plan } from "../domain/types";
 import { HISTORICAL_DATASET, MAX_END_AGE, futureEarningsKind, validatePlan } from "@retire-plan/engine";
 
 /** Current PlanFile JSON payload version (NOT the IndexedDB layout version; see db.ts). */
@@ -766,20 +766,6 @@ export function validatePlanFile(value: unknown): string[] {
   });
   errors.push(...duplicateScenarioIds(value.scenarios, "File"));
   return errors;
-}
-
-// Narrowed re-declarations for typed call sites (schema guarantees the shape above).
-export function asPlanMeta(value: unknown): PlanMeta {
-  return value as PlanMeta;
-}
-export function asScenarioDelta(value: unknown): ScenarioDelta {
-  return value as ScenarioDelta;
-}
-export function asPlan(planJson: PlanFile["plans"][number] | undefined): Plan {
-  return planJson!.plan as unknown as Plan;
-}
-export function asWorkspace(value: unknown): Workspace {
-  return value as Workspace;
 }
 
 export function validateBaseScenario(value: unknown): string[] {
