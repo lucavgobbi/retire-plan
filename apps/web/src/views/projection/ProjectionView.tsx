@@ -135,7 +135,7 @@ export function ProjectionView() {
     dispatch({ type: "projection/setActiveTab", tab });
   };
 
-  const failureAge = run && !run.result.summary.success ? (run.result.summary.failureAge ?? null) : null;
+  const runFailed = run !== null && !run.result.summary.success;
   // The SAME run snapshot birth year feeds the table and the Sankey so calendar
   // years agree everywhere; a run's snapshot wins over the live plan profile.
   const birthYear = run?.birthYear ?? workspace.workspace.plan.profile.birthYear;
@@ -295,9 +295,10 @@ export function ProjectionView() {
               </>
             )}
           </p>
-          {failureAge !== null && (
+          {runFailed && (
             <FailBanner
               summary={run.result.summary}
+              terminalAge={run.result.years.at(-1)?.age}
               onJump={(age) => {
                 setActiveTab("cashflow");
                 setJumpAge(age);

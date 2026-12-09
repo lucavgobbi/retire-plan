@@ -279,6 +279,17 @@ describe("ProjectionView", () => {
     );
   });
 
+  it("shows a failure banner for a funded run that ends with negative net worth", async () => {
+    const outcome = {
+      result: { years: [], summary: { success: false, finalNetWorth: -1234 } },
+    } as unknown as RunOutcome;
+    renderView(makeWorkspace(), () => Promise.resolve(outcome));
+    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await waitFor(() => expect(document.querySelector(".fail-banner")).toBeTruthy());
+    expect(document.querySelector(".fail-banner")!.textContent).toMatch(/negative net worth/i);
+    expect(document.querySelector(".fail-banner")!.textContent).not.toMatch(/fails at age/i);
+  });
+
   it("shows busy and cancel state, and ignores a late result after cancellation", async () => {
     let finish: (() => void) | undefined;
     const simulationRunner: SimulationRunner = () =>
