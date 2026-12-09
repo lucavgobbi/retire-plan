@@ -1,0 +1,31 @@
+.dollar-basis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.75rem 0;
+}
+.dollar-basis .plan-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+.dollar-basis-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.dollar-basis-rate input {
+  width: 4.5rem;
+  height: var(--control-height);
+}
+.dollar-basis-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+.dollar-basis .field-error {
+  flex-basis: 100%;
+  margin: 0;
+}

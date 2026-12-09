@@ -1,4 +1,5 @@
 import type { RunRecord } from "../../domain/types";
+import { dollarBasisOf } from "../../domain/todaysDollars";
 import { useWorkspace } from "../../store/api";
 import { CashflowSankey } from "../projection/cashflow/CashflowSankey";
 import { resolveSankeyRange, runYearRange } from "../projection/sankeyRange";
@@ -41,6 +42,7 @@ export function ComparisonCashflow({
                 rangeOptions={sharedRange ? years : undefined}
                 onRangeChange={(range) => dispatch({ type: "projection/setSankeyRange", range })}
                 showAccounts={workspace.projectionSankeyShowAccounts === true}
+                inflationAdjusted={dollarBasisOf(workspace).todaysDollars}
                 onShowAccountsChange={(showAccounts) =>
                   dispatch({ type: "projection/setSankeyShowAccounts", showAccounts })
                 }

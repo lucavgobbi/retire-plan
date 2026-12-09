@@ -53,11 +53,24 @@ export const SAVINGS_TARGETS = ["rrsp-match", "rrsp", "tfsa", "nonreg", "cash", 
 export const SUPPORTED_PROVINCES = ["ON"] as const;
 export const WITHDRAWAL_STRATEGIES = ["manual", "tax-minimizing"] as const;
 export const PROJECTION_TABS = ["charts", "cashflow", "compare"] as const;
+export const MIN_INFLATION_RATE = -0.5;
+export const MAX_INFLATION_RATE = 0.5;
 
 function validateProjectionPreferences(value: Record<string, unknown>, label: string): string[] {
   const errors: string[] = [];
   if (value.projectionSankeyShowAccounts !== undefined && typeof value.projectionSankeyShowAccounts !== "boolean") {
     errors.push(`${label} projectionSankeyShowAccounts must be a boolean when present.`);
+  }
+  if (value.projectionTodaysDollars !== undefined && typeof value.projectionTodaysDollars !== "boolean") {
+    errors.push(`${label} projectionTodaysDollars must be a boolean when present.`);
+  }
+  if (
+    value.projectionInflationRate !== undefined &&
+    (!isFiniteNumber(value.projectionInflationRate) ||
+      value.projectionInflationRate < MIN_INFLATION_RATE ||
+      value.projectionInflationRate > MAX_INFLATION_RATE)
+  ) {
+    errors.push(`${label} projectionInflationRate must be a fraction from -0.5 to 0.5 when present.`);
   }
   if (value.projectionActiveTab !== undefined && !isEnum(value.projectionActiveTab, PROJECTION_TABS)) {
     errors.push(`${label} projectionActiveTab must be "charts", "cashflow", or "compare" when present.`);

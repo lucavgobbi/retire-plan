@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { focusAfterAction } from "../../components/buttonFocus";
 import { ResetRunsButton } from "../../components/ResetRunsButton";
 import { IconButton } from "../../components/IconButton";
 import { ViewHeader } from "../../components/ViewHeader";
+import { DollarBasisControl } from "../../components/DollarBasisControl";
+import { displayRun, dollarBasisOf } from "../../domain/todaysDollars";
 import type { ProjectionActiveTab } from "../../domain/types";
 import { useProjectionRun, useRuns, useWorkspace } from "../../store/api";
 import { DashboardSection } from "./DashboardSection";
@@ -74,9 +76,20 @@ export function ProjectionView() {
       workspace.setBaseScenario({ retirementAge: age });
     }
   };
-  const { run, runProjection, stale, isRunning, runCancelled, cancelRun } = useProjectionRun(
-    planId,
-    effectiveScenarioId,
+  const {
+    run: nominalRun,
+    runProjection,
+    stale,
+    isRunning,
+    runCancelled,
+    cancelRun,
+  } = useProjectionRun(planId, effectiveScenarioId);
+  // Every amount below (tables, charts, Sankey, summaries) reads this one
+  // converted run, so the dollar basis applies everywhere at once.
+  const { todaysDollars, inflationRate } = dollarBasisOf(workspace.workspace);
+  const run = useMemo(
+    () => nominalRun && displayRun(nominalRun, { todaysDollars, inflationRate }),
+    [nominalRun, todaysDollars, inflationRate],
   );
   const runButton = useRef<HTMLButtonElement>(null);
   const restoreRunFocus = () =>
@@ -318,7 +331,7 @@ export function ProjectionView() {
                   ›
                 </span>
               </summary>
-              <RunAnalysisSummary run={run} />
+              <RunAnalysisSummary run={run} todaysDollars={todaysDollars} />
               {run.analysis && (
                 <p className="hint">
                   Year table audit counts and failures describe the representative path shown below.
@@ -326,6 +339,7 @@ export function ProjectionView() {
               )}
             </details>
           )}
+          <DollarBasisControl />
           <ProjectionTabs
             prefix="projection"
             label="Projection view"
@@ -374,6 +388,7 @@ export function ProjectionView() {
                 range={sankeyRange}
                 onRangeChange={(range) => workspace.dispatch({ type: "projection/setSankeyRange", range })}
                 showAccounts={workspace.workspace.projectionSankeyShowAccounts === true}
+                inflationAdjusted={todaysDollars}
                 onShowAccountsChange={(showAccounts) =>
                   workspace.dispatch({ type: "projection/setSankeyShowAccounts", showAccounts })
                 }

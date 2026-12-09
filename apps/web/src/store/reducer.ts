@@ -275,6 +275,15 @@ export function reducer(state: StoreState, action: StoreAction): StoreState {
       return withOptional(state, "projectionSankeyRange", action.range && { ...action.range });
     case "projection/setSankeyShowAccounts":
       return { ...state, workspace: { ...workspace, projectionSankeyShowAccounts: action.showAccounts } };
+    case "projection/setDollarBasis":
+      return {
+        ...state,
+        workspace: {
+          ...workspace,
+          projectionTodaysDollars: action.todaysDollars,
+          projectionInflationRate: action.inflationRate,
+        },
+      };
     case "run/store":
       return {
         ...state,

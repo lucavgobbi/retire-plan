@@ -70,4 +70,5 @@ export type Action =
       /** null clears the preference to the full current run. */ range: ProjectionSankeyRange | null;
     }
   | { type: "projection/setComparison"; selection: ProjectionComparison }
-  | { type: "projection/setSankeyShowAccounts"; showAccounts: boolean };
+  | { type: "projection/setSankeyShowAccounts"; showAccounts: boolean }
+  | { type: "projection/setDollarBasis"; todaysDollars: boolean; inflationRate: number };

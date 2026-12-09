@@ -71,6 +71,10 @@ export interface Workspace {
   /** Saved Sankey calendar-year range; absent means the full current run. */
   projectionSankeyRange?: ProjectionSankeyRange;
   projectionSankeyShowAccounts?: boolean;
+  /** Show results in today's dollars (deflated to the first projection year); absent/false = nominal. */
+  projectionTodaysDollars?: boolean;
+  /** Annual inflation used for today's dollars, as a fraction; absent = DEFAULT_TODAYS_DOLLARS_INFLATION. */
+  projectionInflationRate?: number;
 }
 export interface PlanFile {
   schemaVersion: number;
@@ -86,6 +90,10 @@ export interface PlanFile {
   projectionComparisonActiveTab?: ComparisonActiveTab;
   projectionSankeyRange?: ProjectionSankeyRange;
   projectionSankeyShowAccounts?: boolean;
+  /** Show results in today's dollars (deflated to the first projection year); absent/false = nominal. */
+  projectionTodaysDollars?: boolean;
+  /** Annual inflation used for today's dollars, as a fraction; absent = DEFAULT_TODAYS_DOLLARS_INFLATION. */
+  projectionInflationRate?: number;
 }
 export type RunId = string;
 export interface RunRecord {

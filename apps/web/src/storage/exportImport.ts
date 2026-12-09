@@ -52,6 +52,8 @@ export function buildPlanFile(w: Workspace, options: BuildPlanFileOptions = {}):
     ...(w.projectionSankeyShowAccounts !== undefined
       ? { projectionSankeyShowAccounts: w.projectionSankeyShowAccounts }
       : {}),
+    ...(w.projectionTodaysDollars !== undefined ? { projectionTodaysDollars: w.projectionTodaysDollars } : {}),
+    ...(w.projectionInflationRate !== undefined ? { projectionInflationRate: w.projectionInflationRate } : {}),
     plans: [{ meta, plan: structuredCopy(w.plan) }],
     scenarios: w.scenarios.map((scenario) =>
       structuredCopy(!w.meta && scenario.basePlanId === "unsaved" ? { ...scenario, basePlanId: meta.id } : scenario),
@@ -141,6 +143,12 @@ export function parsePlanFile(json: unknown): ParseOk | ParseFailure {
       : {}),
     ...(planFile.projectionSankeyShowAccounts !== undefined
       ? { projectionSankeyShowAccounts: planFile.projectionSankeyShowAccounts }
+      : {}),
+    ...(planFile.projectionTodaysDollars !== undefined
+      ? { projectionTodaysDollars: planFile.projectionTodaysDollars }
+      : {}),
+    ...(planFile.projectionInflationRate !== undefined
+      ? { projectionInflationRate: planFile.projectionInflationRate }
       : {}),
     ...(planFile.projectionComparison ? { projectionComparison: planFile.projectionComparison } : {}),
     plan: entry.plan,
