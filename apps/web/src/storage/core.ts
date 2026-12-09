@@ -39,6 +39,8 @@ export interface RecoveryOutcome {
   kind: "recoverable";
   /** Newest valid backup, if any — also obtainable later via restore(). */
   offered: Workspace | null;
+  /** Set when the stored row was written by a newer RetirePlan; it cannot be replaced by this app. */
+  newerVersion?: number;
 }
 export type LoadResult = LoadOutcome | RecoveryOutcome;
 
@@ -96,8 +98,9 @@ export interface RowDb {
    * on mismatch it writes nothing and throws WorkspaceConflictError.
    */
   putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void>;
-  getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]>;
-  addBackupRow(createdAt: string, workspace: unknown): Promise<string>;
+  /** schemaVersion is the source row's payload version; undefined for legacy backups. */
+  getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[]>;
+  addBackupRow(createdAt: string, workspace: unknown, schemaVersion: number | undefined): Promise<string>;
   deleteBackupRow(key: string): Promise<void>;
 }
 
@@ -136,8 +139,8 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
     const rows = await backend.getBackupRows();
     const newestFirst = [...rows].sort(newestBackupFirst);
     for (const row of newestFirst) {
-      // Backups saved before schema v2 carry no version. The v1 migration also accepts current shapes.
-      const migrated = migrateWorkspaceRow({ schemaVersion: 1, workspace: row.workspace });
+      // Backups saved before source versions were recorded carry none; they are read as v1.
+      const migrated = migrateWorkspaceRow({ schemaVersion: row.schemaVersion ?? 1, workspace: row.workspace });
       if (migrated.ok && validateWorkspace(migrated.workspace).length === 0)
         return normalizeComparisonPreference(migrated.workspace as Workspace);
     }
@@ -170,7 +173,12 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
       const migrated = migrateWorkspaceRow(raw);
       const workspace: unknown = migrated.ok ? migrated.workspace : undefined;
       if (!migrated.ok || validateWorkspace(workspace).length > 0) {
-        return { kind: "recoverable", offered: await newestValidBackup() } as const;
+        const newerVersion = migrated.ok ? undefined : (migrated.newerVersion ?? undefined);
+        return {
+          kind: "recoverable",
+          offered: await newestValidBackup(),
+          ...(newerVersion !== undefined ? { newerVersion } : {}),
+        } as const;
       }
       return { kind: "loaded", workspace: normalizeComparisonPreference(workspace as Workspace) } as const;
     })();
@@ -182,13 +190,10 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
       throw new Error(`Refused to save an invalid workspace (data kept untouched). Problems: ${errors.join("; ")}`);
     }
     const existing = await backend.getWorkspaceRow();
-    if (
-      typeof (existing as Record<string, unknown> | undefined)?.schemaVersion === "number" &&
-      (existing as { schemaVersion: number }).schemaVersion > SCHEMA_VERSION
-    ) {
+    if (isNewerRow(existing)) {
       throw new Error(
         `Refused to overwrite a workspace row saved by a newer RetirePlan ` +
-          `(${String((existing as { schemaVersion: number }).schemaVersion)} > ${SCHEMA_VERSION}). ` +
+          `(${String(existing.schemaVersion)} > ${SCHEMA_VERSION}). ` +
           "Snapshot it and update the app first.",
       );
     }
@@ -212,7 +217,11 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
   async function snapshotDirect(): Promise<void> {
     const raw = await backend.getWorkspaceRow();
     if (raw === undefined || !isRecordRow(raw)) return;
-    await backend.addBackupRow(now(), raw.workspace);
+    // Replacement eligibility comes first: saveDirect refuses to overwrite a newer row, so a
+    // copy of it could never be restored by this app and would only evict usable backups.
+    if (isNewerRow(raw)) return;
+    const schemaVersion = typeof raw.schemaVersion === "number" ? raw.schemaVersion : undefined;
+    await backend.addBackupRow(now(), raw.workspace, schemaVersion);
     const rows = await backend.getBackupRows();
     if (rows.length > FIFO_CAP) {
       const newestFirst = [...rows].sort(newestBackupFirst);
@@ -225,6 +234,11 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
 
 function isRecordRow(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** True when the row's payload version is newer than this app understands. */
+function isNewerRow(value: unknown): value is Record<string, unknown> & { schemaVersion: number } {
+  return isRecordRow(value) && typeof value.schemaVersion === "number" && value.schemaVersion > SCHEMA_VERSION;
 }
 
 /** Auto-increment keys preserve insertion order when timestamps tie. */

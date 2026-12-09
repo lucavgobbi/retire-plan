@@ -25,6 +25,8 @@ export function BootScreen({
   onReady: (ready: ReadyState) => void;
 }) {
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
+  // A row from a newer app cannot be replaced here, so only raw download and session-only use remain.
+  const newerVersion = boot.kind === "recoverable" ? boot.newerVersion : undefined;
   async function recover(workspace: Workspace) {
     try {
       const currentWorkspace = withCurrentAge(workspace, new Date().getFullYear());
@@ -61,11 +63,13 @@ export function BootScreen({
         <p role="alert">
           {boot.kind === "error"
             ? boot.message
-            : "The saved workspace could not be read. Your current data has been kept."}
+            : newerVersion !== undefined
+              ? "This workspace was saved by a newer version of RetirePlan. Your data has not been changed. Update RetirePlan to open it here, or download the raw data."
+              : "The saved workspace could not be read. Your current data has been kept."}
         </p>
         {recoveryError && <p role="alert">{recoveryError}</p>}
         <div className="toolbar">
-          {boot.kind === "recoverable" && boot.offered && (
+          {boot.kind === "recoverable" && boot.offered && newerVersion === undefined && (
             <button onClick={() => void recover(boot.offered!)}>Restore previous workspace</button>
           )}
           {boot.kind === "recoverable" && (
@@ -83,7 +87,9 @@ export function BootScreen({
               Download current data as JSON
             </button>
           )}
-          <button onClick={() => void recover(makeSampleWorkspace())}>Start with the sample plan</button>
+          {newerVersion === undefined && (
+            <button onClick={() => void recover(makeSampleWorkspace())}>Start with the sample plan</button>
+          )}
           <button
             onClick={() => onReady({ kind: "ready", workspace: makeSampleWorkspace(), sample: true, persist: false })}
           >

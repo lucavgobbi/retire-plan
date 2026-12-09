@@ -20,7 +20,9 @@ export interface MemoryRowDbOptions {
 export function createMemoryRowDb(options: MemoryRowDbOptions = {}): RowDb {
   let workspaceRow: unknown = options.seedWorkspaceRow;
   let nextKey = 1;
-  let backups: { key: string; createdAt: string; workspace: unknown }[] = (options.seedBackupRows ?? []).map((row) => ({
+  let backups: { key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[] = (
+    options.seedBackupRows ?? []
+  ).map((row) => ({
     key: String(nextKey++),
     createdAt: row.createdAt,
     workspace: row.workspace,
@@ -38,12 +40,12 @@ export function createMemoryRowDb(options: MemoryRowDbOptions = {}): RowDb {
       }
       workspaceRow = row;
     },
-    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]> {
+    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[]> {
       return [...backups];
     },
-    async addBackupRow(createdAt, workspace): Promise<string> {
+    async addBackupRow(createdAt, workspace, schemaVersion): Promise<string> {
       const key = String(nextKey++);
-      backups.push({ key, createdAt, workspace });
+      backups.push({ key, createdAt, workspace, schemaVersion });
       return key;
     },
     async deleteBackupRow(key: string): Promise<void> {

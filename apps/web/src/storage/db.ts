@@ -68,7 +68,7 @@ export function createStorageProvider(
       store.put(row as object, "singleton");
       await committed;
     },
-    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]> {
+    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[]> {
       const db = await open();
       const tx = db.transaction(BACKUP_STORE, "readonly");
       const store = tx.objectStore(BACKUP_STORE);
@@ -76,15 +76,17 @@ export function createStorageProvider(
         key: number;
         createdAt: string;
         workspace: unknown;
+        schemaVersion?: number;
       }[];
       const rows = entries.map((entry) => ({
         key: String(entry.key),
         createdAt: entry.createdAt,
         workspace: entry.workspace,
+        schemaVersion: entry.schemaVersion,
       }));
       return rows;
     },
-    async addBackupRow(createdAt, workspace): Promise<string> {
+    async addBackupRow(createdAt, workspace, schemaVersion): Promise<string> {
       const db = await open();
       const tx = db.transaction(BACKUP_STORE, "readwrite");
       const committed = transactionToPromise(tx);
@@ -92,6 +94,7 @@ export function createStorageProvider(
         tx.objectStore(BACKUP_STORE).add({
           createdAt,
           workspace,
+          schemaVersion,
         } as object),
       );
       await committed;
