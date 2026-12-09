@@ -230,9 +230,10 @@ describe("planning happens once and is replayed without lookahead", () => {
     const summary = runMonteCarlo(plan, scenarioMc, tables, stub);
 
     // Per-path simulates go through the injected stub (the planner's own candidate
-    // evaluation uses the real stepper directly): exactly `runs` calls, every one
-    // receiving the SAME fixed policy object — planning is not repeated per path.
-    expect(plannedArgs.length).toBe(3);
+    // evaluation uses the real stepper directly): `runs` calls plus one replay of
+    // the median seed, every one receiving the SAME fixed policy object — planning is
+    // not repeated per path.
+    expect(plannedArgs.length).toBe(3 + 1);
     const runArgs = plannedArgs;
     expect(runArgs.every((a) => a !== undefined)).toBe(true);
     // Non-anticipativity: every path replays the SAME fixed policy object.
@@ -273,7 +274,7 @@ describe("planning happens once and is replayed without lookahead", () => {
     // own candidate evaluation uses the real stepper directly), every call receiving
     // the SAME policy object — planning is bounded to a one-time cost, never
     // per-path replanning.
-    expect(plannedArgs.length).toBe(50);
+    expect(plannedArgs.length).toBe(50 + 1); // runs plus the median replay
     const runArgs = plannedArgs;
     expect(runArgs.every((a) => a !== undefined && a === runArgs[0])).toBe(true);
     expect(summary.withdrawalPlan).toBeDefined();

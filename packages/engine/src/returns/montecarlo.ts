@@ -156,17 +156,13 @@ export function runMonteCarlo(
     return simulate(plan, scenario, series, tables, plannedArg);
   };
 
-  // Injected simulators can be stateful. Retain their original results and
-  // aggregate after all calls, as before.
-  const injectedResults =
-    simulate === realSimulate ? undefined : Array.from({ length: cfg.runs }, (_, run) => simulateRun(run));
   const terminalRuns: { run: number; finalNetWorth: number }[] = [];
   const annualSamples = new Map<number, { netWorth: number[]; cumulativeShortfallRuns: number }>();
   let successCount = 0;
   let sampleFailureAge: number | null | undefined;
 
   for (let run = 0; run < cfg.runs; run++) {
-    const result = injectedResults?.[run] ?? simulateRun(run);
+    const result = simulateRun(run);
     terminalRuns.push({ run, finalNetWorth: result.summary.finalNetWorth });
     if (result.summary.success) {
       successCount++;
@@ -207,7 +203,7 @@ export function runMonteCarlo(
         sampleCount,
       };
     });
-  const representativeResult = injectedResults?.[median.run] ?? simulateRun(median.run);
+  const representativeResult = simulateRun(median.run);
   return {
     successRate: successCount / terminalRuns.length,
     percentileNetWorth: {
