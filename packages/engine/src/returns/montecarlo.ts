@@ -13,7 +13,7 @@ import { planWithdrawalPolicy } from "../strategy/withdrawalPlanner";
 import tablesJson from "../../data/tax/ca-2026.json";
 import { loadTables } from "../tax/tables";
 import { MAX_END_AGE } from "../types";
-import { nearestRankIndex } from "./nearestRank";
+import { nearestRankIndex, percentile } from "./nearestRank";
 
 /** Box–Muller: two uniform draws -> one standard-normal draw. */
 function gaussian(rand: Rand): number {
@@ -62,15 +62,6 @@ export type SimulateFn = (
  */
 function noopPolicy(): PlannedWithdrawals {
   return { strategy: "tax-minimizing", fillTargetTaxable: 0, byAge: [] };
-}
-
-/** Nearest-rank quantile of a SORTED array. */
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) {
-    throw new Error("runMonteCarlo: percentile of an empty run set (mcConfig.runs must be >= 1).");
-  }
-  const idx = nearestRankIndex(p, sorted.length);
-  return sorted[idx]!;
 }
 
 export interface MonteCarloAnnualStat {
