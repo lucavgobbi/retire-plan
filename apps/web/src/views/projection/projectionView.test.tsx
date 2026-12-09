@@ -1268,6 +1268,24 @@ describe("canonical column order: each named group's Total is last", () => {
     ]);
   });
 
+  it("column picker groups repeated column names so the TFSA withdrawal checkbox is unambiguous", async () => {
+    render(
+      <StoreProvider initialWorkspace={makeWorkspace()} initialBaseScenario={DEFAULT_SCENARIO_BASE}>
+        <ProjectionView />
+      </StoreProvider>,
+    );
+    await runProjectionToCashflow();
+    openProjectionSettings("Table settings");
+    const withdrawals = screen.getByRole("group", { name: "Withdrawals" });
+    const contributions = screen.getByRole("group", { name: "Contributions" });
+    const tfsaWithdrawal = within(withdrawals).getByRole("checkbox", { name: "TFSA" }) as HTMLInputElement;
+    expect(tfsaWithdrawal).not.toBe(within(contributions).getByRole("checkbox", { name: "TFSA" }));
+    expect(tfsaWithdrawal.checked).toBe(true);
+    fireEvent.click(tfsaWithdrawal);
+    expect(tfsaWithdrawal.checked).toBe(false);
+    expect((within(contributions).getByRole("checkbox", { name: "TFSA" }) as HTMLInputElement).checked).toBe(true);
+  });
+
   it("column config list: each group's last checkbox is the total; no Show everything button", async () => {
     render(
       <StoreProvider initialWorkspace={makeWorkspace()} initialBaseScenario={DEFAULT_SCENARIO_BASE}>
