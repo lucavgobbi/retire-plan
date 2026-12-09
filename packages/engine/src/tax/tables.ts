@@ -151,6 +151,38 @@ function assertRrifFactors(value: unknown, what: string): RrifFactor[] {
   });
 }
 
+const RRIF_FIRST_AGE = 71;
+const RRIF_CAP_AGE = 95;
+
+/** Exactly one row per integer age 71..95 with a finite factor in (0, 1]. */
+function assertRrifComplete(factors: RrifFactor[], what: string): RrifFactor[] {
+  factors.forEach((f, i) => {
+    if (!Number.isInteger(f.age)) {
+      throw new Error(`Tax tables: ${what}[${i}] age ${f.age} must be an integer.`);
+    }
+    if (!(f.factor > 0 && f.factor <= 1)) {
+      throw new Error(`Tax tables: ${what}[${i}] factor ${f.factor} must be in (0, 1].`);
+    }
+  });
+  const seen = new Set<number>();
+  for (const f of factors) {
+    if (seen.has(f.age)) throw new Error(`Tax tables: ${what} has duplicate age ${f.age}.`);
+    seen.add(f.age);
+  }
+  for (let age = RRIF_FIRST_AGE; age <= RRIF_CAP_AGE; age++) {
+    if (!seen.has(age)) {
+      throw new Error(
+        `Tax tables: ${what} is missing a row for age ${age} (ages ${RRIF_FIRST_AGE}-${RRIF_CAP_AGE} are required).`,
+      );
+    }
+  }
+  const outOfRange = factors.find((f) => f.age < RRIF_FIRST_AGE || f.age > RRIF_CAP_AGE);
+  if (outOfRange) {
+    throw new Error(`Tax tables: ${what} age ${outOfRange.age} is outside ${RRIF_FIRST_AGE}-${RRIF_CAP_AGE}.`);
+  }
+  return factors;
+}
+
 function assertRrifMonotonic(factors: RrifFactor[], what: string): RrifFactor[] {
   for (let i = 1; i < factors.length; i++) {
     const prev = factors[i - 1]!;
@@ -251,7 +283,7 @@ export function loadTables(json: unknown): TaxYearTables {
     },
     rrif: {
       minimumFactors: assertRrifMonotonic(
-        assertRrifFactors(rrif.minimumFactors, "rrif.minimumFactors"),
+        assertRrifComplete(assertRrifFactors(rrif.minimumFactors, "rrif.minimumFactors"), "rrif.minimumFactors"),
         "rrif.minimumFactors",
       ),
     },

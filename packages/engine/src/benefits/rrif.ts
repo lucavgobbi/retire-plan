@@ -25,10 +25,14 @@ export function rrifMinimum(
 
   const factors = tables.rrif.minimumFactors;
   if (age >= 95) {
-    const cap = factors[factors.length - 1]!;
+    const cap = factors.find((f) => f.age === 95);
+    if (!cap) throw new Error("rrifMinimum: tax tables have no age-95 RRIF factor.");
     return { minimum: cap.factor * balance, factor: cap.factor };
   }
 
   const entry = factors.find((f) => f.age === age);
-  return entry ? { minimum: entry.factor * balance, factor: entry.factor } : null;
+  if (!entry) {
+    throw new Error(`rrifMinimum: tax tables have no RRIF factor for age ${age}; loadTables requires every age 71-95.`);
+  }
+  return { minimum: entry.factor * balance, factor: entry.factor };
 }

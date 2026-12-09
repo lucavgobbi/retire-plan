@@ -159,6 +159,32 @@ describe("loadTables invariant rejections (fail fast on transposed or law-change
       /rrif\.minimumFactors factors must be non-decreasing with age below the 95 cap/i,
     );
   });
+
+  it("rejects an RRIF schedule with a missing intermediate age", () => {
+    const bad = cloneTables();
+    bad.rrif.minimumFactors = bad.rrif.minimumFactors.filter((f: { age: number }) => f.age !== 80);
+    expect(() => loadTables(bad)).toThrow(/missing a row for age 80/i);
+  });
+
+  it("rejects an RRIF schedule with a missing terminal age-95 row", () => {
+    const bad = cloneTables();
+    bad.rrif.minimumFactors = bad.rrif.minimumFactors.filter((f: { age: number }) => f.age !== 95);
+    expect(() => loadTables(bad)).toThrow(/missing a row for age 95/i);
+  });
+
+  it("rejects fractional ages, out-of-range factors and ages beyond 95", () => {
+    const frac = cloneTables();
+    frac.rrif.minimumFactors[0]!.age = 71.5;
+    expect(() => loadTables(frac)).toThrow(/must be an integer/i);
+
+    const badFactor = cloneTables();
+    badFactor.rrif.minimumFactors[3]!.factor = 1.5;
+    expect(() => loadTables(badFactor)).toThrow(/must be in \(0, 1\]/);
+
+    const extra = cloneTables();
+    extra.rrif.minimumFactors.push({ age: 96, factor: 0.2 });
+    expect(() => loadTables(extra)).toThrow(/outside 71-95/i);
+  });
 });
 
 describe("applyIndexation", () => {
