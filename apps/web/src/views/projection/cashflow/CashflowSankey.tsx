@@ -72,10 +72,10 @@ function ribbon(x1: number, y1: number, x2: number, y2: number, height: number) 
 
 type FlowDiagramProps = Pick<
   ReturnType<typeof aggregateCashflow>,
-  "sources" | "uses" | "sourceCents" | "useCents" | "named" | "categoryOffsetCents"
+  "sources" | "uses" | "sourceCents" | "useCents" | "named"
 >;
 
-function FlowDiagram({ sources, uses, sourceCents, useCents, named, categoryOffsetCents }: FlowDiagramProps) {
+function FlowDiagram({ sources, uses, sourceCents, useCents, named }: FlowDiagramProps) {
   const titleId = useId();
   const [hovered, setHovered] = useState<string>();
   const [focused, setFocused] = useState<string>();
@@ -131,15 +131,15 @@ function FlowDiagram({ sources, uses, sourceCents, useCents, named, categoryOffs
         ) : sourceCents === useCents ? (
           <>
             <span>Period flow</span>
-            <strong>{money(total - categoryOffsetCents)}</strong>
+            <strong>{money(total)}</strong>
           </>
         ) : (
           <>
             <span>
-              Sources <strong>{money(sourceCents - categoryOffsetCents)}</strong>
+              Sources <strong>{money(sourceCents)}</strong>
             </span>
             <span>
-              Uses <strong>{money(useCents - categoryOffsetCents)}</strong>
+              Uses <strong>{money(useCents)}</strong>
             </span>
           </>
         )}
@@ -339,12 +339,6 @@ export function CashflowSankey({
             {data.hasNamedGaps && (
               <p>
                 Difference rows reconcile the reported category totals with the amounts recorded for individual items.
-              </p>
-            )}
-            {data.categoryOffsetCents > 0 && (
-              <p>
-                The diagram and breakdown include {money(data.categoryOffsetCents)} in offsetting items on each side.
-                The period total nets those items.
               </p>
             )}
             {data.shortfallCents > 0 && (

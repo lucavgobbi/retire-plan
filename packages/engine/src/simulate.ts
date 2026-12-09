@@ -746,9 +746,9 @@ export function simulate(
         }
       }
       shortfall = Math.max(0, roundCent(need));
-      // After tax, fund the mortgage before living expenses. Negative expenses
-      // are cash inflows already reflected in the obligation.
-      unpaidMortgage = Math.min(mortgageCash, Math.max(0, need - Math.max(0, expenses)));
+      // After tax, fund the mortgage before living expenses (validated plans
+      // have no negative expenses).
+      unpaidMortgage = Math.min(mortgageCash, Math.max(0, need - expenses));
     }
     // Book contributions at par (ACB grows with every fresh dollar that lands in non-reg).
     nonregBook += contributions.nonreg;
