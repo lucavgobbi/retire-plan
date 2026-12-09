@@ -401,6 +401,15 @@ describe("structural schema checks", () => {
     expect(errors.some((e) => e.includes("scenarios 1 and 2") && e.includes('"s1"'))).toBe(true);
   });
 
+  it("rejects negative expense amounts and expense inflation below -100% on import", () => {
+    const plan = sample() as { expenses: Record<string, unknown>[] };
+    plan.expenses[0]!.annualAmount = -100;
+    expect(validatePlanShape(plan).some((e) => e.includes("annualAmount"))).toBe(true);
+    plan.expenses[0]!.annualAmount = 100;
+    plan.expenses[0]!.inflationRate = -1.5;
+    expect(validatePlanShape(plan).some((e) => e.includes("inflationRate"))).toBe(true);
+  });
+
   it("validates the mortgage payment frequency", () => {
     const plan = sample() as { debts: Record<string, unknown>[] };
     plan.debts[0]!.paymentFrequency = "weekly";

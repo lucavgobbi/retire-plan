@@ -444,6 +444,11 @@ export function validatePlan(plan: Plan): string[] {
     if (asset.value < 0) {
       errors.push(`Asset "${asset.id}" has a negative value (${asset.value}); values cannot be negative.`);
     }
+    if (!Number.isFinite(asset.appreciationRate) || asset.appreciationRate < -1) {
+      errors.push(
+        `Asset "${asset.id}" appreciationRate must be a finite rate of at least -100% (got ${asset.appreciationRate}).`,
+      );
+    }
   }
 
   for (const debt of plan.debts) {
@@ -493,6 +498,12 @@ export function validatePlan(plan: Plan): string[] {
         }
       }
     }
+    if (!Number.isFinite(income.annualAmount) || income.annualAmount < 0) {
+      errors.push(`Income "${income.id}" annualAmount must be a non-negative number (got ${income.annualAmount}).`);
+    }
+    if (!Number.isFinite(income.raiseRate) || income.raiseRate < -1) {
+      errors.push(`Income "${income.id}" raiseRate must be a finite rate of at least -100% (got ${income.raiseRate}).`);
+    }
     if (income.startAge <= 0) {
       errors.push(`Income "${income.id}" startAge must be a positive age (got ${income.startAge}).`);
     }
@@ -531,6 +542,14 @@ export function validatePlan(plan: Plan): string[] {
   }
 
   for (const expense of plan.expenses) {
+    if (!Number.isFinite(expense.annualAmount) || expense.annualAmount < 0) {
+      errors.push(`Expense "${expense.id}" annualAmount must be a non-negative number (got ${expense.annualAmount}).`);
+    }
+    if (!Number.isFinite(expense.inflationRate) || expense.inflationRate < -1) {
+      errors.push(
+        `Expense "${expense.id}" inflationRate must be a finite rate of at least -100% (got ${expense.inflationRate}).`,
+      );
+    }
     if (expense.startAge <= 0) {
       errors.push(`Expense "${expense.id}" startAge must be a positive age (got ${expense.startAge}).`);
     }

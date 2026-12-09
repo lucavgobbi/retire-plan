@@ -58,7 +58,7 @@ export function readAssetDraft(draft: AssetDraft): { errors: string[]; item: Ass
   const errors: string[] = [];
   // Name is optional: a blank name is simply not stored.
   const value = requiredNumber(draft.value, "Value", errors, 0);
-  const appreciationRate = requiredNumber(draft.appreciationRate, "Appreciation rate", errors) / 100;
+  const appreciationRate = requiredNumber(draft.appreciationRate, "Appreciation rate", errors, -100) / 100;
   const saleAge = draft.hasSale ? requiredInteger(draft.saleAge, "Sale age", errors, 1) : undefined;
   const saleCostsPct = draft.hasSale ? requiredNumber(draft.saleCosts, "Sale costs", errors, 0) : undefined;
   if (saleCostsPct !== undefined && saleCostsPct > 100) errors.push("Sale costs cannot exceed 100%.");
