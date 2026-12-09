@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Workspace } from "../domain/types";
 import { storage, type StorageProvider } from "./db";
+import { WorkspaceConflictError } from "./core";
 
 export type AutosaveStatus = "idle" | "saving" | "saved" | "error";
 export interface AutosaveOptions {
@@ -11,6 +12,8 @@ export interface AutosaveOptions {
 export interface AutosaveResult {
   status: AutosaveStatus;
   error: string | null;
+  /** True when the error is a cross-tab conflict: retrying cannot succeed until the tab reloads. */
+  conflict: boolean;
   saveNow: () => void;
   /** True only when this exact editing snapshot has completed persistence. */
   isCurrentSaved: boolean;
@@ -34,6 +37,7 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
   const enabled = options.enabled ?? true;
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [conflict, setConflict] = useState(false);
   const [revision, setRevision] = useState(0);
   const workspaceRef = useRef(workspace);
   workspaceRef.current = workspace;
@@ -56,7 +60,10 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
         expectedJson.current = replacement ? JSON.stringify(replacement) : null;
         completedJson.current = replacement ? JSON.stringify(replacement) : null;
         setStatus(replacement ? "saved" : "idle");
-        if (replacement) setError(null);
+        if (replacement) {
+          setError(null);
+          setConflict(false);
+        }
         setRevision((value) => value + 1);
       }
     };
@@ -87,6 +94,7 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
         completedJson.current = serialized;
         enqueuedJson.current = null;
         setError(null);
+        setConflict(false);
         setStatus("saved");
         // Fast providers can batch saving→saved into the existing saved state;
         // render the newly confirmed snapshot even when the status string repeats.
@@ -96,6 +104,7 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
         if (!mounted.current || generation.current !== request) return;
         enqueuedJson.current = null;
         setError(cause instanceof Error ? cause.message : String(cause));
+        setConflict(cause instanceof WorkspaceConflictError);
         setStatus("error");
       });
   }, [enabled, provider]);
@@ -122,5 +131,5 @@ export function useAutosave(workspace: Workspace, options: AutosaveOptions = {})
     requestSave();
   }, [requestSave]);
   const isCurrentSaved = !paused.current && status === "saved" && completedJson.current === JSON.stringify(workspace);
-  return { status, error, saveNow, isCurrentSaved };
+  return { status, error, conflict, saveNow, isCurrentSaved };
 }

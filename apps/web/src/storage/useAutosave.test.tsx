@@ -164,3 +164,22 @@ describe("useAutosave serialization (stale-completion blocker regression)", () =
 function makeSampleWorkspaceStableClone(w: Workspace): Workspace {
   return JSON.parse(JSON.stringify(w)) as Workspace;
 }
+
+describe("useAutosave cross-tab conflicts", () => {
+  it("reports a conflict (not a retryable error) when another tab saved first", async () => {
+    const backend = createMemoryRowDb();
+    const thisTab = createRowBackedStorageProvider(backend);
+    const otherTab = createRowBackedStorageProvider(backend);
+    expect((await thisTab.load()).kind).toBe("fresh");
+    await otherTab.save(ws("Other tab"));
+
+    const hook = renderHook(({ value }: { value: Workspace }) => useAutosave(value, { storage: thisTab, delayMs: 1 }), {
+      initialProps: { value: ws("This tab") },
+    });
+    await waitFor(() => expect(hook.result.current.status).toBe("error"));
+    expect(hook.result.current.conflict).toBe(true);
+    expect(hook.result.current.error).toMatch(/changed in another RetirePlan tab/);
+    expect(hook.result.current.isCurrentSaved).toBe(false);
+    expect(await backend.getWorkspaceRow()).toMatchObject({ revision: 1, workspace: { meta: { name: "Other tab" } } });
+  });
+});

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { IDBFactory } from "fake-indexeddb";
 import { createStorageProvider } from "./db";
+import { WorkspaceConflictError } from "./core";
 import { makeSampleWorkspace } from "../data/samplePlan";
 import { buildPlanFile, parsePlanFile } from "./exportImport";
 import { resolveBenefitLink } from "../store/benefitLink";
@@ -69,6 +70,49 @@ describe("IndexedDB-backed provider", () => {
     expect(count).toBe(3);
     expect(db.objectStoreNames.contains("workspace")).toBe(true);
     db.close();
+  });
+
+  describe("two tabs sharing one database", () => {
+    it("refuses a stale tab's save after another tab imported, and keeps the imported plan", async () => {
+      const factory = new IDBFactory();
+      const tabA = createStorageProvider(factory);
+      const tabB = createStorageProvider(factory);
+      await tabA.save(makeSampleWorkspace({ id: "shared", name: "Original" }));
+      expect((await tabA.load()).kind).toBe("loaded");
+      expect((await tabB.load()).kind).toBe("loaded");
+
+      await tabB.save(makeSampleWorkspace({ id: "shared", name: "Imported" }));
+      const stale = tabA.save(makeSampleWorkspace({ id: "shared", name: "Stale edit" }));
+      await expect(stale).rejects.toBeInstanceOf(WorkspaceConflictError);
+
+      const reloaded = await createStorageProvider(factory).load();
+      expect(reloaded).toMatchObject({ kind: "loaded", workspace: { meta: { name: "Imported" } } });
+      expect(await tabB.readRawRow()).toMatchObject({ schemaVersion: 3, revision: 2 });
+    });
+
+    it("commits exactly one of two stale tabs' simultaneous saves", async () => {
+      const factory = new IDBFactory();
+      const tabA = createStorageProvider(factory);
+      const tabB = createStorageProvider(factory);
+      await tabA.load();
+      await tabB.load();
+      const results = await Promise.allSettled([
+        tabA.save(makeSampleWorkspace({ id: "race", name: "From A" })),
+        tabB.save(makeSampleWorkspace({ id: "race", name: "From B" })),
+      ]);
+      const won = results.filter((result) => result.status === "fulfilled");
+      const lost = results.filter((result): result is PromiseRejectedResult => result.status === "rejected");
+      expect(won).toHaveLength(1);
+      expect(lost).toHaveLength(1);
+      expect(lost[0]?.reason).toBeInstanceOf(WorkspaceConflictError);
+
+      const winnerName = results[0]!.status === "fulfilled" ? "From A" : "From B";
+      expect(await createStorageProvider(factory).load()).toMatchObject({
+        kind: "loaded",
+        workspace: { meta: { name: winnerName } },
+      });
+      expect(await tabA.readRawRow()).toMatchObject({ revision: 1 });
+    });
   });
 
   describe("benefitEstimates persistence", () => {
