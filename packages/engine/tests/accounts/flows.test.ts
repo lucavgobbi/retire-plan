@@ -128,6 +128,57 @@ describe("allocateSurplus", () => {
     expect(big.contributions).toEqual({ tfsa: 0, rrsp: 0, nonreg: 0 });
   });
 
+  it("stops at the first applicable prepayment so later steps cannot reuse the same debt", () => {
+    const debt = {
+      id: "m",
+      kind: "mortgage" as const,
+      rate: 0.045,
+      termYears: 25,
+      amortizationYears: 20,
+      balance: 1_000,
+      monthlyPayment: 1_930,
+    };
+    const balances = { tfsa: 0, rrsp: 0, nonreg: 0, debt: 1_000 };
+    const twoPrepays = allocateSurplus(
+      3_000,
+      [
+        { id: "p1", priority: 1, target: "mortgage-prepay" },
+        { id: "p2", priority: 2, target: "mortgage-prepay" },
+      ],
+      { tfsa: 0, rrsp: 0 },
+      balances,
+      debt,
+    );
+    expect(twoPrepays.amounts.mortgage).toBe(1_000);
+    expect(twoPrepays.cash).toBe(2_000);
+    expect(twoPrepays.amounts.mortgage + twoPrepays.cash).toBe(3_000);
+
+    const prepayThenInvest = allocateSurplus(
+      3_000,
+      [
+        { id: "p", priority: 1, target: "mortgage-prepay" },
+        { id: "n", priority: 2, target: "nonreg" },
+      ],
+      { tfsa: 0, rrsp: 0 },
+      balances,
+      debt,
+    );
+    expect(prepayThenInvest.amounts.mortgage).toBe(1_000);
+    expect(prepayThenInvest.contributions.nonreg).toBe(0);
+    expect(prepayThenInvest.cash).toBe(2_000);
+  });
+
+  it("still runs steps that come before the prepayment and skips an inapplicable prepayment", () => {
+    const policy: SavingsPolicyStep[] = [
+      { id: "p", priority: 1, target: "mortgage-prepay" },
+      { id: "n", priority: 2, target: "nonreg" },
+    ];
+    // No outstanding debt: the prepayment is not applicable, so the next step proceeds.
+    const noDebt = allocateSurplus(500, policy, { tfsa: 0, rrsp: 0 }, { tfsa: 0, rrsp: 0, nonreg: 0, debt: 0 });
+    expect(noDebt.contributions.nonreg).toBe(500);
+    expect(noDebt.amounts.mortgage).toBe(0);
+  });
+
   it("keeps an untilAge step active through the boundary age", () => {
     const out = allocateSurplus(
       5_000,
