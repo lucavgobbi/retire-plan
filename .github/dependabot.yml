@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # Proposes weekly pull requests that bump the SHA pins (and their version comments) in .github/workflows.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
