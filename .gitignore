@@ -11,3 +11,4 @@ dist/
 *.backup
 opencode.json
 .oh-my-captain/
+/sample-scenario.json
