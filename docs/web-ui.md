@@ -170,8 +170,17 @@ Printing always uses the light theme.
 
 Applied changes autosave after 800 ms to IndexedDB database `retire-plan` (layout
 version 1). The live workspace and up to three recovery backups use separate
-object stores. The save indicator reports success or errors. There is no cloud
+object stores. The save indicator shows unsaved or saving edits, and reports errors. When the tab is
+hidden or closed, a valid edit still waiting for the 800 ms delay is written at once,
+and closing or reloading the tab asks for confirmation until the latest edit is saved.
+There is no cloud
 sync; export a JSON backup to move or retain a workspace outside this browser.
+
+The saved plan carries a revision that each save increments. If the same plan is
+open in two tabs and another tab saves or imports first, a tab holding an older
+revision does not overwrite it: its save is refused, the indicator says the plan
+changed in another tab, and its edits stay in that tab only. Export a JSON copy from
+Settings, then use **Reload tab** to continue from the saved plan.
 The persisted metadata timestamp updates on save; metadata shown in an open
 session retains its loaded timestamp until the workspace is reopened.
 
@@ -184,7 +193,10 @@ inspection and copying.
 An unreadable saved row opens a recovery screen. Restore an available backup,
 download the untouched raw data, or start with the sample plan after making a
 backup. Storage failures can be handled with an explicitly selected session-only
-workspace. Clearing the browser's site data removes local plans and backups.
+workspace. A row written by a newer RetirePlan is never replaced by this version: the
+screen says so and offers only the raw download and session-only use. Failed recovery
+attempts leave existing backups untouched. Clearing the browser's site data removes
+local plans and backups.
 
 ## Checks and current scope
 

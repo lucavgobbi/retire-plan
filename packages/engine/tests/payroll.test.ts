@@ -203,6 +203,7 @@ describe("employee payroll projections", () => {
 
   it("uses net eligible payroll amounts once in the GIS employment-income calculation", () => {
     const plan = salaryPlan(65, 10_000);
+    plan.incomes.push({ id: "oas", kind: "oas", annualAmount: 8_000, startAge: 65, raiseRate: 0 });
     const withPayroll = run(plan, scenario(enabled)).years[0]!;
     const without = run(plan, scenario(disabled)).years[0]!;
     expect(withPayroll.income.employment).toBe(10_000);
@@ -225,13 +226,14 @@ describe("employee payroll projections", () => {
     expect(draw).toBeGreaterThan(run(plan, scenario(disabled)).years[0]!.withdrawals[type]);
     const extraTaxable = type === "rrsp" ? draw : draw * 0.4 * 0.5;
     expect(year.taxableIncome).toBeCloseTo(79_073 + extraTaxable, 1);
-    expect(80_000 + draw - 75_000 - 5_569.52 - year.tax.total).toBeCloseTo(0, 2);
+    // Draws are whole cents rounded up to cover the need, so allow a cent of overshoot.
+    expect(80_000 + draw - 75_000 - 5_569.52 - year.tax.total).toBeCloseTo(0, 1);
     expect(year.shortfall).toBe(0);
   });
 
   it.each([
-    { first: "nonreg", second: "rrsp", rrspBalance: 100_000, nonregDraw: 20_000, rrspDraw: 2_071.42, tax: 8_489.67 },
-    { first: "rrsp", second: "nonreg", rrspBalance: 5_000, nonregDraw: 17_581.15, rrspDraw: 5_000, tax: 8_999.4 },
+    { first: "nonreg", second: "rrsp", rrspBalance: 100_000, nonregDraw: 20_000, rrspDraw: 2_071.43, tax: 8_489.68 },
+    { first: "rrsp", second: "nonreg", rrspBalance: 5_000, nonregDraw: 17_581.16, rrspDraw: 5_000, tax: 8_999.4 },
   ] as const)("conserves cash and prices the combined tax with $first before $second", (fixture) => {
     const plan = salaryPlan(45, 50_000);
     plan.accounts.push(
@@ -246,7 +248,7 @@ describe("employee payroll projections", () => {
     // + half of the zero-basis sale + the RRSP withdrawal, with both payroll credits.
     expect(year.taxableIncome).toBeCloseTo(49_535 + fixture.nonregDraw / 2 + fixture.rrspDraw, 1);
     expect(year.tax.total).toBe(fixture.tax);
-    expect(50_000 + fixture.nonregDraw + fixture.rrspDraw - 60_000 - 3_581.75 - year.tax.total).toBeCloseTo(0, 2);
+    expect(50_000 + fixture.nonregDraw + fixture.rrspDraw - 60_000 - 3_581.75 - year.tax.total).toBeCloseTo(0, 1);
     expect(year.balances.cash).toBe(0);
     expect(year.shortfall).toBe(0);
   });
@@ -261,7 +263,7 @@ describe("employee payroll projections", () => {
     const settings = scenario(enabled, { withdrawalStrategy: "tax-minimizing" });
     const year = run(plan, settings, { strategy: "tax-minimizing", fillTargetTaxable: 54_535, byAge: [] }).years[0]!;
     expect(year.plannedRrspDraw).toBe(5_000);
-    expect(year.withdrawals).toEqual({ nonreg: 17_581.15, rrsp: 5_000, tfsa: 0 });
+    expect(year.withdrawals).toEqual({ nonreg: 17_581.16, rrsp: 5_000, tfsa: 0 });
     expect(year.tax.total).toBe(8_999.4);
     expect(year.balances.cash).toBe(0);
     expect(year.shortfall).toBe(0);
@@ -307,16 +309,16 @@ describe("employee payroll projections", () => {
     plan.expenses.push({ id: "living", annualAmount: 40_668.69, inflationRate: 0, startAge: 45 });
     const year = run(plan, scenario(enabled)).years[1]!;
     // In 2026 the asset sale contributes $10,000 of proceeds and $5,000 of gains.
-    // A $146.42 non-reg draw offsets enough of that gain to save $253.58 in
+    // A $146.43 non-reg draw (the smallest whole-cent draw that covers the gap) offsets enough of that gain to save $253.58 in
     // income tax, jointly funding the original $400 gap.
-    expect(year.withdrawals.nonreg).toBe(146.42);
-    expect(year.tax.total).toBe(5_895.98);
-    expect(year.balances.nonreg).toBe(10_853.58);
+    expect(year.withdrawals.nonreg).toBe(146.43);
+    expect(year.tax.total).toBe(5_895.97);
+    expect(year.balances.nonreg).toBe(10_853.57);
     expect(year.balances.cash).toBe(0);
     expect(year.shortfall).toBe(0);
     expect(
       year.income.employment + year.withdrawals.nonreg - year.expenses - year.payroll!.total - year.tax.total,
-    ).toBeCloseTo(0, 2);
+    ).toBeCloseTo(0, 1); // a cent of draw saves more than a cent of tax here, so allow a few cents
   });
 
   it("fills the optimizer target after the enhanced CPP deduction and reports payroll-aware comparisons", () => {

@@ -21,6 +21,19 @@ describe("rrifMinimum — hand-computed schedule cases", () => {
     expect(() => rrifMinimum(85.5, 0, tables)).toThrow(/integer/i);
   });
 
+  it("throws rather than returning no minimum when a hand-built table lacks an age", () => {
+    const gap: TaxYearTables = {
+      ...tables,
+      rrif: { minimumFactors: tables.rrif.minimumFactors.filter((f) => f.age !== 80) },
+    };
+    expect(() => rrifMinimum(80, 100_000, gap)).toThrow(/no RRIF factor for age 80/);
+    const noCap: TaxYearTables = {
+      ...tables,
+      rrif: { minimumFactors: tables.rrif.minimumFactors.filter((f) => f.age !== 95) },
+    };
+    expect(() => rrifMinimum(97, 100_000, noCap)).toThrow(/age-95/);
+  });
+
   it("returns null below age 71 (no RRIF exists yet)", () => {
     expect(rrifMinimum(65, 100_000, tables)).toBeNull();
     expect(rrifMinimum(70, 100_000, tables)).toBeNull();

@@ -3,7 +3,7 @@ import { dollarBasisOf } from "../domain/todaysDollars";
 import { MAX_INFLATION_RATE, MIN_INFLATION_RATE } from "../storage/schema";
 import { useWorkspace } from "../store/api";
 import { fmtPercentInput } from "../views/projection/fmt";
-import { NumberTextInput } from "./NumberTextInput";
+import { NumberTextInput, parseNumericText } from "./NumberTextInput";
 import "./dollarBasisControl.css";
 
 /** Toggles every projection amount between nominal and today's dollars. */
@@ -16,7 +16,7 @@ export function DollarBasisControl() {
 
   const changeRate = (value: string) => {
     setDraft(value);
-    const percent = Number(value);
+    const percent = parseNumericText(value);
     if (value.trim() === "" || !Number.isFinite(percent)) {
       setError("Enter an inflation rate.");
       return;

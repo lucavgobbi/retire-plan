@@ -88,6 +88,118 @@ describe("benefit settings gating", () => {
     expect(y66off.income.oas).toBe(8000); // OAS still received
   });
 
+  describe("prior-year realized gains in GIS income", () => {
+    const OAS = 8000;
+    const gainsPlan = (setup: (p: Plan) => void): Plan => {
+      const p = seniorPlan();
+      p.profile.currentAge = 64;
+      p.profile.endAge = 68;
+      p.incomes = [{ id: "oas", kind: "oas", annualAmount: OAS, startAge: 65, raiseRate: 0 }];
+      p.expenses = [];
+      p.accounts = [];
+      p.assets = [
+        {
+          id: "other",
+          kind: "other",
+          name: "Other",
+          value: 100_000,
+          appreciationRate: 0.2,
+          sellEvent: { age: 65, costsPct: 0 },
+        },
+      ];
+      setup(p);
+      return p;
+    };
+    const gisAt = (out: ReturnType<typeof run>, age: number) => out.years.find((y) => y.age === age)!.income.gis;
+    /** Taxable capital gain realized in `age` = taxable income less the OAS that is the only other income. */
+    const taxableGainAt = (out: ReturnType<typeof run>, age: number) =>
+      out.years.find((y) => y.age === age)!.taxableIncome - OAS;
+
+    it("counts an asset sale's taxable gain in the next year's GIS income", () => {
+      const out = run(
+        gainsPlan(() => {}),
+        scenario(),
+      );
+      // $100,000 -> $120,000: $20,000 gain, $10,000 taxable at 50% inclusion.
+      expect(taxableGainAt(out, 65)).toBeCloseTo(10_000, 2);
+      expect(gisAt(out, 65)).toBeCloseTo(tables.gis.annualMaxSingle, 2); // no prior-year income yet
+      expect(gisAt(out, 66)).toBeCloseTo(tables.gis.annualMaxSingle - tables.gis.taperRate * 10_000, 2);
+      expect(gisAt(out, 67)).toBeCloseTo(tables.gis.annualMaxSingle, 2); // one-year effect
+    });
+
+    it("combines sale gains with non-registered draw gains on the taxable basis", () => {
+      const out = run(
+        gainsPlan((p) => {
+          p.accounts = [
+            {
+              id: "nr",
+              type: "nonreg",
+              balance: 100_000,
+              bookValue: 50_000,
+              assetMix: { equity: 0, bond: 0, cash: 1 },
+            },
+          ];
+          p.expenses = [{ id: "life", annualAmount: 30_000, startAge: 64, inflationRate: 0 }];
+        }),
+        scenario(),
+      );
+      const taxable = taxableGainAt(out, 65);
+      expect(out.years.find((y) => y.age === 65)!.withdrawals.nonreg).toBeGreaterThan(0);
+      expect(taxable).toBeGreaterThan(10_000); // sale gain plus a positive draw gain
+      // The reported taxable income is rounded to cents, so allow a cent.
+      expect(gisAt(out, 66)).toBeCloseTo(tables.gis.annualMaxSingle - tables.gis.taperRate * taxable, 1);
+    });
+
+    it("nets draw losses against sale gains in the same year and floors the GIS gain at zero", () => {
+      const out = run(
+        gainsPlan((p) => {
+          p.accounts = [
+            {
+              id: "nr",
+              type: "nonreg",
+              balance: 100_000,
+              bookValue: 400_000,
+              assetMix: { equity: 0, bond: 0, cash: 1 },
+            },
+          ];
+          p.expenses = [{ id: "life", annualAmount: 30_000, startAge: 64, inflationRate: 0 }];
+        }),
+        scenario(),
+      );
+      expect(out.years.find((y) => y.age === 65)!.withdrawals.nonreg).toBeGreaterThan(0);
+      expect(taxableGainAt(out, 65)).toBe(0); // loss exceeds the sale gain: nothing taxable, nothing carried
+      expect(gisAt(out, 66)).toBeCloseTo(tables.gis.annualMaxSingle, 2);
+    });
+  });
+
+  it.each(["missing", "zero", "deferred"] as const)("requires positive current-year OAS for GIS (%s OAS)", (oas) => {
+    const p = seniorPlan();
+    p.expenses = [];
+    p.incomes =
+      oas === "missing"
+        ? []
+        : [
+            {
+              id: "oas",
+              kind: "oas",
+              annualAmount: oas === "zero" ? 0 : 8000,
+              startAge: oas === "zero" ? 65 : 70,
+              raiseRate: 0,
+            },
+          ];
+
+    const seniorYears = run(p, scenario()).years.filter((year) => year.age >= 65);
+    for (const year of seniorYears) {
+      if (oas === "deferred" && year.age === 70) {
+        expect(year.income.oas).toBe(8000);
+        expect(year.income.gis).toBeGreaterThan(0);
+      } else {
+        expect(year.income.oas).toBe(0);
+        expect(year.income.gis).toBe(0);
+      }
+    }
+  });
+
   it("the GIS-OAS gate holds before 65 and across flags; validation rejects malformed settings", () => {
     expect(() => run(seniorPlan(), scenario({ benefits: { cpp: false } as unknown as BenefitSettings }))).toThrow(
       /exactly the boolean flags/,

@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import { MAX_END_AGE } from "@retire-plan/engine";
 import { focusAfterAction } from "../../../components/buttonFocus";
 import { IconButton } from "../../../components/IconButton";
 import { calculateCurrentAge, useWorkspace } from "../../../store/api";
@@ -32,6 +33,7 @@ export function ProfileEditor() {
       if (age <= 0) nextErrors.push(`Birth year must be before ${calendarYear}.`);
       const end = requiredInteger(draft.endAge, "Projection end age", nextErrors, 1);
       if (end <= age) nextErrors.push("Projection end age must be greater than current age.");
+      if (end > MAX_END_AGE) nextErrors.push(`Projection end age must be at most ${MAX_END_AGE}.`);
       return { errors: nextErrors, item: { ...profile, birthYear: birth, endAge: end } };
     },
     (patch) => dispatch({ type: "plan/setProfile", patch }),

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { StoreProvider, useStore } from "../store/api";
 import { useAutosave } from "../storage/useAutosave";
-import { useExportImport } from "./planFileUi";
+import { MAX_IMPORT_ERRORS, MAX_IMPORT_FILE_BYTES, capImportErrors, useExportImport } from "./planFileUi";
 import { createMemoryRowDb } from "../storage/memory";
 import { createRowBackedStorageProvider } from "../storage/core";
 import { workspaceToText } from "../storage/exportImport";
@@ -95,6 +95,32 @@ describe("useExportImport destructive-import order", () => {
     const loaded = await provider.load();
     expect(loaded.kind).toBe("loaded");
     if (loaded.kind === "loaded") expect(loaded.workspace.meta?.name).toBe("Original");
+  });
+
+  it("rejects an oversized file before reading it or touching storage", async () => {
+    const rowDb = createMemoryRowDb({ now: () => "2026-01-01T00:00:00.000Z" });
+    const provider = createRowBackedStorageProvider(rowDb);
+    const readText = vi.fn(async () => "{}");
+    const { result } = renderHook(() => useExportImport({ storage: provider }), {
+      wrapper: ({ children }) => <StoreProvider initialWorkspace={makeSampleWorkspace()}>{children}</StoreProvider>,
+    });
+    const big = new File(["x"], "huge.json");
+    Object.defineProperty(big, "size", { value: MAX_IMPORT_FILE_BYTES + 1 });
+    await act(async () => {
+      await result.current.importFile(big, readText);
+    });
+    expect(readText).not.toHaveBeenCalled();
+    expect(result.current.errors?.[0]).toMatch(/import limit/);
+    expect(result.current.candidate).toBeNull();
+    expect(await rowDb.getBackupRows()).toHaveLength(0);
+  });
+
+  it("caps the number of displayed validation errors", () => {
+    const many = Array.from({ length: MAX_IMPORT_ERRORS + 10 }, (_, i) => `problem ${i}`);
+    const capped = capImportErrors(many);
+    expect(capped).toHaveLength(MAX_IMPORT_ERRORS + 1);
+    expect(capped.at(-1)).toMatch(/10 more problems/);
+    expect(capImportErrors(["one"])).toEqual(["one"]);
   });
 
   it("startOver snapshots the CURRENT row before landing a fresh workspace", async () => {

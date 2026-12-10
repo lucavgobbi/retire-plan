@@ -49,7 +49,7 @@ export function readExpenseDraft(draft: ExpenseDraft): { errors: string[]; item:
   const annualAmount = requiredNumber(draft.annualAmount, "Annual amount", errors, 0);
   const startAge = requiredInteger(draft.startAge, "Start age", errors, 1);
   const endAge = optionalInteger(draft.endAge, "End age", errors, 1);
-  const inflationRate = requiredNumber(draft.inflationRate, "Annual inflation (%)", errors) / 100;
+  const inflationRate = requiredNumber(draft.inflationRate, "Annual inflation (%)", errors, -100) / 100;
   if (endAge !== undefined && endAge < startAge) errors.push("End age must be on or after start age.");
   return {
     errors,

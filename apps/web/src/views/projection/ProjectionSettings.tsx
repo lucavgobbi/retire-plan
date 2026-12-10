@@ -120,15 +120,15 @@ export function ProjectionTableSection({ children }: { children: (hiddenIds?: Se
               </span>
             </div>
             {columnPickerGroups.map(({ group, items }) => (
-              <div key={group} className="settings-group">
-                <p className="settings-group-name">{group}</p>
+              <fieldset key={group} className="settings-group">
+                <legend className="settings-group-name">{group}</legend>
                 {items.map((col) => (
                   <label key={col.id}>
                     <input type="checkbox" checked={!hiddenIds?.has(col.id)} onChange={() => toggleColumn(col.id)} />{" "}
                     {col.label}
                   </label>
                 ))}
-              </div>
+              </fieldset>
             ))}
           </div>
         </details>

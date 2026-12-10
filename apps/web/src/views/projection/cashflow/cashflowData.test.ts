@@ -165,23 +165,6 @@ describe("aggregateCashflow", () => {
     ]);
   });
 
-  it("keeps the category net total when named charges and credits offset one another", () => {
-    const plan = planAt();
-    plan.incomes = [{ id: "income", name: "Pension", kind: "other", annualAmount: 50, startAge: 45, raiseRate: 0 }];
-    plan.expenses = [
-      { id: "charge", name: "Utilities", annualAmount: 100, startAge: 45, inflationRate: 0 },
-      { id: "credit", name: "Utility credit", annualAmount: -50, startAge: 45, inflationRate: 0 },
-    ];
-    const { years } = runDeterministic(plan, scenario);
-    const grouped = aggregateCashflow(years, 1981, year(2026));
-    const named = aggregateCashflow(years, 1981, year(2026), true);
-    expect(named.sources).toContainEqual(expect.objectContaining({ label: "Utility credit reversal", cents: 5_000 }));
-    expect(named.uses).toContainEqual(expect.objectContaining({ label: "Utilities", cents: 10_000 }));
-    expect(named.categoryOffsetCents).toBe(5_000);
-    expect(named.sourceCents - named.categoryOffsetCents).toBe(grouped.sourceCents);
-    expect(named.useCents - named.categoryOffsetCents).toBe(grouped.useCents);
-  });
-
   it("uses saved asset sale and receiving account names without putting direct deposits in the pool", () => {
     const plan = planAt();
     plan.assets = [
@@ -371,49 +354,16 @@ describe("aggregateCashflow", () => {
     expect(data.obligations).toMatchObject([{ id: "expenses", cents: 3_000 }]);
   });
 
-  it("treats negative income as an obligation when calculating shortfall coverage", () => {
+  it("treats a saved run containing a negative flow as unavailable for that year", () => {
     const plan = planAt();
-    plan.incomes.push({ id: "adjustment", kind: "other", annualAmount: -100, startAge: 45, raiseRate: 0 });
+    plan.expenses.push({ id: "bill", annualAmount: 30, startAge: 45, inflationRate: 0 });
     const { years } = runDeterministic(plan, scenario);
-    const data = aggregateCashflow(years, 1981, year(2026));
-    expect(data.shortfallCents).toBe(10_000);
+    const bad = years.map((row) => ({ ...row, expenses: -30 }));
+    const data = aggregateCashflow(bad, 1981, year(2026));
+    expect(data.unavailableYears).toBe(1);
     expect(data.sources).toEqual([]);
     expect(data.uses).toEqual([]);
-    expect(data.unreconciledSourceCents).toBe(0);
-    expect(data.unreconciledUseCents).toBe(0);
-    expect(data.obligations).toMatchObject([{ id: "other-reversal", cents: 10_000 }]);
   });
-
-  it.each([
-    { mortgage: 200, shortfallCents: 10_000, useId: "covered-bills" },
-    { mortgage: 100, shortfallCents: 0, useId: "scheduled-mortgage" },
-  ])(
-    "counts a negative expense as funding toward a $$mortgage mortgage payment",
-    ({ mortgage, shortfallCents, useId }) => {
-      const plan = planAt();
-      plan.expenses.push({ id: "adjustment", annualAmount: -100, startAge: 45, inflationRate: 0 });
-      plan.debts.push({
-        id: "mortgage",
-        kind: "mortgage",
-        rate: 0,
-        termYears: 1,
-        amortizationYears: 1,
-        balance: mortgage,
-        monthlyPayment: mortgage,
-      });
-      const { years } = runDeterministic(plan, scenario);
-      expect(years[0]?.expenses).toBe(-100);
-      expect(years[0]?.cashflow?.scheduledMortgagePayment).toBe(mortgage);
-      const data = aggregateCashflow(years, 1981, year(2026));
-      expect(data.shortfallCents).toBe(shortfallCents);
-      expect(from(data.sources, "expenses-reversal")).toBe(10_000);
-      expect(from(data.uses, useId)).toBe(10_000);
-      expect(data.sourceCents).toBe(data.useCents);
-      expect(data.unreconciledSourceCents).toBe(0);
-      expect(data.unreconciledUseCents).toBe(0);
-      expect(data.obligations).toMatchObject([{ id: "scheduled-mortgage", cents: mortgage * 100 }]);
-    },
-  );
 
   it.each(["montecarlo", "historical"] as const)("can reconcile a coherent %s representative result", (simMode) => {
     const plan = planAt();

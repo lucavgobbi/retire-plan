@@ -279,6 +279,17 @@ describe("ProjectionView", () => {
     );
   });
 
+  it("shows a failure banner for a funded run that ends with negative net worth", async () => {
+    const outcome = {
+      result: { years: [], summary: { success: false, finalNetWorth: -1234 } },
+    } as unknown as RunOutcome;
+    renderView(makeWorkspace(), () => Promise.resolve(outcome));
+    fireEvent.click(screen.getByRole("button", { name: /run projection/i }));
+    await waitFor(() => expect(document.querySelector(".fail-banner")).toBeTruthy());
+    expect(document.querySelector(".fail-banner")!.textContent).toMatch(/negative net worth/i);
+    expect(document.querySelector(".fail-banner")!.textContent).not.toMatch(/fails at age/i);
+  });
+
   it("shows busy and cancel state, and ignores a late result after cancellation", async () => {
     let finish: (() => void) | undefined;
     const simulationRunner: SimulationRunner = () =>
@@ -1255,6 +1266,24 @@ describe("canonical column order: each named group's Total is last", () => {
       "tax.marginalRate",
       "tax.total",
     ]);
+  });
+
+  it("column picker groups repeated column names so the TFSA withdrawal checkbox is unambiguous", async () => {
+    render(
+      <StoreProvider initialWorkspace={makeWorkspace()} initialBaseScenario={DEFAULT_SCENARIO_BASE}>
+        <ProjectionView />
+      </StoreProvider>,
+    );
+    await runProjectionToCashflow();
+    openProjectionSettings("Table settings");
+    const withdrawals = screen.getByRole("group", { name: "Withdrawals" });
+    const contributions = screen.getByRole("group", { name: "Contributions" });
+    const tfsaWithdrawal = within(withdrawals).getByRole("checkbox", { name: "TFSA" }) as HTMLInputElement;
+    expect(tfsaWithdrawal).not.toBe(within(contributions).getByRole("checkbox", { name: "TFSA" }));
+    expect(tfsaWithdrawal.checked).toBe(true);
+    fireEvent.click(tfsaWithdrawal);
+    expect(tfsaWithdrawal.checked).toBe(false);
+    expect((within(contributions).getByRole("checkbox", { name: "TFSA" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("column config list: each group's last checkbox is the total; no Show everything button", async () => {

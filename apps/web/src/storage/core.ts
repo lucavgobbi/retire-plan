@@ -19,6 +19,12 @@
 // flows) write through the SAME provider. Every operation here is therefore
 // serialized through one shared chain, and destructive multi-step flows run via
 // runExclusive() so no interleaved save can land between their steps.
+//
+// CROSS-TAB REVISIONS: the workspace row carries a `revision` that every save
+// increments. A provider remembers the revision it last loaded or saved and sends
+// it with each write; the backend compares it with the stored row and writes in the
+// same transaction. A stale tab therefore gets a WorkspaceConflictError instead of
+// silently overwriting another tab's (or an import's) newer row.
 import type { Workspace } from "../domain/types";
 import { normalizeComparisonPreference } from "../domain/comparisonSelection";
 import { createEmptyWorkspace } from "../domain/defaults";
@@ -33,8 +39,35 @@ export interface RecoveryOutcome {
   kind: "recoverable";
   /** Newest valid backup, if any — also obtainable later via restore(). */
   offered: Workspace | null;
+  /** Set when the stored row was written by a newer RetirePlan; it cannot be replaced by this app. */
+  newerVersion?: number;
 }
 export type LoadResult = LoadOutcome | RecoveryOutcome;
+
+/**
+ * A save was refused because the stored row changed after this provider last loaded
+ * or saved it (another tab, or an import in another tab). Nothing was written; the
+ * caller's in-memory workspace is untouched and should be exported or reloaded.
+ */
+export class WorkspaceConflictError extends Error {
+  readonly expectedRevision: number;
+  readonly storedRevision: number;
+  constructor(expectedRevision: number, storedRevision: number) {
+    super(
+      "This plan was changed in another RetirePlan tab, so this tab's edits were not saved. " +
+        "Export a copy from Settings, then reload this tab to continue from the saved plan.",
+    );
+    this.name = "WorkspaceConflictError";
+    this.expectedRevision = expectedRevision;
+    this.storedRevision = storedRevision;
+  }
+}
+
+/** Revision of a persisted row. Rows written before revisions existed count as revision 0. */
+export function revisionOfRow(row: unknown): number {
+  const revision = isRecordRow(row) ? row.revision : undefined;
+  return typeof revision === "number" && Number.isSafeInteger(revision) && revision >= 0 ? revision : 0;
+}
 
 export interface StorageProvider {
   load(): Promise<LoadResult>;
@@ -59,9 +92,15 @@ export interface StorageProvider {
 export interface RowDb {
   /** undefined = no row yet (clean). */
   getWorkspaceRow(): Promise<unknown>;
-  putWorkspaceRow(row: unknown): Promise<void>;
-  getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]>;
-  addBackupRow(createdAt: string, workspace: unknown): Promise<string>;
+  /**
+   * Replaces the workspace row. When expectedRevision is given, the backend must
+   * compare it with the stored row's revision and write in ONE read-write transaction;
+   * on mismatch it writes nothing and throws WorkspaceConflictError.
+   */
+  putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void>;
+  /** schemaVersion is the source row's payload version; undefined for legacy backups. */
+  getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[]>;
+  addBackupRow(createdAt: string, workspace: unknown, schemaVersion: number | undefined): Promise<string>;
   deleteBackupRow(key: string): Promise<void>;
 }
 
@@ -93,12 +132,15 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
     return run;
   };
 
+  /** Revision this provider last loaded or saved; undefined until its first load or save. */
+  let baseRevision: number | undefined;
+
   async function newestValidBackup(): Promise<Workspace | null> {
     const rows = await backend.getBackupRows();
     const newestFirst = [...rows].sort(newestBackupFirst);
     for (const row of newestFirst) {
-      // Backups saved before schema v2 carry no version. The v1 migration also accepts current shapes.
-      const migrated = migrateWorkspaceRow({ schemaVersion: 1, workspace: row.workspace });
+      // Backups saved before source versions were recorded carry none; they are read as v1.
+      const migrated = migrateWorkspaceRow({ schemaVersion: row.schemaVersion ?? 1, workspace: row.workspace });
       if (migrated.ok && validateWorkspace(migrated.workspace).length === 0)
         return normalizeComparisonPreference(migrated.workspace as Workspace);
     }
@@ -126,11 +168,17 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
   function loadDirect(): Promise<LoadResult> {
     return (async () => {
       const raw = await backend.getWorkspaceRow();
+      baseRevision = revisionOfRow(raw);
       if (raw === undefined) return { kind: "fresh", workspace: createEmptyWorkspace() } as const;
       const migrated = migrateWorkspaceRow(raw);
       const workspace: unknown = migrated.ok ? migrated.workspace : undefined;
       if (!migrated.ok || validateWorkspace(workspace).length > 0) {
-        return { kind: "recoverable", offered: await newestValidBackup() } as const;
+        const newerVersion = migrated.ok ? undefined : (migrated.newerVersion ?? undefined);
+        return {
+          kind: "recoverable",
+          offered: await newestValidBackup(),
+          ...(newerVersion !== undefined ? { newerVersion } : {}),
+        } as const;
       }
       return { kind: "loaded", workspace: normalizeComparisonPreference(workspace as Workspace) } as const;
     })();
@@ -142,29 +190,38 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
       throw new Error(`Refused to save an invalid workspace (data kept untouched). Problems: ${errors.join("; ")}`);
     }
     const existing = await backend.getWorkspaceRow();
-    if (
-      typeof (existing as Record<string, unknown> | undefined)?.schemaVersion === "number" &&
-      (existing as { schemaVersion: number }).schemaVersion > SCHEMA_VERSION
-    ) {
+    if (isNewerRow(existing)) {
       throw new Error(
         `Refused to overwrite a workspace row saved by a newer RetirePlan ` +
-          `(${String((existing as { schemaVersion: number }).schemaVersion)} > ${SCHEMA_VERSION}). ` +
+          `(${String(existing.schemaVersion)} > ${SCHEMA_VERSION}). ` +
           "Snapshot it and update the app first.",
       );
     }
+    // A provider that has not loaded or saved yet adopts the stored revision; the
+    // compare-and-write below still rejects a row that changes before the write lands.
+    const expectedRevision = (baseRevision ??= revisionOfRow(existing));
     const normalized = normalizeComparisonPreference(w);
     const stamped = normalized.meta ? { ...normalized, meta: { ...normalized.meta, updatedAt: now() } } : normalized;
-    await backend.putWorkspaceRow({
-      singleton: "singleton",
-      schemaVersion: SCHEMA_VERSION,
-      workspace: structuredCloneJson(stamped),
-    });
+    await backend.putWorkspaceRow(
+      {
+        singleton: "singleton",
+        schemaVersion: SCHEMA_VERSION,
+        revision: expectedRevision + 1,
+        workspace: structuredCloneJson(stamped),
+      },
+      expectedRevision,
+    );
+    baseRevision = expectedRevision + 1;
   }
 
   async function snapshotDirect(): Promise<void> {
     const raw = await backend.getWorkspaceRow();
     if (raw === undefined || !isRecordRow(raw)) return;
-    await backend.addBackupRow(now(), raw.workspace);
+    // Replacement eligibility comes first: saveDirect refuses to overwrite a newer row, so a
+    // copy of it could never be restored by this app and would only evict usable backups.
+    if (isNewerRow(raw)) return;
+    const schemaVersion = typeof raw.schemaVersion === "number" ? raw.schemaVersion : undefined;
+    await backend.addBackupRow(now(), raw.workspace, schemaVersion);
     const rows = await backend.getBackupRows();
     if (rows.length > FIFO_CAP) {
       const newestFirst = [...rows].sort(newestBackupFirst);
@@ -177,6 +234,11 @@ export function createRowBackedStorageProvider(backend: RowDb, options: { now?: 
 
 function isRecordRow(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** True when the row's payload version is newer than this app understands. */
+function isNewerRow(value: unknown): value is Record<string, unknown> & { schemaVersion: number } {
+  return isRecordRow(value) && typeof value.schemaVersion === "number" && value.schemaVersion > SCHEMA_VERSION;
 }
 
 /** Auto-increment keys preserve insertion order when timestamps tie. */

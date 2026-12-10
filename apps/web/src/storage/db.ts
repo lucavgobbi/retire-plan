@@ -9,7 +9,13 @@
 //     migrations (migrations.ts) need no DB bump.
 //
 // The IDBFactory is INJECTABLE so tests substitute fake-indexeddb directly.
-import { createRowBackedStorageProvider, type RowDb, type StorageProvider } from "./core";
+import {
+  createRowBackedStorageProvider,
+  revisionOfRow,
+  WorkspaceConflictError,
+  type RowDb,
+  type StorageProvider,
+} from "./core";
 
 export const DB_NAME = "retire-plan";
 /** Layout version of the object stores below; bump ONLY for store-shape changes. */
@@ -23,8 +29,17 @@ export function createStorageProvider(
 ): StorageProvider {
   let dbPromise: Promise<IDBDatabase> | null = null;
 
+  // Only a successful or still-pending open is cached. A failed attempt (blocked,
+  // errored or throwing open) is forgotten so the next operation, such as the
+  // recovery screen's "start with the sample plan", retries in this session.
   const open = (): Promise<IDBDatabase> => {
-    dbPromise ??= openDatabase(idbFactory);
+    if (dbPromise === null) {
+      const attempt = openDatabase(idbFactory);
+      dbPromise = attempt;
+      attempt.catch(() => {
+        if (dbPromise === attempt) dbPromise = null;
+      });
+    }
     return dbPromise;
   };
 
@@ -35,14 +50,25 @@ export function createStorageProvider(
         db.transaction(WORKSPACE_STORE, "readonly").objectStore(WORKSPACE_STORE).get("singleton"),
       );
     },
-    async putWorkspaceRow(row: unknown): Promise<void> {
+    async putWorkspaceRow(row: unknown, expectedRevision?: number): Promise<void> {
       const db = await open();
+      // The revision check and the put share one read-write transaction, so no other
+      // tab's write can land between them.
       const tx = db.transaction(WORKSPACE_STORE, "readwrite");
       const committed = transactionToPromise(tx);
-      tx.objectStore(WORKSPACE_STORE).put(row as object, "singleton");
+      const store = tx.objectStore(WORKSPACE_STORE);
+      if (expectedRevision !== undefined) {
+        const storedRevision = revisionOfRow(await requestToPromise(store.get("singleton")));
+        if (storedRevision !== expectedRevision) {
+          tx.abort();
+          await committed.catch(() => undefined);
+          throw new WorkspaceConflictError(expectedRevision, storedRevision);
+        }
+      }
+      store.put(row as object, "singleton");
       await committed;
     },
-    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown }[]> {
+    async getBackupRows(): Promise<{ key: string; createdAt: string; workspace: unknown; schemaVersion?: number }[]> {
       const db = await open();
       const tx = db.transaction(BACKUP_STORE, "readonly");
       const store = tx.objectStore(BACKUP_STORE);
@@ -50,15 +76,17 @@ export function createStorageProvider(
         key: number;
         createdAt: string;
         workspace: unknown;
+        schemaVersion?: number;
       }[];
       const rows = entries.map((entry) => ({
         key: String(entry.key),
         createdAt: entry.createdAt,
         workspace: entry.workspace,
+        schemaVersion: entry.schemaVersion,
       }));
       return rows;
     },
-    async addBackupRow(createdAt, workspace): Promise<string> {
+    async addBackupRow(createdAt, workspace, schemaVersion): Promise<string> {
       const db = await open();
       const tx = db.transaction(BACKUP_STORE, "readwrite");
       const committed = transactionToPromise(tx);
@@ -66,6 +94,7 @@ export function createStorageProvider(
         tx.objectStore(BACKUP_STORE).add({
           createdAt,
           workspace,
+          schemaVersion,
         } as object),
       );
       await committed;
@@ -112,6 +141,9 @@ function openDatabase(idbFactory: IDBFactory | undefined): Promise<IDBDatabase> 
       reject(new Error(`IndexedDB open failed: ${error instanceof Error ? error.message : String(error)}`));
       return;
     }
+    // A blocked attempt is rejected now, but its request stays queued and may still succeed
+    // once the other tab closes. Such a late connection is closed, not leaked.
+    let abandoned = false;
     request.onupgradeneeded = () => {
       const db = request.result;
       // BOTH stores in the first upgrade — backup retention must never require a
@@ -123,14 +155,23 @@ function openDatabase(idbFactory: IDBFactory | undefined): Promise<IDBDatabase> 
         db.createObjectStore(BACKUP_STORE, { keyPath: "key", autoIncrement: true });
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      if (abandoned) {
+        request.result.close();
+        return;
+      }
+      resolve(request.result);
+    };
     request.onerror = () => reject(new Error(`IndexedDB open failed: ${request.error?.message ?? "unknown error"}`));
-    request.onblocked = () => reject(new Error("IndexedDB upgrade is blocked by another open RetirePlan tab."));
+    request.onblocked = () => {
+      abandoned = true;
+      reject(new Error("IndexedDB upgrade is blocked by another open RetirePlan tab."));
+    };
   });
 }
 
 /** Process-wide singleton used by the autosave hook and shell boot. */
 export const storage: StorageProvider = createStorageProvider();
 
-export { createRowBackedStorageProvider, startFresh } from "./core";
+export { createRowBackedStorageProvider, startFresh, WorkspaceConflictError } from "./core";
 export type { LoadResult, LoadOutcome, RecoveryOutcome, StorageProvider, RowDb } from "./core";

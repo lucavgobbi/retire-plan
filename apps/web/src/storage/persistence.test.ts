@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { Workspace } from "../domain/types";
-import { createRowBackedStorageProvider, startFresh } from "./core";
+import { createRowBackedStorageProvider, startFresh, WorkspaceConflictError } from "./core";
 import { createMemoryRowDb } from "./memory";
 import { buildPlanFile, parsePlanFile } from "./exportImport";
 import { makeSampleWorkspace } from "../data/samplePlan";
+import { SCHEMA_VERSION } from "./schema";
 
 const TICKS = [
   "2026-01-01T00:00:00.000Z",
@@ -265,5 +266,113 @@ describe("comparison preferences", () => {
       },
     });
     expect(workspace.scenarios[0]?.basePlanId).toBe("unsaved");
+  });
+});
+
+describe("cross-tab revisions", () => {
+  /** Two providers standing in for two tabs that share one persisted row. */
+  function twoTabs(seed: Parameters<typeof createMemoryRowDb>[0] = {}) {
+    const rowDb = createMemoryRowDb(seed);
+    return {
+      rowDb,
+      tabA: createRowBackedStorageProvider(rowDb, { now: nowAt(1) }),
+      tabB: createRowBackedStorageProvider(rowDb, { now: nowAt(2) }),
+    };
+  }
+
+  it("refuses a save from a tab that loaded an older revision and keeps the newer row", async () => {
+    const { rowDb, tabA, tabB } = twoTabs();
+    await tabA.save(ws("Base"));
+    expect(await tabA.load()).toMatchObject({ kind: "loaded" });
+    expect(await tabB.load()).toMatchObject({ kind: "loaded" });
+
+    await tabB.save(ws("Imported"));
+    const stale = tabA.save(ws("Stale edit"));
+    await expect(stale).rejects.toBeInstanceOf(WorkspaceConflictError);
+    await expect(stale).rejects.toMatchObject({ expectedRevision: 1, storedRevision: 2 });
+
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 2, workspace: { meta: { name: "Imported" } } });
+    expect(await tabA.load()).toMatchObject({ kind: "loaded", workspace: { meta: { name: "Imported" } } });
+    await tabA.save(ws("After reload"));
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 3, workspace: { meta: { name: "After reload" } } });
+  });
+
+  it("lets exactly one of two stale tabs commit when both save at once", async () => {
+    const { tabA, tabB } = twoTabs();
+    await tabA.load();
+    await tabB.load();
+    const results = await Promise.allSettled([tabA.save(ws("A")), tabB.save(ws("B"))]);
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    expect(rejected?.reason).toBeInstanceOf(WorkspaceConflictError);
+  });
+
+  it("counts a legacy row without a revision as revision 0 and increments on every save", async () => {
+    const { rowDb, tabA, tabB } = twoTabs({ seedWorkspaceRow: { schemaVersion: 1, workspace: ws("Legacy") } });
+    await tabA.load();
+    await tabB.load();
+    await tabA.save(ws("Upgrade"));
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 1 });
+    await expect(tabB.save(ws("Late"))).rejects.toMatchObject({ expectedRevision: 0, storedRevision: 1 });
+
+    await tabA.save(ws("Second"));
+    await tabA.save(ws("Third"));
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 3, workspace: { meta: { name: "Third" } } });
+  });
+
+  it("a tab that never loaded adopts the stored revision on its first save", async () => {
+    const { rowDb, tabA, tabB } = twoTabs();
+    await tabA.save(ws("First"));
+    await tabB.save(ws("Adopted"));
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 2, workspace: { meta: { name: "Adopted" } } });
+  });
+
+  it("a recoverable load still records the revision, so recovery saves are checked too", async () => {
+    const corrupt = { singleton: "singleton", schemaVersion: 1, revision: 4, workspace: { half: "written" } };
+    const { rowDb, tabA, tabB } = twoTabs({ seedWorkspaceRow: corrupt });
+    expect((await tabA.load()).kind).toBe("recoverable");
+    await tabB.save(ws("Other tab"));
+    await expect(tabA.save(ws("Recovered"))).rejects.toBeInstanceOf(WorkspaceConflictError);
+    expect(await rowDb.getWorkspaceRow()).toMatchObject({ revision: 5 });
+  });
+});
+
+describe("recovering a row written by a newer RetirePlan", () => {
+  const newerRow = { singleton: "singleton", schemaVersion: SCHEMA_VERSION + 1, revision: 7, workspace: ws("Newer") };
+
+  it("reports the newer version at load and keeps the row in place", async () => {
+    const { provider, rowDb } = buildHarness({ seedWorkspaceRow: newerRow });
+    expect(await provider.load()).toEqual({ kind: "recoverable", offered: null, newerVersion: SCHEMA_VERSION + 1 });
+    expect(await rowDb.getWorkspaceRow()).toBe(newerRow);
+  });
+
+  it("repeated failed recovery neither evicts nor duplicates the valid backups", async () => {
+    const backups = [TICKS[0]!, TICKS[1]!, TICKS[2]!].map((createdAt, i) => ({
+      createdAt,
+      workspace: ws(`Backup ${i + 1}`, `backup-${i + 1}`),
+    }));
+    const { provider, rowDb } = buildHarness({ seedWorkspaceRow: newerRow, seedBackupRows: backups, now: nowAt(3) });
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await expect(startFresh(provider, ws("Replacement"))).rejects.toThrow(/newer RetirePlan/);
+    }
+
+    const retained = await rowDb.getBackupRows();
+    expect(retained.map((row) => (row.workspace as Workspace).meta?.name)).toEqual([
+      "Backup 1",
+      "Backup 2",
+      "Backup 3",
+    ]);
+    expect((await provider.restore())?.meta?.name).toBe("Backup 3");
+    expect(await rowDb.getWorkspaceRow()).toBe(newerRow);
+  });
+
+  it("records the source schema version on new backups and restores them with it", async () => {
+    const { provider, rowDb } = buildHarness({ now: nowAt(0) });
+    await provider.save(ws("Current"));
+    await provider.snapshot("test");
+    const [backup] = await rowDb.getBackupRows();
+    expect(backup?.schemaVersion).toBe(SCHEMA_VERSION);
+    expect((await provider.restore())?.meta?.name).toBe("Current");
   });
 });

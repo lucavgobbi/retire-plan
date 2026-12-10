@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import type { StorageProvider } from "../storage";
+import { useEffect, useMemo, useRef } from "react";
+import { createMemoryStorageProvider, type StorageProvider } from "../storage";
 import { BaseScenarioSettings } from "./BaseScenarioSettings";
 import { IconButton } from "./IconButton";
 import { FileControls } from "./FileControls";
@@ -9,6 +9,9 @@ import "../settingsDialog.css";
 
 /** Modal settings dialog: plan file controls plus base projection settings. */
 export function SettingsDialog({ provider, onClose }: { provider?: StorageProvider; onClose: () => void }) {
+  // Without local saving the workspace is still live: back import/restore with a
+  // session-only provider so JSON export (and a backup before import) stay available.
+  const sessionProvider = useMemo(() => createMemoryStorageProvider(), []);
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -43,7 +46,7 @@ export function SettingsDialog({ provider, onClose }: { provider?: StorageProvid
           <IconButton icon="close" label="Close settings" onClick={onClose} />
         </header>
         <ThemeSetting />
-        {provider && <FileControls provider={provider} />}
+        <FileControls provider={provider ?? sessionProvider} />
         <BaseScenarioSettings />
       </div>
     </div>

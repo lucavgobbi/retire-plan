@@ -1,7 +1,14 @@
 import { buildDeterministicReturns } from "../returns/deterministic";
 import { simulate } from "../simulate";
 import type { TaxYearTables } from "../tax/tables";
-import type { PlannedWithdrawals, Plan, Scenario, SimulationResult, WithdrawalPlanMetadata } from "../types";
+import type {
+  PlannedWithdrawals,
+  Plan,
+  Scenario,
+  SimulationResult,
+  WithdrawalFillTarget,
+  WithdrawalPlanMetadata,
+} from "../types";
 
 /**
  * Tax-minimizing withdrawal planner (bounded heuristic).
@@ -55,10 +62,9 @@ const CANDIDATE_TARGETS = [
   "federal-bracket-1",
   "federal-bracket-2",
   "clawback-threshold",
-] as const;
-type CandidateTarget = (typeof CANDIDATE_TARGETS)[number];
+] as const satisfies readonly WithdrawalFillTarget[];
 
-function resolveTarget(target: CandidateTarget, tables: TaxYearTables): number {
+export function resolveWithdrawalFillTarget(target: WithdrawalFillTarget, tables: TaxYearTables): number {
   const brackets = tables.federal.brackets;
   switch (target) {
     case "none":
@@ -103,7 +109,7 @@ export function planWithdrawalPolicy(plan: Plan, scenario: Scenario, tables: Tax
   const candidates = CANDIDATE_TARGETS.map((target) => {
     const planned: PlannedWithdrawals = {
       strategy: "tax-minimizing",
-      fillTargetTaxable: resolveTarget(target, tables),
+      fillTarget: target,
       byAge: [],
     };
     const result = simulate(plan, strategyScenario, returns, tables, planned);

@@ -13,6 +13,7 @@ import type { SimulateFn } from "./montecarlo";
 import { HISTORICAL_OBSERVATIONS } from "./historicalDataset";
 import { loadTables } from "../tax/tables";
 import tablesJson from "../../data/tax/ca-2026.json";
+import { nearestRankIndex, percentile } from "./nearestRank";
 
 /** One observed annual total-return row from a documented historical data source. */
 export interface HistoricalReturnObservation {
@@ -161,7 +162,7 @@ export function runHistorical(
 
   const sorted = [...results].sort((a, b) => a.result.summary.finalNetWorth - b.result.summary.finalNetWorth);
   const finals = sorted.map((item) => item.result.summary.finalNetWorth);
-  const median = sorted[Math.floor(0.5 * (sorted.length - 1))]!;
+  const median = sorted[nearestRankIndex(0.5, sorted.length)]!;
   const successCount = results.filter((item) => item.result.summary.success).length;
   return {
     successRate: successCount / results.length,
@@ -180,12 +181,4 @@ export function runHistorical(
     representativeWindow: results.indexOf(median) + 1,
     ...(withdrawalPlan ? { withdrawalPlan } : {}),
   };
-}
-
-function percentile(sorted: number[], p: number): number {
-  if (sorted.length === 0) {
-    throw new Error("runHistorical: percentile of an empty window set.");
-  }
-  const idx = Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))));
-  return sorted[idx]!;
 }

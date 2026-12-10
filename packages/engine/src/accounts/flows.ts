@@ -111,7 +111,7 @@ export function allocateSurplus(
   const steps = [...policy].sort((a, b) => a.priority - b.priority);
   let reachedPrepay = false;
 
-  for (const step of steps) {
+  policyLoop: for (const step of steps) {
     if (remaining <= 0) break;
     if (!isActive(step, age)) continue;
     if (
@@ -173,7 +173,7 @@ export function allocateSurplus(
         const take = floorCents(Math.min(remaining, Math.max(0, balances.debt), capFor(step))) / 100;
         amountsOut.mortgage += take;
         remaining -= take;
-        break;
+        break policyLoop; // terminal: later steps would see the same pre-prepay balance
       }
     }
   }

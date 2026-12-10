@@ -1,7 +1,7 @@
 // Regression tests for the review BLOCKER: overlapping async saves must not
 // allow an old/slow save(A) to complete after a newer save(B) and overwrite the
 // newer workspace. The hook serializes writes (promise chain) and coalesces.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { useAutosave } from "./useAutosave";
 import { createRowBackedStorageProvider } from "./core";
@@ -164,3 +164,123 @@ describe("useAutosave serialization (stale-completion blocker regression)", () =
 function makeSampleWorkspaceStableClone(w: Workspace): Workspace {
   return JSON.parse(JSON.stringify(w)) as Workspace;
 }
+
+describe("useAutosave cross-tab conflicts", () => {
+  it("reports a conflict (not a retryable error) when another tab saved first", async () => {
+    const backend = createMemoryRowDb();
+    const thisTab = createRowBackedStorageProvider(backend);
+    const otherTab = createRowBackedStorageProvider(backend);
+    expect((await thisTab.load()).kind).toBe("fresh");
+    await otherTab.save(ws("Other tab"));
+
+    const hook = renderHook(({ value }: { value: Workspace }) => useAutosave(value, { storage: thisTab, delayMs: 1 }), {
+      initialProps: { value: ws("This tab") },
+    });
+    await waitFor(() => expect(hook.result.current.status).toBe("error"));
+    expect(hook.result.current.conflict).toBe(true);
+    expect(hook.result.current.error).toMatch(/changed in another RetirePlan tab/);
+    expect(hook.result.current.isCurrentSaved).toBe(false);
+    expect(await backend.getWorkspaceRow()).toMatchObject({ revision: 1, workspace: { meta: { name: "Other tab" } } });
+  });
+});
+
+describe("useAutosave page lifecycle", () => {
+  afterEach(() => {
+    delete (document as unknown as Record<string, unknown>).visibilityState;
+  });
+
+  function setVisibility(state: "hidden" | "visible") {
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+  }
+
+  /** Saves `first`, then rewrites it to `edited` with a debounce far too long to fire during the test. */
+  async function editWithDebounceStillPending(first: Workspace, edited: Workspace) {
+    const backend = createMemoryRowDb();
+    const provider = createRowBackedStorageProvider(backend);
+    const hook = renderHook(
+      ({ value, delayMs }: { value: Workspace; delayMs: number }) => useAutosave(value, { storage: provider, delayMs }),
+      { initialProps: { value: first, delayMs: 1 } },
+    );
+    await waitFor(() => expect(hook.result.current.isCurrentSaved).toBe(true));
+    act(() => hook.rerender({ value: edited, delayMs: 60_000 }));
+    expect(hook.result.current.isCurrentSaved).toBe(false);
+    return { backend, provider, hook };
+  }
+
+  it("flushes a pending valid edit when the page becomes hidden, before any reload", async () => {
+    const { provider, hook } = await editWithDebounceStillPending(ws("Before hide"), ws("Typed then hidden"));
+    setVisibility("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitFor(() => expect(hook.result.current.isCurrentSaved).toBe(true));
+    expect(await provider.load()).toMatchObject({ kind: "loaded", workspace: { meta: { name: "Typed then hidden" } } });
+  });
+
+  it("flushes a pending valid edit on pagehide", async () => {
+    const { provider, hook } = await editWithDebounceStillPending(ws("Before pagehide"), ws("Typed then closed"));
+    act(() => {
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    await waitFor(() => expect(hook.result.current.isCurrentSaved).toBe(true));
+    expect(await provider.load()).toMatchObject({ kind: "loaded", workspace: { meta: { name: "Typed then closed" } } });
+  });
+
+  it("does not flush invalid mid-edit input on hide; its debounce still governs the save", async () => {
+    const invalid = ws("Invalid mid-edit");
+    invalid.plan.accounts[0]!.balance = -1;
+    const { backend, hook } = await editWithDebounceStillPending(ws("Last valid"), invalid);
+    setVisibility("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(hook.result.current.status).toBe("saved");
+    expect(hook.result.current.isCurrentSaved).toBe(false);
+    expect(await backend.getWorkspaceRow()).toMatchObject({ workspace: { meta: { name: "Last valid" } } });
+  });
+
+  it("does not ask before unloading a freshly loaded tab that has no edits", () => {
+    const provider = createRowBackedStorageProvider(createMemoryRowDb());
+    const hook = renderHook(() => useAutosave(ws("Just loaded"), { storage: provider, delayMs: 60_000 }));
+    const guarded = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(guarded);
+    });
+    expect(guarded.defaultPrevented).toBe(false);
+    hook.unmount();
+  });
+
+  it("asks before unloading a first edit that has not been saved yet", () => {
+    const provider = createRowBackedStorageProvider(createMemoryRowDb());
+    const hook = renderHook(
+      ({ value }: { value: Workspace }) => useAutosave(value, { storage: provider, delayMs: 60_000 }),
+      { initialProps: { value: ws("Just loaded") } },
+    );
+    act(() => hook.rerender({ value: ws("First edit") }));
+    const guarded = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(guarded);
+    });
+    expect(guarded.defaultPrevented).toBe(true);
+    hook.unmount();
+  });
+
+  it("asks before unloading until the latest workspace is confirmed, and not after", async () => {
+    const { hook } = await editWithDebounceStillPending(ws("Confirmed"), ws("Unconfirmed"));
+    const guarded = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(guarded);
+    });
+    expect(guarded.defaultPrevented).toBe(true);
+    await waitFor(() => expect(hook.result.current.isCurrentSaved).toBe(true));
+
+    const settled = new Event("beforeunload", { cancelable: true });
+    act(() => {
+      window.dispatchEvent(settled);
+    });
+    expect(settled.defaultPrevented).toBe(false);
+  });
+});

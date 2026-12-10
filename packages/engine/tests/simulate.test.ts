@@ -100,6 +100,124 @@ function run(plan_: Plan, scen: Scenario = detScenario(65), assumptions = ZERO_R
   return simulate(plan_, scen, detReturns(plan_.profile.currentAge, plan_.profile.endAge, assumptions));
 }
 
+describe("simulate — taxable deficit withdrawals", () => {
+  it("funds a retirement spending need from the RRSP without a residual cent shortfall", () => {
+    // Regression: the RRSP gross-up used to stop after a fixed iteration count and
+    // leave a $0.03 shortfall, which failed an otherwise fully funded plan.
+    const p = plan((x) => {
+      x.profile.currentAge = 65;
+      x.profile.endAge = 66;
+      x.accounts = [{ id: "rrsp", type: "rrsp", balance: 2_000_000, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [{ id: "oas", kind: "oas", annualAmount: 8_500, startAge: 65, raiseRate: 0 }];
+      x.expenses = [{ id: "life", annualAmount: 90_000, startAge: 65, inflationRate: 0 }];
+      x.savingsPolicy = [];
+    });
+    const scen = { ...detScenario(65), benefits: { cpp: true, oas: true, gis: false } };
+    const out = run(p, scen);
+    for (const year of out.years) {
+      expect(year.shortfall).toBe(0);
+      // Proceeds cover spending to within the whole-cent draw granularity.
+      const net = year.income.oas + year.withdrawals.rrsp - year.tax.total - year.expenses;
+      expect(net).toBeGreaterThanOrEqual(-0.005);
+      expect(net).toBeLessThan(0.02);
+    }
+    expect(out.summary.success).toBe(true);
+    expect(out.years[0]!.balances.rrsp).toBeGreaterThan(1_900_000);
+  });
+
+  it("draws the whole balance and records the residual only when the account cannot cover the need", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 65;
+      x.profile.endAge = 66;
+      x.accounts = [{ id: "rrsp", type: "rrsp", balance: 10_000, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [];
+      x.expenses = [{ id: "life", annualAmount: 30_000, startAge: 65, inflationRate: 0 }];
+      x.savingsPolicy = [];
+    });
+    const year = run(p).years[0]!;
+    expect(year.withdrawals.rrsp).toBe(10_000);
+    expect(year.balances.rrsp).toBe(0);
+    expect(year.shortfall).toBeCloseTo(30_000 - 10_000 + year.tax.total, 2);
+  });
+});
+
+describe("simulate — mortgage funding", () => {
+  it("adds fully unfunded installments back to debt and carries them into next year's interest", () => {
+    const p = plan((x) => {
+      x.profile.endAge = x.profile.currentAge + 1;
+      x.accounts = [];
+      x.assets = [];
+      x.incomes = [];
+      x.expenses = [];
+      x.savingsPolicy = [];
+      x.debts = [
+        {
+          id: "m",
+          kind: "mortgage",
+          balance: 10_000,
+          rate: 0.12,
+          monthlyPayment: 100,
+          termYears: 25,
+          amortizationYears: 25,
+        },
+      ];
+    });
+    const [first, second] = run(p, detScenario(p.profile.currentAge)).years;
+    expect(first!.mortgageBreakdown).toMatchObject({
+      openingBalance: 10_000,
+      scheduledPayment: 1_200,
+      unpaidPayment: 1_200,
+      closingBalance: 11_200,
+    });
+    expect(first!.shortfall).toBe(1_200);
+    expect(first!.netWorth).toBe(-11_200);
+
+    const nextSchedule = mortgageYear({ balance: 11_200, annualRate: 0.12, monthlyPayment: 100 });
+    expect(second!.mortgageBreakdown?.openingBalance).toBe(11_200);
+    expect(second!.balances.debt).toBeCloseTo(11_200 + nextSchedule.interest, 2);
+    expect(second!.shortfall).toBe(1_200);
+  });
+
+  it.each([
+    { savings: 500, unpaid: 700, closing: 9_500, shortfall: 1_000 },
+    { savings: 1_300, unpaid: undefined, closing: 8_800, shortfall: 200 },
+  ])(
+    "funds the mortgage before living expenses with $savings in drawable assets",
+    ({ savings, unpaid, closing, shortfall }) => {
+      const p = plan((x) => {
+        const age = x.profile.currentAge;
+        x.profile.endAge = age + 1;
+        x.accounts = [{ id: "tfsa", type: "tfsa", balance: savings, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+        x.assets = [];
+        x.incomes = [];
+        x.expenses = [{ id: "life", annualAmount: 300, startAge: age, inflationRate: 0 }];
+        x.savingsPolicy = [];
+        x.debts = [
+          {
+            id: "m",
+            kind: "mortgage",
+            balance: 10_000,
+            rate: 0,
+            monthlyPayment: 100,
+            termYears: 25,
+            amortizationYears: 25,
+          },
+        ];
+      });
+      const year = run(p).years[0]!;
+      expect(year.withdrawals.tfsa).toBe(savings);
+      expect(year.cashflow?.scheduledMortgagePayment).toBe(1_200);
+      expect(year.mortgageBreakdown?.unpaidPayment).toBe(unpaid);
+      expect(year.balances.debt).toBe(closing);
+      expect(year.shortfall).toBe(shortfall);
+    },
+  );
+});
+
 describe("simulate — mortgage payment frequencies", () => {
   it("applies biweekly/weekly frequencies so equal annual cash amortizes faster", () => {
     // Same annual cash ($39,000/yr): 12 x $3,250 monthly vs 26 x $1,500 biweekly vs 52 x $750 weekly.
@@ -375,6 +493,7 @@ describe("simulate — focused, hand-checked cases", () => {
       x.assets = [];
       x.debts = [];
       x.incomes = [{ id: "other", kind: "other", annualAmount: 5_000, startAge: 64, raiseRate: 0 }];
+      x.incomes.push({ id: "oas", kind: "oas", annualAmount: 8_000, startAge: 65, raiseRate: 0 });
       x.expenses = [{ id: "life", name: "Life", annualAmount: 6_000, startAge: 64, inflationRate: 0 }];
       x.savingsPolicy = [];
     });
@@ -541,8 +660,8 @@ describe("simulate — focused, hand-checked cases", () => {
     // The gain's own tax is funded from the proceeds that same year.
     expect(sold.taxableIncome).toBeCloseTo(0.5 * gain, 2);
     expect(sold.tax.total).toBeCloseTo(t.total, 2);
-    expect(sold.withdrawals.nonreg).toBeCloseTo(t.total, 2);
-    expect(sold.balances.nonreg).toBeCloseTo(proceeds - t.total, 2);
+    expect(sold.withdrawals.nonreg).toBeCloseTo(t.total, 1); // whole-cent draw
+    expect(sold.balances.nonreg).toBeCloseTo(proceeds - t.total, 1);
     // Later years: home stays 0, nonreg persists.
     expect(out.years[out.years.length - 1]!.balances.home).toBe(0);
   });
@@ -591,8 +710,8 @@ describe("simulate — focused, hand-checked cases", () => {
     expect(sold.balances.otherAssets).toBe(0);
     expect(sold.taxableIncome).toBeCloseTo(0.5 * gain, 2);
     expect(sold.tax.total).toBeCloseTo(t.total, 2);
-    expect(sold.withdrawals.nonreg).toBeCloseTo(t.total, 2);
-    expect(sold.balances.nonreg).toBeCloseTo(proceeds - t.total, 2);
+    expect(sold.withdrawals.nonreg).toBeCloseTo(t.total, 1); // whole-cent draw
+    expect(sold.balances.nonreg).toBeCloseTo(proceeds - t.total, 1);
     expect(sold.netWorth).toBeCloseTo(proceeds - t.total, 2);
   });
 
@@ -720,18 +839,10 @@ describe("simulate — run-out (Review Focus #3)", () => {
       for (const n of numbers) expect(Number.isFinite(n)).toBe(true);
       expect(y.balances.rrsp).toBeGreaterThanOrEqual(0);
     }
-    // Post-exhaustion: shortfall each year, RRSP drained. Until 65 the need is the full
-    // 30,000; from 65 on full GIS (13,304.88, no other income) covers the rest.
-    for (const y of out.years.filter((yy) => yy.age >= 62 && yy.age < 65)) {
-      expect(y.shortfall).toBeCloseTo(30_000, 2);
-    }
-    for (const y of out.years.filter((yy) => yy.age >= 65)) {
-      expect(y.shortfall).toBeCloseTo(30_000 - tables.gis.annualMaxSingle, 2);
-      expect(y.income.gis).toBeCloseTo(tables.gis.annualMaxSingle, 2);
-      expect(y.balances.rrsp).toBe(0);
-      expect(y.withdrawals.rrsp).toBe(0);
-    }
-    for (const y of out.years.filter((yy) => yy.age >= 62 && yy.age < 65)) {
+    // With no OAS stream, the full expense remains unfunded after RRSP exhaustion.
+    for (const y of out.years.filter((yy) => yy.age >= 62)) {
+      expect(y.shortfall).toBe(30_000);
+      expect(y.income.gis).toBe(0);
       expect(y.balances.rrsp).toBe(0);
       expect(y.withdrawals.rrsp).toBe(0);
     }

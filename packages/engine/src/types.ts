@@ -251,11 +251,15 @@ export interface YearResult {
     id: string;
     openingBalance: number;
     closingBalance: number;
+    /** Total installments due, including any unpaid amount. */
     scheduledPayment: number;
+    /** Portion of scheduled installments added back to debt and included in shortfall. */
+    unpaidPayment?: number;
     prepayment: number;
   };
   /** Cash routing details captured by the stepper; absent in older stored runs. */
   cashflow?: {
+    /** Total installments due before applying the annual funding shortfall. */
     scheduledMortgagePayment: number;
     /** Floating cash outside named accounts, before this year's sales and at year-end. */
     openingIdleCash: number;
@@ -292,20 +296,19 @@ export interface YearResult {
   warnings: string[];
 }
 
-/** Per-age proactive RRSP draws planned by the tax-minimizing strategy (net draws above the mandatory RRIF minimum). */
-export interface PlannedWithdrawals {
+export type WithdrawalFillTarget =
+  "none" | "federal-bpa" | "federal-bracket-1" | "federal-bracket-2" | "clawback-threshold";
+
+/** Fixed execution rule for proactive RRSP draws above the mandatory RRIF minimum. */
+export type PlannedWithdrawals = {
   strategy: "tax-minimizing";
-  /**
-   * Execution RULE (fixed per run, applied pathwise with current-year state only —
-   * no lookahead): proactively draw the RRSP above the mandatory RRIF minimum until
-   * the year's taxable income reaches the resolved target. Target resolvers, from the
-   * planner's candidate grid: 0 = defer (minimum/deficit draws only), a positive
-   * number = federal bracket top for the year (indexed by the year tables).
-   */
-  fillTargetTaxable: number;
   /** Planning-time deterministic schedule; the rule reproduces it on the known assumptions. */
   byAge: { age: number; netRrspDraw: number }[];
-}
+} & (
+  | { fillTarget: WithdrawalFillTarget; fillTargetTaxable?: never }
+  /** Explicit, fixed-dollar target supplied by a caller. */
+  | { fillTargetTaxable: number; fillTarget?: never }
+);
 
 /**
  * Planning-time comparison metadata for the tax-minimizing strategy. All figures come
@@ -353,6 +356,9 @@ export interface SimulationResult {
   withdrawalPlan?: WithdrawalPlanMetadata;
 }
 
+/** Largest supported projection end age; bounds the per-year return arrays every runner allocates. */
+export const MAX_END_AGE = 120;
+
 function isCentAmount(value: number): boolean {
   const cents = Math.round(value * 100);
   return value >= 0 && Number.isSafeInteger(cents) && cents / 100 === value;
@@ -376,9 +382,19 @@ export function validatePlan(plan: Plan): string[] {
   if (profile.endAge <= 0) {
     errors.push(`profile.endAge must be a positive age (got ${profile.endAge}).`);
   }
+  if (Number.isFinite(profile.endAge) && profile.endAge > MAX_END_AGE) {
+    errors.push(`profile.endAge (${profile.endAge}) must be at most ${MAX_END_AGE}.`);
+  }
   // Projection horizon must extend beyond the current age.
   if (profile.endAge <= profile.currentAge) {
     errors.push(`profile.endAge (${profile.endAge}) must be greater than profile.currentAge (${profile.currentAge}).`);
+  }
+
+  const mortgages = plan.debts.filter((debt) => debt.kind === "mortgage");
+  if (mortgages.length > 1) {
+    errors.push(
+      `The plan has ${mortgages.length} mortgages but only one is supported; combine them or remove all but one.`,
+    );
   }
 
   for (const account of plan.accounts) {
@@ -431,6 +447,11 @@ export function validatePlan(plan: Plan): string[] {
     if (asset.value < 0) {
       errors.push(`Asset "${asset.id}" has a negative value (${asset.value}); values cannot be negative.`);
     }
+    if (!Number.isFinite(asset.appreciationRate) || asset.appreciationRate < -1) {
+      errors.push(
+        `Asset "${asset.id}" appreciationRate must be a finite rate of at least -100% (got ${asset.appreciationRate}).`,
+      );
+    }
   }
 
   for (const debt of plan.debts) {
@@ -480,6 +501,12 @@ export function validatePlan(plan: Plan): string[] {
         }
       }
     }
+    if (!Number.isFinite(income.annualAmount) || income.annualAmount < 0) {
+      errors.push(`Income "${income.id}" annualAmount must be a non-negative number (got ${income.annualAmount}).`);
+    }
+    if (!Number.isFinite(income.raiseRate) || income.raiseRate < -1) {
+      errors.push(`Income "${income.id}" raiseRate must be a finite rate of at least -100% (got ${income.raiseRate}).`);
+    }
     if (income.startAge <= 0) {
       errors.push(`Income "${income.id}" startAge must be a positive age (got ${income.startAge}).`);
     }
@@ -518,6 +545,14 @@ export function validatePlan(plan: Plan): string[] {
   }
 
   for (const expense of plan.expenses) {
+    if (!Number.isFinite(expense.annualAmount) || expense.annualAmount < 0) {
+      errors.push(`Expense "${expense.id}" annualAmount must be a non-negative number (got ${expense.annualAmount}).`);
+    }
+    if (!Number.isFinite(expense.inflationRate) || expense.inflationRate < -1) {
+      errors.push(
+        `Expense "${expense.id}" inflationRate must be a finite rate of at least -100% (got ${expense.inflationRate}).`,
+      );
+    }
     if (expense.startAge <= 0) {
       errors.push(`Expense "${expense.id}" startAge must be a positive age (got ${expense.startAge}).`);
     }
