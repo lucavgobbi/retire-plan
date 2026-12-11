@@ -21,10 +21,13 @@ export const INCOME_SPEND_HELP =
   "year table's shortfall column shows anything that could not be funded at all.";
 
 export const TAX_HELP =
-  "Stacked areas of the four modelled tax components at each age: federal, provincial, Ontario " +
-  "surtax and the OAS recovery tax (clawback). The top of the stack is the total income tax for " +
-  "the year, matching the year table. Higher stacks usually mean higher RRIF/RRSP withdrawals " +
-  "that year — the drawdown chart shows which accounts funded them.";
+  "Stacked areas of the modelled tax components at each age: federal, provincial, Ontario surtax, " +
+  "the OAS recovery tax (clawback) and one net series, Ontario health premium and credits (the " +
+  "Ontario health premium minus the Ontario tax reduction and the LIFT credit; it is negative when " +
+  "the credits exceed the premium; that net band is then drawn over the lower bands). The five bands " +
+  'add up to the total income tax for the year; the "Total tax" line marks that total and matches the ' +
+  "year table. Higher stacks usually mean higher " +
+  "RRIF/RRSP withdrawals that year — the drawdown chart shows which accounts funded them.";
 
 export const DRAWDOWN_HELP =
   "Stacked areas of account balances at each age: TFSA, RRSP, non-registered investments, total " +

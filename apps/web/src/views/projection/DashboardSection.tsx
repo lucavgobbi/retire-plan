@@ -244,12 +244,14 @@ function dashboardCharts(data: DashboardData, peers?: DashboardData[]) {
     {
       id: "tax",
       title: "Tax by component",
-      subtitle: "Federal + provincial + surtax + OAS clawback",
+      subtitle: "Federal + provincial + surtax + OAS clawback + Ontario health premium and credits",
       ariaLabel: "Tax by component chart",
-      legend: ["Federal", "Provincial", "Surtax", "OAS clawback"].map((label, i) => ({
-        label,
-        color: STACK_COLORS[i]!,
-      })),
+      legend: ["Federal", "Provincial", "Surtax", "OAS clawback", "Ontario health premium and credits"].map(
+        (label, i) => ({
+          label,
+          color: STACK_COLORS[i]!,
+        }),
+      ),
       help: TAX_HELP,
       body: <TaxStackChart points={data.tax} scalePoints={peers?.flatMap((peer) => peer.tax)} />,
     },

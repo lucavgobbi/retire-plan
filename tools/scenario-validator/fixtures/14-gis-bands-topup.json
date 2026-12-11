@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-14-gis-bands-topup",
+        "name": "Synthetic 14-gis-bands-topup",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1960,
+          "currentAge": 66,
+          "province": "ON",
+          "endAge": 74
+        },
+        "accounts": [
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 40000,
+            "assetMix": {
+              "equity": 0.3,
+              "bond": 0.5,
+              "cash": 0.2
+            }
+          },
+          {
+            "id": "cash",
+            "type": "cash",
+            "balance": 8000,
+            "interestRate": 0.02
+          },
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 25000,
+            "assetMix": {
+              "equity": 0.3,
+              "bond": 0.5,
+              "cash": 0.2
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "parttime",
+            "kind": "employment",
+            "name": "Part-time",
+            "annualAmount": 11500,
+            "startAge": 66,
+            "endAge": 69,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "CPP",
+            "annualAmount": 4200,
+            "startAge": 66,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "OAS",
+            "annualAmount": 8900,
+            "startAge": 66,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "pension",
+            "kind": "other",
+            "name": "Small pension",
+            "annualAmount": 1500,
+            "startAge": 66,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 29000,
+            "startAge": 66,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "14-gis",
+      "name": "Synthetic 14-gis-bands-topup",
+      "basePlanId": "plan-14-gis-bands-topup",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 70,
+        "returnAssumptions": {
+          "equity": 0.035,
+          "bond": 0.02,
+          "cash": 0.005
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 71,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["cash", "tfsa", "rrsp", "nonreg"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "14-gis"
+}

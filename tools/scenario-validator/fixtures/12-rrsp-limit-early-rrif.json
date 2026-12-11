@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-12-rrsp-limit-early-rrif",
+        "name": "Synthetic 12-rrsp-limit-early-rrif",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1961,
+          "currentAge": 64,
+          "province": "ON",
+          "endAge": 72
+        },
+        "accounts": [
+          {
+            "id": "rrsp-old",
+            "type": "rrsp",
+            "balance": 160000,
+            "rrifConversionAge": 65,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrsp-new",
+            "type": "rrsp",
+            "balance": 20000,
+            "assetMix": {
+              "equity": 0.5,
+              "bond": 0.4,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 45000,
+            "assetMix": {
+              "equity": 0.5,
+              "bond": 0.4,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "Salary",
+            "annualAmount": 96000,
+            "startAge": 64,
+            "endAge": 66,
+            "raiseRate": 0.02,
+            "bonusRate": 0.05
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "CPP",
+            "annualAmount": 10000,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "OAS",
+            "annualAmount": 8900,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "refund",
+            "kind": "tax-refund",
+            "name": "Refund",
+            "annualAmount": 0,
+            "startAge": 64,
+            "raiseRate": 0,
+            "assumeFullRrspContribution": true
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 48000,
+            "startAge": 64,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "rrsp",
+            "priority": 1,
+            "target": "rrsp",
+            "perYearCap": 12000
+          },
+          {
+            "id": "tfsa",
+            "priority": 2,
+            "target": "tfsa",
+            "perYearCap": 5000
+          }
+        ],
+        "rrspDeductionLimit": 26500
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "12-rrsp",
+      "name": "Synthetic 12-rrsp-limit-early-rrif",
+      "basePlanId": "plan-12-rrsp-limit-early-rrif",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 66,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 67,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": true
+    }
+  },
+  "projectionScenarioId": "12-rrsp"
+}

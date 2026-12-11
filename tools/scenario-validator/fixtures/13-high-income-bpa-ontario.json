@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-13-high-income-bpa-ontario",
+        "name": "Synthetic 13-high-income-bpa-ontario",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1980,
+          "currentAge": 46,
+          "province": "ON",
+          "endAge": 58
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 300000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 120000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 150000,
+            "bookValue": 100000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "Salary",
+            "annualAmount": 205000,
+            "startAge": 46,
+            "endAge": 58,
+            "raiseRate": 0.03,
+            "bonusRate": 0.1,
+            "employmentContribution": {
+              "accountId": "rrsp",
+              "personal": {
+                "mode": "fixed",
+                "value": 9000
+              },
+              "company": {
+                "mode": "salary-percent",
+                "value": 0.03
+              }
+            }
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 110000,
+            "startAge": 46,
+            "inflationRate": 0.025
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 7000
+          },
+          {
+            "id": "nonreg",
+            "priority": 2,
+            "target": "nonreg"
+          }
+        ],
+        "rrspDeductionLimit": 14000
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "13-high",
+      "name": "Synthetic 13-high-income-bpa-ontario",
+      "basePlanId": "plan-13-high-income-bpa-ontario",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 59,
+        "returnAssumptions": {
+          "equity": 0.045,
+          "bond": 0.02,
+          "cash": 0.005
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 60,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "13-high"
+}

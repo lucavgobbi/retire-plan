@@ -1,8 +1,8 @@
-// Lane B (Task 3). Sample plan — VERBATIM mirror of the golden fixture.
+// Lane B (Task 3). Sample plan — derived from the engine golden fixture.
 // Origin: packages/engine/tests/golden/samplePlan.ts (post-Task-15 remediation),
-// copied 2026-11-10. The fixture is the single source of truth: do NOT "improve"
-// it here — if the fixture omits `bookValue`, so does this copy, so Task 10's
-// golden pin stays faithful to what tests actually run.
+// copied 2026-11-10. It has since diverged on purpose: the OAS amount here is the
+// current annual maximum ($9,150), while the golden fixture keeps its own pinned
+// 8,907.72. Keep the two independent; the engine golden pin must not follow this file.
 // NOTE: makeSampleScenario / sampleTables stay in the golden test module — they
 // are engine-test plumbing, not part of the UI sample contract.
 import type { Plan } from "@retire-plan/engine";
@@ -12,7 +12,7 @@ import type { PlanMeta, Workspace } from "../domain/types";
  * Built-in sample for a 45-year-old Ontarian, based on the engine's golden fixture.
  * home $700k @2%; mortgage $350k @4.5%/25yr/$1930 monthly; RRSP $180k;
  * TFSA $60k; non-reg $40k; salary $95k @2% raises; expenses $55k @2%;
- * policy TFSA cap $7k -> RRSP; CPP $8k @65; OAS @65 (btable annual max);
+ * policy TFSA cap $7k -> RRSP; CPP $8k @65; OAS @65 ($9,150, the current annual maximum);
  * Salary follows the default retirement age of 65. Project to 95. All mixes 70/25/05.
  */
 export function makeSamplePlan(): Plan {
@@ -39,7 +39,7 @@ export function makeSamplePlan(): Plan {
     incomes: [
       { id: "salary", kind: "employment", annualAmount: 95_000, startAge: 45, endAtRetirement: true, raiseRate: 0.02 },
       { id: "cpp", kind: "cpp", annualAmount: 8_000, startAge: 65, raiseRate: 0 },
-      { id: "oas", kind: "oas", annualAmount: 8_907.72, startAge: 65, raiseRate: 0 },
+      { id: "oas", kind: "oas", annualAmount: 9_150, startAge: 65, raiseRate: 0 },
     ],
     expenses: [{ id: "living", name: "Living", annualAmount: 55_000, startAge: 45, inflationRate: 0.02 }],
     savingsPolicy: [

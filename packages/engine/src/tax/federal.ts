@@ -90,6 +90,8 @@ export interface FederalTaxResult {
   credits: number;
   /** Tax before credits. */
   grossTax: number;
+  /** BPA after its net-income phase-down. */
+  basicPersonalAmount: number;
 }
 
 /**
@@ -114,6 +116,17 @@ export function federalTax(income: IncomeForTax, tables: TaxYearTables): Federal
   }
   const lowestRate = brackets[0]!.rate;
   const grossTax = progressiveGrossTax(taxable, brackets);
+  // The BPA phases down between the start of the 29% bracket (index 3) and the 33% bracket (index 4)
+  // of the federal ladder (ITA s.118(1)(c)); the position is explicit so a rate edit cannot move it.
+  const phaseDownStart = brackets[3]?.threshold;
+  const phaseDownEnd = brackets[4]?.threshold;
+  if (phaseDownStart === undefined || phaseDownEnd === undefined || phaseDownEnd <= phaseDownStart) {
+    throw new Error("federal tables must include the 29% and 33% bracket starts for the BPA phase-down.");
+  }
+  const phaseDown = Math.max(0, Math.min(1, (taxable - phaseDownStart) / (phaseDownEnd - phaseDownStart)));
+  const basicPersonalAmount =
+    tables.federal.basicPersonalAmount -
+    (tables.federal.basicPersonalAmount - tables.federal.basicPersonalAmountMin) * phaseDown;
 
   const employmentAmount = Math.min(income.employmentIncome, tables.federal.employmentCreditAmount);
 
@@ -127,14 +140,10 @@ export function federalTax(income: IncomeForTax, tables: TaxYearTables): Federal
 
   const creditable = Math.max(
     0,
-    tables.federal.basicPersonalAmount +
-      employmentAmount +
-      ageAmount +
-      pensionAmount +
-      (income.payrollCreditAmount ?? 0),
+    basicPersonalAmount + employmentAmount + ageAmount + pensionAmount + (income.payrollCreditAmount ?? 0),
   );
   const credits = lowestRate * creditable;
 
   const tax = Math.max(0, grossTax - credits);
-  return { tax, taxable, credits, grossTax };
+  return { tax, taxable, credits, grossTax, basicPersonalAmount };
 }

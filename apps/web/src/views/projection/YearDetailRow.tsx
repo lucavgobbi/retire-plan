@@ -287,6 +287,45 @@ function AccountDetails({ year }: { year: YearResult }) {
   );
 }
 
+function IncomeTaxDetails({ year }: { year: YearResult }) {
+  const { tax } = year;
+  return (
+    <section className="detail-section" aria-label="Income tax">
+      <h4>Income tax</h4>
+      <dl className="detail-values">
+        <dt>Federal tax</dt>
+        <dd>{fmtMoneyDetail(tax.federal)}</dd>
+        <dt>Ontario tax</dt>
+        <dd>{fmtMoneyDetail(tax.provincial)}</dd>
+        <dt>Ontario surtax</dt>
+        <dd>{fmtMoneyDetail(tax.surtax)}</dd>
+        {(tax.ontarioTaxReduction ?? 0) > 0 && (
+          <>
+            <dt>Ontario tax reduction</dt>
+            <dd>{fmtMoneyDetail(-(tax.ontarioTaxReduction ?? 0))}</dd>
+          </>
+        )}
+        {(tax.ontarioLift ?? 0) > 0 && (
+          <>
+            <dt>Ontario LIFT credit</dt>
+            <dd>{fmtMoneyDetail(-(tax.ontarioLift ?? 0))}</dd>
+          </>
+        )}
+        {(tax.ontarioHealthPremium ?? 0) > 0 && (
+          <>
+            <dt>Ontario Health Premium</dt>
+            <dd>{fmtMoneyDetail(tax.ontarioHealthPremium)}</dd>
+          </>
+        )}
+        <dt>OAS recovery tax</dt>
+        <dd>{fmtMoneyDetail(tax.oasClawback)}</dd>
+        <dt className="detail-total-label">Total income tax</dt>
+        <dd className="detail-total">{fmtMoneyDetail(tax.total)}</dd>
+      </dl>
+    </section>
+  );
+}
+
 function NetWorthDetails({ year }: { year: YearResult }) {
   const mortgage = year.mortgageBreakdown;
   return (
@@ -352,6 +391,12 @@ function NetWorthDetails({ year }: { year: YearResult }) {
           <>
             <dt>Mortgage opening balance</dt>
             <dd>{fmtMoneyDetail(mortgage.openingBalance)}</dd>
+            {(year.cashflow?.mortgagePayoffFromSale ?? 0) > 0 && (
+              <>
+                <dt>Mortgage repaid from home sale</dt>
+                <dd>{fmtMoneyDetail(year.cashflow!.mortgagePayoffFromSale!)}</dd>
+              </>
+            )}
             <dt>Mortgage scheduled payments</dt>
             <dd>{fmtMoneyDetail(mortgage.scheduledPayment)}</dd>
             {mortgage.unpaidPayment !== undefined && (
@@ -485,6 +530,7 @@ export function YearDetailRow({
             <IncomeDetails year={year} />
             <ExpenseDetails year={year} />
             <AccountDetails year={year} />
+            <IncomeTaxDetails year={year} />
             <section className="detail-section" aria-label="Payroll deductions">
               <h4>Payroll deductions</h4>
               {year.payroll === undefined ? (

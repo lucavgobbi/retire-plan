@@ -106,14 +106,22 @@ function namedFlows(row: NamedYear) {
     itemFlow("expense", item, item.name?.trim() || "Expense", "expense", item.amount),
   );
   const sales = identifyItems(row.assetBreakdown, (item) => item.kind).filter((item) => item.sale !== undefined);
-  const saleFlow = (item: (typeof sales)[number]): FlowSpec =>
-    itemFlow(
+  // The engine reports each sale's proceeds before the mortgage payoff, while the
+  // category flows (and the recorded asset-sale totals) are after it. Net the payoff
+  // off the primary-home sale(s) so the named view reconciles with the category view.
+  let payoffLeft = toCents(row.cashflow.mortgagePayoffFromSale ?? 0);
+  const saleFlow = (item: (typeof sales)[number]): FlowSpec => {
+    const gross = toCents(item.sale?.proceeds ?? 0);
+    const payoff = item.kind === "primary-home" ? Math.min(payoffLeft, gross) : 0;
+    payoffLeft -= payoff;
+    return itemFlow(
       "asset-sale",
       item,
-      `${item.name?.trim() || (item.kind === "primary-home" ? "Primary home" : "Asset")} sale`,
+      `${item.name?.trim() || (item.kind === "primary-home" ? "Primary home" : "Asset")} sale${payoff > 0 ? " (net of mortgage payoff)" : ""}`,
       "cash",
-      item.sale?.proceeds ?? 0,
+      (gross - payoff) / 100,
     );
+  };
   const mortgage = row.mortgageBreakdown && {
     ...row.mortgageBreakdown,
     flowId: JSON.stringify(row.mortgageBreakdown.id),
@@ -262,6 +270,7 @@ export function aggregateCashflow(
   let missingPayrollYears = 0;
   let unavailableYears = 0;
   let assetSaleToNonreg = 0;
+  let mortgagePayoffFromSale = 0;
   let cashContributionsToIdleCash = 0;
   let employerRrspMatch = 0;
   let employerRrspContribution = 0;
@@ -394,6 +403,7 @@ export function aggregateCashflow(
 
     if (capture) {
       assetSaleToNonreg += toCents(capture.assetSaleToNonreg);
+      mortgagePayoffFromSale += toCents(capture.mortgagePayoffFromSale ?? 0);
       cashContributionsToIdleCash += toCents(capture.cashContributionsToIdleCash);
       employerRrspMatch += toCents(capture.employerRrspMatch);
       employerRrspContribution += toCents(capture.employerRrspContribution ?? 0);
@@ -502,6 +512,7 @@ export function aggregateCashflow(
     missingPayrollYears,
     unavailableYears,
     assetSaleToNonreg,
+    mortgagePayoffFromSale,
     cashContributionsToIdleCash,
     employerRrspMatch,
   };

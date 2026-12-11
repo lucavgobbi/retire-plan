@@ -143,7 +143,7 @@ The app is served at `https://pages.gobbi.fyi/retire-plan/`. The custom domain `
 
 - **Province:** Ontario only. Federal and Ontario tax use 2026 parameters, indexed forward by documented assumptions.
 - **Payroll:** optional employee CPP, CPP2, and EI deductions model one Ontario employer per year. They are off by default.
-- **Not modeled:** Ontario health premiums, spousal or couple planning, provinces other than Ontario.
+- **Not modeled:** spousal or couple planning, provinces other than Ontario.
 - **Not yet built:** CSV/print/PDF exports, per-year overrides, and managing several plans in one workspace.
 
 Read more: [Modeling assumptions](docs/assumptions.md) · [External cross-check and limitations](docs/validation/cross-check.md) · [CPP and OAS estimator cross-check](docs/validation/cpp-oas-estimator.md) · [Web UI guide](docs/web-ui.md)

@@ -380,7 +380,7 @@ export function IncomeForm({
           </label>
           <p className="plan-help">
             {draft.assumeFullRrsp
-              ? "Each year the refund is the income tax saved by deducting your full new RRSP room: 18% of salary, up to the annual limit, less any employment RRSP deposits. It is paid only in years with salary, up to age 71. This estimate does not move money into an RRSP; add an RRSP savings step to model the deposit."
+              ? "Each year the refund is the income tax saved by deducting your RRSP room: the deduction limit you entered in the first year, then 18% of the prior year’s earned income up to the annual limit, less all RRSP deposits that landed. It is paid only in years with salary, up to age 71. This estimate does not move money into an RRSP; add an RRSP savings step to model the deposit."
               : "Enter the refund you expect each year. Refunds are not taxable income."}
           </p>
         </>

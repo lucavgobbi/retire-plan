@@ -1,7 +1,24 @@
-/** Tax: stacked area of federal + provincial + surtax + oasClawback over age. */
-import { chartAgeDomain, stackedBandPaths, ticks, domainOf, fmtTick, H, PAD, W, xScale, yScale } from "./svg";
-import { STACK_COLORS } from "./palette";
-import { ChartCrosshair, ChartMarkers, ChartTooltip, InteractiveChart, stackTops } from "./chartInteraction";
+/**
+ * Tax: stacked area of federal + provincial + surtax + oasClawback + the net Ontario
+ * health premium and credits (premium − reduction − LIFT, may be negative) over age.
+ * The sum of the five bands equals `tax.total`. A negative net band is drawn over the
+ * lower bands rather than lowering the silhouette, so a "Total tax" line marks the total.
+ */
+import {
+  chartAgeDomain,
+  stackedBandPaths,
+  polylinePoints,
+  ticks,
+  domainOf,
+  fmtTick,
+  H,
+  PAD,
+  W,
+  xScale,
+  yScale,
+} from "./svg";
+import { PALETTE, STACK_COLORS } from "./palette";
+import { ChartCrosshair, ChartMarkers, ChartTooltip, InteractiveChart } from "./chartInteraction";
 
 interface Point {
   x: number;
@@ -9,10 +26,18 @@ interface Point {
   provincial: number;
   surtax: number;
   oasClawback: number;
+  /** Ontario health premium − tax reduction − LIFT; negative when credits exceed the premium. */
+  ontarioNet: number;
   total: number;
 }
 
-const SERIES = ["Federal", "Provincial", "Surtax", "OAS clawback"] as const;
+const SERIES = ["Federal", "Provincial", "Surtax", "OAS clawback", "Ontario health premium and credits"] as const;
+
+/** Running totals, signed (the net series may dip the stack below the previous band). */
+function signedTops(values: number[]): number[] {
+  let acc = 0;
+  return values.map((v) => (acc += v));
+}
 
 export function TaxStackChart({ points, scalePoints = points }: { points: Point[]; scalePoints?: Point[] }) {
   const xs = points.map((p) => p.x);
@@ -21,8 +46,14 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
   const xDomain = chartAgeDomain(xs, scalePoints, (p) => p.x);
   if (xs.length === 0 || firstX === undefined || lastX === undefined)
     return <svg className="financial-chart" width="100%" viewBox={`0 0 ${W} ${H}`} aria-label="No data" role="img" />;
-  const yDomain = domainOf(scalePoints.map((p) => p.total));
+  // Positive bands can stack above `total` when the net Ontario series is negative.
+  const yDomain = domainOf(scalePoints.flatMap((p) => [p.total, p.federal + p.provincial + p.surtax + p.oasClawback]));
   const yTicks = ticks(yDomain[0], yDomain[1]);
+  const totalLine = polylinePoints(
+    points.map((p) => ({ x: p.x, y: p.total })),
+    xDomain,
+    yDomain,
+  );
   const bands = stackedBandPaths(
     xs,
     [
@@ -30,6 +61,7 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
       points.map((p) => p.provincial),
       points.map((p) => p.surtax),
       points.map((p) => p.oasClawback),
+      points.map((p) => p.ontarioNet),
     ],
     yDomain,
     xDomain,
@@ -39,11 +71,11 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
     <InteractiveChart
       ages={xs}
       xDomain={xDomain}
-      aria-label="Stacked tax components by age: federal, provincial, surtax and OAS clawback"
+      aria-label="Stacked tax components by age: federal, provincial, surtax, OAS clawback and Ontario health premium and credits"
       renderMarkers={(index) => {
         const p = points[index]!;
         const cx = xScale(p.x, xDomain);
-        const tops = stackTops([p.federal, p.provincial, p.surtax, p.oasClawback]);
+        const tops = signedTops([p.federal, p.provincial, p.surtax, p.oasClawback, p.ontarioNet]);
         return (
           <>
             <ChartCrosshair x={cx} />
@@ -63,6 +95,7 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
               { label: "Provincial", value: p.provincial },
               { label: "Surtax", value: p.surtax },
               { label: "OAS clawback", value: p.oasClawback },
+              { label: "Ontario health premium and credits", value: p.ontarioNet },
               { label: "Total tax", value: p.total },
             ]}
           />
@@ -70,7 +103,11 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
       }}
     >
       <title>Tax by component over age</title>
-      <desc>Stacked areas for federal, provincial, Ontario surtax and OAS clawback tax at each age.</desc>
+      <desc>
+        Stacked areas for federal, provincial, Ontario surtax, OAS clawback and the net Ontario health premium and
+        credits at each age. A negative net band is drawn over the lower bands; the Total tax line marks the total
+        income tax.
+      </desc>
       {yTicks.map((t) => (
         <g key={t}>
           <line
@@ -93,6 +130,9 @@ export function TaxStackChart({ points, scalePoints = points }: { points: Point[
       {bands.map((d, index) => (
         <path key={index} d={d} fill={STACK_COLORS[index]} fillOpacity="0.75" data-series={SERIES[index]} />
       ))}
+      <polyline points={totalLine} fill="none" stroke={PALETTE.ink} strokeWidth="2" data-series="Total tax">
+        <title>Total tax</title>
+      </polyline>
     </InteractiveChart>
   );
 }

@@ -10,7 +10,8 @@ import { CompareView } from "./CompareView";
 import { useState } from "react";
 import { makeSamplePlan, makeWorkspace } from "../projection/testFixtures";
 
-const NOW = () => "2026-01-01T00:00:00Z";
+// Mid-year so the local calendar year is 2026 in every timezone (a midnight-UTC clock reads as 2025 west of UTC).
+const NOW = () => "2026-06-15T12:00:00Z";
 
 function fixture() {
   const plan = makeSamplePlan();
@@ -73,6 +74,7 @@ const cells = (region: HTMLElement, row: RegExp) =>
 describe("Compare tab", () => {
   it("runs real scenario changes explicitly, shows aligned metrics and keyboard chart points, and preserves single-run controls", async () => {
     const workspace = fixture();
+    workspace.plan.rrspDeductionLimit = 50_000;
     workspace.plan.savingsPolicy = [
       { id: "match", target: "rrsp-match", priority: 1, perYearCap: 500, matchRate: 0.5 },
     ];
@@ -84,8 +86,13 @@ describe("Compare tab", () => {
     expect(screen.queryByRole("option", { name: "Foreign scenario" })).toBeNull();
     run();
     const region = await outcomes();
-    // GIS offsets half the $8,000 of annual CPP income lost.
-    expect(cells(region, /average retirement income/i)[1]).toMatch(/−\$4,000 vs baseline/);
+    // Averaged over the shared retirement years (ages 65-67). Early scenario vs baseline, per year:
+    // CPP is switched off: -8,000. GIS is lower, not higher: the earlier retiree has drawn more RRSP,
+    // and prior-year withdrawals count as GIS income (F8). GIS 6,172.39 / 7,205.15 / 6,721.29 vs 8,166.80
+    // in the baseline, averaging -1,467.19. OAS is equal (9,150). The comparison adds no other cash
+    // term here, so the difference is exactly -8,000 - 1,467.19 = -9,467.19 (baseline $25,317, early $15,850).
+    // The run starts at age 45 because NOW is mid-2026; it matches runScenario(plan, resolveScenario(...)).
+    expect(cells(region, /average retirement income/i)[1]).toMatch(/−\$9,467 vs baseline/);
     expect(cells(region, /lifetime taxes/i)[1]).toMatch(/−\$/);
     expect(cells(region, /net worth at shared end/i)[1]).toMatch(/−\$/);
     const assumptions = screen.getByRole("region", { name: "Resolved scenario assumptions" });

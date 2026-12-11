@@ -413,30 +413,30 @@ describe("ProjectionView", () => {
 
   it("shows the actual RRIF minimum and allocated surplus as informational detail", async () => {
     const plan = makeSamplePlan();
-    plan.profile.currentAge = 71;
-    plan.profile.endAge = 71;
+    plan.profile.currentAge = 72;
+    plan.profile.endAge = 72;
     plan.accounts = [
       { id: "rrsp", type: "rrsp", balance: 1_000_000, assetMix: { equity: 0, bond: 0, cash: 1 } },
       { id: "tfsa", type: "tfsa", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } },
       { id: "nonreg", type: "nonreg", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } },
     ];
     plan.incomes = [];
-    plan.expenses = [{ id: "life", name: "Life", annualAmount: 12_000, startAge: 71, inflationRate: 0 }];
+    plan.expenses = [{ id: "life", name: "Life", annualAmount: 12_000, startAge: 72, inflationRate: 0 }];
     plan.savingsPolicy = [
       { id: "tfsa", priority: 1, target: "tfsa", perYearCap: 7_000 },
       { id: "nonreg", priority: 2, target: "nonreg" },
     ];
     renderView(makeWorkspace(plan));
     await runProjectionToCashflow();
-    await waitFor(() => expect(document.querySelector('[data-age="71"]')).toBeTruthy());
-    const yearRow = document.querySelector('[data-age="71"]');
+    await waitFor(() => expect(document.querySelector('[data-age="72"]')).toBeTruthy());
+    const yearRow = document.querySelector('[data-age="72"]');
     expect(yearRow).toBeTruthy();
     const group = yearRow!.closest("tbody")!.querySelector('[data-group-start-age="65"]');
     expect(group).toBeTruthy();
     fireEvent.click(group!.querySelector("button")!);
-    fireEvent.click(screen.getByRole("button", { name: "Show details for age 71" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show details for age 72" }));
 
-    const detail = document.querySelector('[data-detail-for="71"]')!;
+    const detail = document.querySelector('[data-detail-for="72"]')!;
     const warnings = detail.querySelector('[aria-label="Warnings"]')!;
     expect(warnings.textContent).toContain("Required RRIF minimum:");
     expect(warnings.textContent).toContain("This draw is required even when spending needs are lower.");

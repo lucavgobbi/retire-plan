@@ -12,3 +12,5 @@ dist/
 opencode.json
 .oh-my-captain/
 /sample-scenario.json
+__pycache__/
+*.pyc

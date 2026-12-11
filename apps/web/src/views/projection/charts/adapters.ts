@@ -69,15 +69,23 @@ export function incomeSpendSeries(
   }));
 }
 
-export function taxStackSeries(
-  years: YearResult[],
-): { x: number; federal: number; provincial: number; surtax: number; oasClawback: number; total: number }[] {
+export function taxStackSeries(years: YearResult[]): {
+  x: number;
+  federal: number;
+  provincial: number;
+  surtax: number;
+  oasClawback: number;
+  ontarioNet: number;
+  total: number;
+}[] {
   return years.map((y) => ({
     x: y.age,
     federal: y.tax.federal,
     provincial: y.tax.provincial,
     surtax: y.tax.surtax,
     oasClawback: y.tax.oasClawback,
+    // Absent on legacy results: no premium, reduction or LIFT.
+    ontarioNet: (y.tax.ontarioHealthPremium ?? 0) - (y.tax.ontarioTaxReduction ?? 0) - (y.tax.ontarioLift ?? 0),
     total: y.tax.total,
   }));
 }

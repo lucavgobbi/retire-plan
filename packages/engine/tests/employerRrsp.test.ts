@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildDeterministicReturns, loadTables, simulate, validatePlan, type Plan, type Scenario } from "../src";
-import { annualPayroll } from "../src/tax/payroll";
+import { annualPayroll, payrollTablesForYear } from "../src/tax/payroll";
 import tablesJson from "../data/tax/ca-2026.json";
 
 const returns = { equity: 0, bond: 0, cash: 0 };
@@ -26,6 +26,7 @@ function plan(salary = 10_000, expense = 0): Plan {
     incomes: [{ id: "salary", kind: "employment", annualAmount: salary, startAge: 40, raiseRate: 0 }],
     expenses: [{ id: "expense", annualAmount: expense, startAge: 40, inflationRate: 0 }],
     savingsPolicy: [],
+    rrspDeductionLimit: Math.min(0.18 * salary, loadTables(tablesJson).rrsp.annualLimit),
   };
 }
 
@@ -62,7 +63,7 @@ describe("employment RRSP contributions", () => {
     expect(year.income).toMatchObject({ employment: 10_000, other: 1_000 });
     expect(year.shortfall).toBe(1_250);
     expect(year.taxableIncome).toBe(9_550);
-    expect(year.rrspRoom).toBe(480);
+    expect(year.rrspRoom).toBe(2_280);
     expect(year.netWorth).toBe(1_500);
   });
 
@@ -124,12 +125,13 @@ describe("employment RRSP contributions", () => {
       { id: "work", contributions: 1_800, employmentRrspPersonal: 900, employerRrspMatch: 900 },
     ]);
     expect(year.contributions).toEqual({ rrsp: 1_800, tfsa: 0, nonreg: 0, cash: 9_100 });
-    expect(year.rrspRoom).toBe(162);
+    expect(year.rrspRoom).toBe(1_962);
     expect(year.taxableIncome).toBe(9_100);
   });
 
   it("prioritizes fixed company deposits across streams and does not use company benefits to fund their room", () => {
     const input = plan();
+    input.rrspDeductionLimit = 3_600;
     input.accounts.push(rrsp("second"));
     input.incomes[0]!.employmentContribution = { accountId: "work", personal: fixed(100), company: matched() };
     input.incomes.push({
@@ -150,7 +152,7 @@ describe("employment RRSP contributions", () => {
       blockedEmployerRrspContribution: 6_400,
       employerRrspMatch: 0,
     });
-    expect(first?.rrspRoom).toBe(648);
+    expect(first?.rrspRoom).toBe(4_248);
     expect(second?.cashflow?.employerRrspContribution).toBe(4_248);
   });
 
@@ -195,7 +197,14 @@ describe("employment RRSP contributions", () => {
     input.incomes[0]!.employmentContribution = { accountId: "work", personal: fixed(5_000), company: matched() };
     const payroll = { cpp: true, ei: true, cppOptOut65to69: false };
     const year = run(input, { payroll })[0]!;
-    const expected = annualPayroll(70_000, 0, 40, payroll, loadTables(tablesJson).payroll, []);
+    const expected = annualPayroll(
+      70_000,
+      0,
+      40,
+      payroll,
+      payrollTablesForYear(loadTables(tablesJson).payroll!, 2026),
+      [],
+    );
     expect(year.payroll).toEqual(expected);
     expect(year.cashflow).toMatchObject({ employmentRrspPersonal: 5_000, employerRrspMatch: 5_000 });
     expect(year.taxableIncome).toBeCloseTo(60_000 - expected.enhancedCppDeduction, 2);
@@ -267,7 +276,7 @@ describe("employment RRSP contributions", () => {
     input.savingsPolicy = [{ ...match, perYearCap: 100 }];
     const legacy = run(input)[0]!;
     expect(legacy.contributions.rrsp).toBe(150);
-    expect(legacy.taxableIncome).toBe(10_000);
+    expect(legacy.taxableIncome).toBe(9_900); // policy employee $100 plus taxable match $50 are deducted
     expect(legacy.accountBreakdown).toMatchObject([
       { contributions: 37.5, employerRrspMatch: 12.5 },
       { contributions: 112.5, employerRrspMatch: 37.5 },
@@ -282,6 +291,23 @@ describe("employment RRSP contributions", () => {
     const next = run(input, { retirementAge: 41 })[1]!;
     expect(next.cashflow?.employerRrspMatch).toBe(50);
     expect(next.warnings).not.toContainEqual(expect.stringContaining("legacy RRSP savings match overlaps"));
+  });
+
+  it("treats legacy match dollars like an equivalent company deposit for tax, payroll and room", () => {
+    // CRA T4130: employer RRSP dollars are a taxable, pensionable and insurable benefit that the employee deducts.
+    const payroll = { cpp: true, ei: true, cppOptOut65to69: false };
+    const legacyPlan = plan(65_000);
+    legacyPlan.savingsPolicy = [{ ...match, matchRate: 1, perYearCap: 1_000 }];
+    const legacy = run(legacyPlan, { payroll })[0]!;
+    const setupPlan = plan(65_000);
+    setupPlan.incomes[0]!.employmentContribution = { accountId: "work", personal: fixed(1_000), company: fixed(1_000) };
+    const setup = run(setupPlan, { payroll })[0]!;
+    expect(legacy.cashflow?.employerRrspMatch).toBe(1_000);
+    expect(legacy.taxableIncome).toBe(setup.taxableIncome);
+    expect(legacy.payroll).toEqual(setup.payroll);
+    expect(legacy.tax.total).toBe(setup.tax.total);
+    expect(legacy.contributions.rrsp).toBe(setup.contributions.rrsp);
+    expect(legacy.rrspRoom).toBe(setup.rrspRoom);
   });
 
   it.each(["recovery", "missing", "zero", "personal only"])(
@@ -315,7 +341,7 @@ describe("employment RRSP contributions", () => {
   });
 
   it.each([
-    { salary: 50_000, expenses: 20_000, fillTargetTaxable: 50_000.01, draw: 0.01, landedMatch: 1_000 },
+    { salary: 50_000, expenses: 20_000, fillTargetTaxable: 50_000.01, draw: 1_000, landedMatch: 1_000 },
     { salary: 10_000, expenses: 10_000, fillTargetTaxable: 11_000, draw: 1_000, landedMatch: 0 },
   ])(
     "only matches surplus independent of a $draw proactive draw",

@@ -1,0 +1,139 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-02-mortgage-home-sale",
+        "name": "Synthetic 02-mortgage-home-sale",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1964,
+          "currentAge": 62,
+          "province": "ON",
+          "endAge": 65
+        },
+        "accounts": [
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 18000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 5000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [
+          {
+            "id": "house",
+            "kind": "primary-home",
+            "name": "Townhouse",
+            "value": 440000,
+            "appreciationRate": 0.02,
+            "sellEvent": {
+              "age": 64,
+              "costsPct": 0.04
+            }
+          },
+          {
+            "id": "boat",
+            "kind": "other",
+            "name": "Small boat",
+            "value": 12000,
+            "appreciationRate": 0.01
+          }
+        ],
+        "debts": [
+          {
+            "id": "mortgage",
+            "kind": "mortgage",
+            "rate": 0.0475,
+            "termYears": 3,
+            "amortizationYears": 18,
+            "balance": 96000,
+            "monthlyPayment": 620,
+            "paymentFrequency": "biweekly"
+          }
+        ],
+        "incomes": [
+          {
+            "id": "parttime",
+            "kind": "employment",
+            "annualAmount": 80000,
+            "startAge": 62,
+            "endAge": 64,
+            "raiseRate": 0.02
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "annualAmount": 38000,
+            "startAge": 62,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "prepay",
+            "priority": 1,
+            "target": "mortgage-prepay",
+            "perYearCap": 15000
+          },
+          {
+            "id": "tfsa-save",
+            "priority": 2,
+            "target": "tfsa",
+            "perYearCap": 1500
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "02-home",
+      "name": "Synthetic 02-mortgage-home-sale",
+      "basePlanId": "plan-02-mortgage-home-sale",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 63,
+        "returnAssumptions": {
+          "equity": 0.035,
+          "bond": 0.02,
+          "cash": 0.005
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "02-home"
+}

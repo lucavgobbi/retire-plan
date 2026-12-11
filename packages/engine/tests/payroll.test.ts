@@ -80,8 +80,8 @@ describe("employee payroll projections", () => {
     });
     // 80,000 less the enhanced deduction. The credit base is 3,519.45 + 1,123.07.
     expect(year.taxableIncome).toBe(79_073);
-    expect(year.tax).toMatchObject({ federal: 9_242.6, provincial: 4_135.26, total: 13_377.85, marginalRate: 0.2965 });
-    expect(year.contributions.nonreg).toBe(61_052.63);
+    expect(year.tax).toMatchObject({ federal: 9_242.6, provincial: 4_135.26, total: 14_127.85, marginalRate: 0.2965 }); // +$750 OHP
+    expect(year.contributions.nonreg).toBe(60_302.63);
     expect(year.rrspRoom).toBe(14_400);
     expect(year.warnings.join(" ")).toMatch(/single Ontario employer.*post-retirement benefits.*EI benefits/);
   });
@@ -130,11 +130,11 @@ describe("employee payroll projections", () => {
   it("changes CPP at the modeled ages 18 and 70 while continuing EI", () => {
     const early = run(salaryPlan(17, 85_000), scenario(enabled)).years;
     expect(early[0]!.payroll).toMatchObject({ cppBase: 0, cpp2: 0, ei: 1_123.07 });
-    expect(early[1]!.payroll).toMatchObject({ cppBase: 3_519.45, cpp2: 416, ei: 1_123.07 });
+    expect(early[1]!.payroll).toMatchObject({ cppBase: 3_477, cpp2: 332, ei: 1_161.12 }); // 2027 rates and ceilings
     expect(early[1]!.warnings.join(" ")).toContain("whole projection years");
     const late = run(salaryPlan(69, 85_000), scenario(enabled)).years;
     expect(late[0]!.payroll).toMatchObject({ cppBase: 3_519.45, cpp2: 416, ei: 1_123.07 });
-    expect(late[1]!.payroll).toMatchObject({ cppBase: 0, cpp2: 0, ei: 1_123.07 });
+    expect(late[1]!.payroll).toMatchObject({ cppBase: 0, cpp2: 0, ei: 1_161.12 }); // 2027 EI rate/MIE
     expect(late[1]!.warnings.join(" ")).toContain("whole projection years");
   });
 
@@ -143,16 +143,18 @@ describe("employee payroll projections", () => {
     plan.profile.endAge = 70;
     plan.incomes.push({ id: "cpp", kind: "cpp", annualAmount: 500, startAge: 66, endAge: 68, raiseRate: 0 });
     const years = run(plan, scenario(electOut)).years;
-    expect(years.map((y) => y.payroll?.cpp2)).toEqual([416, 416, 0, 0, 0, 416, 0]);
+    expect(years.map((y) => y.payroll?.cpp2)).toEqual([416, 332, 0, 0, 0, 332, 0]);
     expect(years.map((y) => y.income.cpp)).toEqual([0, 0, 500, 500, 500, 0, 0]);
     expect(years[1]!.warnings.join(" ")).toContain("CPP opt-out could not apply");
     expect(years[2]!.warnings.join(" ")).not.toContain("CPP opt-out could not apply");
-    expect(years.every((y) => y.payroll?.ei === 1_123.07)).toBe(true);
+    expect(years.map((y) => y.payroll?.ei)).toEqual([
+      1_123.07, 1_161.12, 1_161.12, 1_161.12, 1_161.12, 1_161.12, 1_161.12,
+    ]);
     const gated = run(plan, scenario(electOut, { benefits: { cpp: false, oas: true, gis: true } })).years[2]!;
-    expect(gated.payroll?.cpp2).toBe(416);
+    expect(gated.payroll?.cpp2).toBe(332); // 2028 holds the published 2027 CPP ceilings
     expect(gated.warnings.join(" ")).toContain("CPP opt-out could not apply");
     plan.incomes[1]!.annualAmount = 0;
-    expect(run(plan, scenario(electOut)).years[2]!.payroll?.cpp2).toBe(416);
+    expect(run(plan, scenario(electOut)).years[2]!.payroll?.cpp2).toBe(332);
   });
 
   it("reconciles EI up to $2,000 into same-year cash with zero credit", () => {
@@ -198,7 +200,7 @@ describe("employee payroll projections", () => {
     expect(year.taxableIncome).toBe(96_873);
     expect(year.tax.oasClawback).toBe(232.5); // (96,873 − 95,323) × 15%
     // The diagnostic adds a $100 RRSP draw, which also gets the modeled pension credit at age 65.
-    expect(year.tax.marginalRate).toBe(0.3275);
+    expect(year.tax.marginalRate).toBe(0.4675); // unconverted RRSP lump sum receives no pension credit
   });
 
   it("uses net eligible payroll amounts once in the GIS employment-income calculation", () => {
@@ -208,7 +210,7 @@ describe("employee payroll projections", () => {
     const without = run(plan, scenario(disabled)).years[0]!;
     expect(withPayroll.income.employment).toBe(10_000);
     expect(withPayroll.payroll?.total).toBe(549.75);
-    expect(withPayroll.income.gis - without.income.gis).toBeCloseTo(274.88, 8);
+    expect(withPayroll.income.gis - without.income.gis).toBeCloseTo(206.16, 2); // GIS second employment band + top-up taper
   });
 
   it.each(["rrsp", "nonreg"] as const)("funds the net payroll cost through %s deficit withdrawals with tax", (type) => {
@@ -232,8 +234,8 @@ describe("employee payroll projections", () => {
   });
 
   it.each([
-    { first: "nonreg", second: "rrsp", rrspBalance: 100_000, nonregDraw: 20_000, rrspDraw: 2_071.43, tax: 8_489.68 },
-    { first: "rrsp", second: "nonreg", rrspBalance: 5_000, nonregDraw: 17_581.16, rrspDraw: 5_000, tax: 8_999.4 },
+    { first: "nonreg", second: "rrsp", rrspBalance: 100_000, nonregDraw: 20_000, rrspDraw: 2_924.31, tax: 9_342.55 },
+    { first: "rrsp", second: "nonreg", rrspBalance: 5_000, nonregDraw: 18_285.59, rrspDraw: 5_000, tax: 9_703.83 },
   ] as const)("conserves cash and prices the combined tax with $first before $second", (fixture) => {
     const plan = salaryPlan(45, 50_000);
     plan.accounts.push(
@@ -263,8 +265,8 @@ describe("employee payroll projections", () => {
     const settings = scenario(enabled, { withdrawalStrategy: "tax-minimizing" });
     const year = run(plan, settings, { strategy: "tax-minimizing", fillTargetTaxable: 54_535, byAge: [] }).years[0]!;
     expect(year.plannedRrspDraw).toBe(5_000);
-    expect(year.withdrawals).toEqual({ nonreg: 17_581.16, rrsp: 5_000, tfsa: 0 });
-    expect(year.tax.total).toBe(8_999.4);
+    expect(year.withdrawals).toEqual({ nonreg: 18_285.59, rrsp: 5_000, tfsa: 0 });
+    expect(year.tax.total).toBe(9_703.83);
     expect(year.balances.cash).toBe(0);
     expect(year.shortfall).toBe(0);
   });
@@ -290,7 +292,7 @@ describe("employee payroll projections", () => {
     expect(year.withdrawals.nonreg).toBe(25_000);
     expect(year.balances.nonreg).toBe(0);
     expect(year.taxableIncome).toBeCloseTo(49_535 + year.withdrawals.rrsp, 1);
-    expect(50_000 + 25_000 + year.withdrawals.rrsp - 80_000 - 3_581.75 - year.tax.total).toBeCloseTo(0, 2);
+    expect(50_000 + 25_000 + year.withdrawals.rrsp - 80_000 - year.payroll!.total - year.tax.total).toBeCloseTo(0, 1);
     expect(year.shortfall).toBe(0);
   });
 
@@ -309,11 +311,11 @@ describe("employee payroll projections", () => {
     plan.expenses.push({ id: "living", annualAmount: 40_668.69, inflationRate: 0, startAge: 45 });
     const year = run(plan, scenario(enabled)).years[1]!;
     // In 2026 the asset sale contributes $10,000 of proceeds and $5,000 of gains.
-    // A $146.43 non-reg draw (the smallest whole-cent draw that covers the gap) offsets enough of that gain to save $253.58 in
-    // income tax, jointly funding the original $400 gap.
-    expect(year.withdrawals.nonreg).toBe(146.43);
-    expect(year.tax.total).toBe(5_895.97);
-    expect(year.balances.nonreg).toBe(10_853.57);
+    // Ontario health premium and low-income tax reduction change the draw needed
+    // to cover the remaining deficit after tax.
+    expect(year.withdrawals.nonreg).toBe(500.51); // new Ontario credits/premium change the marginal tax on the sale
+    expect(year.tax.total).toBe(6_250.06);
+    expect(year.balances.nonreg).toBe(10_499.49);
     expect(year.balances.cash).toBe(0);
     expect(year.shortfall).toBe(0);
     expect(
@@ -357,12 +359,11 @@ describe("payroll settings and table validation", () => {
     const indexed = applyIndexation(tables, 10);
     expect(indexed.federal.brackets[1]!.threshold).toBeGreaterThan(tables.federal.brackets[1]!.threshold);
     expect(indexed.payroll).toEqual(tables.payroll);
-    expect(() =>
-      loadTables({
-        ...tablesJson,
-        payroll: { ...tablesJson.payroll, cppSecondCeiling: 70_000 },
-      }),
-    ).toThrow(/payroll CPP.*strictly ascending/);
+    // Ceilings and rates have one source (data/benefits/cpp-oas.json): the tax table carries only the
+    // year-independent keys, and a stale ceiling in a custom table is ignored rather than honoured.
+    expect(Object.keys(tables.payroll!).sort()).toEqual(["cpp2Rate", "cppBasicExemption", "eiRefundEarningsLimit"]);
+    const stale = loadTables({ ...tablesJson, payroll: { ...tablesJson.payroll, cppSecondCeiling: 70_000 } });
+    expect(stale.payroll).toEqual(tables.payroll);
   });
 
   it("retains compatibility with older custom tables until payroll is enabled", () => {

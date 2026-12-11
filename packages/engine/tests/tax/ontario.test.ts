@@ -50,7 +50,7 @@ describe("ontarioTax — hand-computed zones", () => {
     expect(r.taxable).toBe(60_000);
     expect(r.tax).toBeCloseTo(2_624.5245, 4);
     expect(r.surtax).toBe(0);
-    expect(r.total).toBeCloseTo(2_624.5245, 4);
+    expect(r.total).toBeCloseTo(3_224.5245, 4); // $600 OHP applies; tax reduction and LIFT are zero.
   });
 
   it("mid zone: 100,000 — 20% ladder engaged, 36% ladder not", () => {
@@ -60,7 +60,7 @@ describe("ontarioTax — hand-computed zones", () => {
     const r = ontarioTax(income({ employmentIncome: 100_000 }), tables);
     expect(r.tax).toBeCloseTo(6_284.5245, 4);
     expect(r.surtax).toBeCloseTo(93.3049, 4);
-    expect(r.total).toBeCloseTo(6_377.8294, 4);
+    expect(r.total).toBeCloseTo(7_127.8294, 4); // $750 OHP applies; tax reduction and LIFT are zero.
   });
 
   it("high zone: 200,000 — 36% ladder engaged", () => {
@@ -73,7 +73,7 @@ describe("ontarioTax — hand-computed zones", () => {
     const r = ontarioTax(income({ employmentIncome: 200_000 }), tables);
     expect(r.tax).toBeCloseTo(17_788.046, 4);
     expect(r.surtax).toBeCloseTo(6_117.14576, 4);
-    expect(r.total).toBeCloseTo(23_905.19176, 4);
+    expect(r.total).toBeCloseTo(24_655.19176, 4); // $750 OHP applies; tax reduction and LIFT are zero.
   });
 
   it("top bracket 300,000 — full 13.16% marginal with both surtax ladders wide open", () => {
@@ -85,7 +85,7 @@ describe("ontarioTax — hand-computed zones", () => {
     // total = 44,122.79176
     const r = ontarioTax(income({ employmentIncome: 300_000 }), tables);
     expect(r.surtax).toBeCloseTo(13_374.74576, 4);
-    expect(r.total).toBeCloseTo(44_122.79176, 4);
+    expect(r.total).toBeCloseTo(45_022.79176, 4); // $900 OHP applies; tax reduction and LIFT are zero.
   });
 });
 
@@ -160,5 +160,160 @@ describe("ontarioTax — integration with the federal side", () => {
     const r27 = ontarioTax(income({ employmentIncome: 100_000 }), applyIndexation(tables, 1));
     expect(r27.surtax).toBeCloseTo(60.3076931, 4);
     expect(r27.surtax).toBeLessThan(r26.surtax);
+  });
+});
+
+describe("Ontario additions in the 2026 T4032-ON formula", () => {
+  it("calculates the unindexed health premium bands", () => {
+    // CRA T4032-ON 2026 bands, summarized in data/tax/SOURCES.md.
+    expect(
+      [25_000, 40_000, 60_000, 100_000, 250_000].map(
+        (n) => ontarioTax(income({ otherTaxableIncome: n }), tables).healthPremium,
+      ),
+    ).toEqual([300, 450, 600, 750, 900]);
+  });
+
+  it("credits age 65+ and eligible pension income against basic Ontario tax", () => {
+    // CRA T4032-ON age amount and ON428 line 58360 pension amount; amounts are cited in SOURCES.md.
+    const base = ontarioTax(income({ employmentIncome: 60_000 }), tables);
+    const age = ontarioTax(income({ employmentIncome: 60_000, age: 70 }), tables);
+    const pension = ontarioTax(income({ employmentIncome: 60_000, pensionEligibleIncome: 1_000 }), tables);
+    expect(base.tax - age.tax).toBeCloseTo(0.0505 * (6_342 - 0.15 * (60_000 - 47_210)), 8);
+    expect(base.tax - pension.tax).toBeCloseTo(0.0505 * 1_000, 8);
+  });
+
+  it("applies the indexed tax reduction and the single-person LIFT credit after tax and surtax", () => {
+    // Ontario Fall Statement LIFT parameters; CRA ON428 ordering summarized in SOURCES.md.
+    const low = ontarioTax(income({ employmentIncome: 15_000 }), tables);
+    const mid = ontarioTax(income({ employmentIncome: 40_000 }), tables);
+    expect(mid.lift).toBeCloseTo(500, 8);
+    expect(low.taxReduction).toBeCloseTo(low.tax + low.surtax, 8);
+    expect(low.lift).toBe(0); // Tax reduction leaves no Ontario tax for LIFT to offset.
+    expect(mid.total).toBeCloseTo(mid.tax + mid.surtax - mid.taxReduction - mid.lift + 450, 8);
+  });
+});
+
+describe("Ontario health premium bands (T4032-ON 2026: base and rate per band, capped)", () => {
+  it.each([
+    [20_000, 0],
+    [22_000, 120], // 6% x 2,000
+    [36_000, 300], // cap reached exactly at the band edge
+    [38_000, 420], // 300 + 6% x 2,000
+    [48_000, 450],
+    [48_400, 550], // 450 + 25% x 400
+    [72_000, 600],
+    [72_200, 650], // 600 + 25% x 200
+    [200_000, 750],
+    [200_100, 775], // 750 + 25% x 100
+  ])("taxable income %i pays %f", (taxable, premium) => {
+    expect(ontarioTax(income({ otherTaxableIncome: taxable }), tables).healthPremium).toBeCloseTo(premium, 8);
+  });
+});
+
+describe("Ontario tax reduction and LIFT edges (2026, hand-computed)", () => {
+  // Basic Ontario tax below the first surtax tier = 5.05% x TI - 5.05% x 12,989 = 0.0505 TI - 655.9445.
+  it("reduces tax partially when tax is between $300 and $600", () => {
+    const r = ontarioTax(income({ otherTaxableIncome: 20_910 }), tables);
+    const tax = 0.0505 * 20_910 - 655.9445; // 400.0105
+    expect(r.tax).toBeCloseTo(tax, 8);
+    expect(r.taxReduction).toBeCloseTo(2 * 300 - tax, 8); // twice the $300 amount, minus the tax
+  });
+
+  it("limits LIFT to the Ontario tax left after the reduction", () => {
+    // Employment 25,000: LIFT would be 875 (rate 5.05% x 25,000 = 1,262.50 caps at 875), but tax is only 606.5555.
+    const r = ontarioTax(income({ employmentIncome: 25_000 }), tables);
+    const tax = 0.0505 * 25_000 - 655.9445;
+    expect(r.taxReduction).toBe(0); // 600 - 606.56 < 0
+    expect(r.lift).toBeCloseTo(tax, 8);
+    expect(r.total).toBeCloseTo(300, 8); // only the health premium remains
+  });
+
+  it("limits LIFT by the employment rate below the cap", () => {
+    // 5.05% x 10,000 = 505 < 875, TI 30,000 is under the $32,500 threshold, and tax 859.06 exceeds it.
+    const r = ontarioTax(income({ employmentIncome: 10_000, otherTaxableIncome: 20_000 }), tables);
+    expect(r.lift).toBeCloseTo(505, 8);
+  });
+
+  it("reduces LIFT by 5% of taxable income, not employment income, when an RRSP deduction applies", () => {
+    // Employment 45,000, deduction 5,000: TI 40,000 -> 875 - 5% x 7,500 = 500 (without the deduction: 250).
+    const withDeduction = ontarioTax(income({ employmentIncome: 45_000, employmentRrspDeduction: 5_000 }), tables);
+    const without = ontarioTax(income({ employmentIncome: 45_000 }), tables);
+    expect(withDeduction.lift).toBeCloseTo(500, 8);
+    expect(without.lift).toBeCloseTo(250, 8);
+  });
+
+  it("ends LIFT at taxable income 50,000", () => {
+    expect(ontarioTax(income({ employmentIncome: 50_000 }), tables).lift).toBeCloseTo(0, 8);
+  });
+});
+
+describe("Ontario age amount boundaries (age 70)", () => {
+  const credit = (taxable: number) =>
+    ontarioTax(income({ employmentIncome: taxable }), tables).tax -
+    ontarioTax(income({ employmentIncome: taxable, age: 70 }), tables).tax;
+
+  it("is the full amount at and below the $47,210 threshold", () => {
+    expect(credit(47_210)).toBeCloseTo(0.0505 * 6_342, 8);
+    expect(credit(30_000)).toBeCloseTo(0.0505 * 6_342, 8);
+  });
+
+  it("is nil at $89,490 and above (6,342 - 15% x 42,280 = 0)", () => {
+    expect(credit(89_490)).toBeCloseTo(0, 8);
+    expect(credit(120_000)).toBe(0);
+  });
+
+  it("uses the table's reduction rate rather than a fixed 15%", () => {
+    const steep = applyIndexation(tables, 0);
+    steep.ontario = { ...steep.ontario, ageCredit: { ...steep.ontario.ageCredit, reductionRate: 0.3 } };
+    const diff =
+      ontarioTax(income({ employmentIncome: 60_000 }), steep).tax -
+      ontarioTax(income({ employmentIncome: 60_000, age: 70 }), steep).tax;
+    expect(diff).toBeCloseTo(0.0505 * (6_342 - 0.3 * (60_000 - 47_210)), 8);
+  });
+});
+
+describe("Ontario brackets after indexation stay ascending (model choice: clamp t_i = max(t_i, t_i-1))", () => {
+  const f = (n: number) => Math.pow(1.019, n);
+
+  it.each([0, 10, 18, 25, 40, 60])("keeps every ladder non-decreasing at n = %i", (n) => {
+    const indexed = applyIndexation(tables, n);
+    for (const ladder of [indexed.ontario.brackets, indexed.federal.brackets]) {
+      for (let i = 1; i < ladder.length; i++)
+        expect(ladder[i]!.threshold).toBeGreaterThanOrEqual(ladder[i - 1]!.threshold);
+    }
+  });
+
+  it("n = 18: the 11.16% band start passes $150,000, so the 12.16% band starts there", () => {
+    const t1 = 53_891 * f(18);
+    const t2 = 107_785 * f(18); // 151,255 > 150,000
+    const indexed = applyIndexation(tables, 18);
+    expect(indexed.ontario.brackets[3]!.threshold).toBeCloseTo(t2, 6);
+    expect(indexed.ontario.brackets[4]!.threshold).toBe(220_000);
+    // Gross tax on 200,000 by hand: the 11.16% band has zero width.
+    const gross = 0.0505 * t1 + 0.0915 * (t2 - t1) + 0.1216 * (200_000 - t2);
+    const r = ontarioTax(income({ otherTaxableIncome: 200_000 }), indexed);
+    const credit = 0.0505 * (12_989 * f(18));
+    expect(r.tax).toBeCloseTo(gross - credit, 6);
+  });
+
+  it("n = 40: the 11.16% band start passes $220,000 too, so the top bands start at the indexed value", () => {
+    const t1 = 53_891 * f(40);
+    const t2 = 107_785 * f(40); // 228,790 > 220,000
+    const indexed = applyIndexation(tables, 40);
+    expect(indexed.ontario.brackets[3]!.threshold).toBeCloseTo(t2, 6);
+    expect(indexed.ontario.brackets[4]!.threshold).toBeCloseTo(t2, 6);
+    const gross = 0.0505 * t1 + 0.0915 * (t2 - t1) + 0.1316 * (250_000 - t2);
+    const r = ontarioTax(income({ otherTaxableIncome: 250_000 }), indexed);
+    expect(r.tax).toBeCloseTo(gross - 0.0505 * (12_989 * f(40)), 6);
+  });
+
+  it("never lowers tax as income rises across the former collision", () => {
+    const indexed = applyIndexation(tables, 25);
+    let last = 0;
+    for (let ti = 100_000; ti <= 300_000; ti += 1_000) {
+      const total = ontarioTax(income({ otherTaxableIncome: ti }), indexed).total;
+      expect(total).toBeGreaterThanOrEqual(last);
+      last = total;
+    }
   });
 });

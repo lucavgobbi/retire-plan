@@ -110,8 +110,16 @@ describe("chart interactions through rendered charts", () => {
       chartWith(
         <TaxStackChart
           points={[
-            { x: 65, federal: 10_000, provincial: 5_000, surtax: 1_000, oasClawback: 0, total: 16_000 },
-            { x: 66, federal: 12_345, provincial: 6_789, surtax: 1_234, oasClawback: 2_000, total: 22_368 },
+            { x: 65, federal: 10_000, provincial: 5_000, surtax: 1_000, oasClawback: 0, ontarioNet: 0, total: 16_000 },
+            {
+              x: 66,
+              federal: 12_345,
+              provincial: 6_789,
+              surtax: 1_234,
+              oasClawback: 2_000,
+              ontarioNet: 0,
+              total: 22_368,
+            },
           ]}
         />,
       ),
@@ -127,7 +135,7 @@ describe("chart interactions through rendered charts", () => {
     expect(text).toContain("Surtax$1,234");
     expect(text).toContain("OAS clawback$2,000");
     expect(text).toContain("Total tax$22,368");
-    expect(svg.querySelectorAll("path[data-series]")).toHaveLength(4);
+    expect(svg.querySelectorAll("path[data-series]")).toHaveLength(5);
   });
 
   it("shows account-by-account bar values, debt sign, and net worth", () => {

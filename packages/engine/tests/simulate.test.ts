@@ -4,6 +4,7 @@ import { applyIndexation, loadTables, type TaxYearTables } from "../src/tax/tabl
 import { federalTax, taxableIncome, type IncomeForTax } from "../src/tax/federal";
 import { ontarioTax } from "../src/tax/ontario";
 import { oasClawback } from "../src/tax/oasClawback";
+import { gisAnnual } from "../src/benefits/gis";
 import { mortgageYear } from "../src/mortgage";
 import { buildDeterministicReturns } from "../src/returns/deterministic";
 import { runMonteCarlo } from "../src/returns/montecarlo";
@@ -167,18 +168,20 @@ describe("simulate — mortgage funding", () => {
       ];
     });
     const [first, second] = run(p, detScenario(p.profile.currentAge)).years;
+    const firstSchedule = mortgageYear({ balance: 10_000, annualRate: 0.12, monthlyPayment: 100 });
+    const firstClosing = Math.round((firstSchedule.endBalance + 1_200) * 100) / 100;
     expect(first!.mortgageBreakdown).toMatchObject({
       openingBalance: 10_000,
       scheduledPayment: 1_200,
       unpaidPayment: 1_200,
-      closingBalance: 11_200,
+      closingBalance: firstClosing,
     });
     expect(first!.shortfall).toBe(1_200);
-    expect(first!.netWorth).toBe(-11_200);
+    expect(first!.netWorth).toBe(-firstClosing);
 
-    const nextSchedule = mortgageYear({ balance: 11_200, annualRate: 0.12, monthlyPayment: 100 });
-    expect(second!.mortgageBreakdown?.openingBalance).toBe(11_200);
-    expect(second!.balances.debt).toBeCloseTo(11_200 + nextSchedule.interest, 2);
+    const nextSchedule = mortgageYear({ balance: firstClosing, annualRate: 0.12, monthlyPayment: 100 });
+    expect(second!.mortgageBreakdown?.openingBalance).toBe(firstClosing);
+    expect(second!.balances.debt).toBeCloseTo(firstClosing + nextSchedule.interest, 2);
     expect(second!.shortfall).toBe(1_200);
   });
 
@@ -330,7 +333,14 @@ describe("simulate — focused, hand-checked cases", () => {
     expect(y.income.cpp).toBe(8_000);
     expect(y.income.oas).toBe(8_000);
     // GIS income = cpp 8,000 + other 2,000 (employment 0, no prior withdrawals).
-    expect(y.income.gis).toBeCloseTo(tables.gis.annualMaxSingle - 0.5 * 10_000, 2);
+    expect(y.income.gis).toBeCloseTo(
+      gisAnnual(
+        65,
+        { cpp: 8_000, rrspRrifWithdrawals: 0, employmentIncome: 0, otherTaxableIncome: 2_000, tfsaWithdrawals: 0 },
+        tables,
+      ),
+      2,
+    );
     // CPP and OAS are taxable in reality; the combined engine treats them as other taxable income.
     const taxTables = applyIndexation(tables, 1981 + 65 - tables.year);
     const t = combinedTax(
@@ -365,11 +375,14 @@ describe("simulate — focused, hand-checked cases", () => {
       x.incomes = [{ id: "job", kind: "employment", annualAmount: 120_000, startAge: 40, raiseRate: 0 }];
       x.expenses = [{ id: "life", name: "Life", annualAmount: 80_000, startAge: 40, inflationRate: 0 }];
       x.savingsPolicy = [{ id: "match", priority: 1, target: "rrsp-match", matchRate: 0.05 }];
+      x.rrspDeductionLimit = tables.rrsp.annualLimit;
     });
     const out = run(p);
     const y = out.years[0]!;
-    const tax = combinedTax({
-      employmentIncome: 120_000,
+    const personal = y.contributions.rrsp - y.cashflow!.employerRrspMatch;
+    const revisedTax = combinedTax({
+      employmentIncome: 120_000 + y.cashflow!.employerRrspMatch,
+      employmentRrspDeduction: y.contributions.rrsp,
       otherTaxableIncome: 0,
       rrspWithdrawals: 0,
       pensionEligibleIncome: 0,
@@ -377,10 +390,12 @@ describe("simulate — focused, hand-checked cases", () => {
       dividendsEligible: 0,
       age: 40,
     }).total;
-    const surplus = 120_000 - tax - 80_000;
-    expect(y.contributions.rrsp).toBeCloseTo(surplus * 1.05, 1); // employee + 5% employer match
-    expect(y.income.other).toBeCloseTo(surplus * 0.05, 1); // match recognized as employer compensation inflow
-    const expectedRoom = tables.rrsp.incomeRate * (120_000 + y.cashflow!.employerRrspMatch) - y.contributions.rrsp;
+    expect(personal).toBeCloseTo(120_000 - 80_000 - revisedTax, 1);
+    expect(y.income.other).toBeCloseTo(y.cashflow!.employerRrspMatch, 2);
+    const expectedRoom =
+      tables.rrsp.annualLimit -
+      y.contributions.rrsp +
+      Math.min(tables.rrsp.incomeRate * (120_000 + y.cashflow!.employerRrspMatch), tables.rrsp.annualLimit);
     expect(y.rrspRoom).toBeCloseTo(expectedRoom, 2);
   });
 
@@ -499,7 +514,14 @@ describe("simulate — focused, hand-checked cases", () => {
     });
     const years = run(p).years;
     expect(years[0]!.withdrawals.nonreg).toBe(1_000);
-    expect(years[1]!.income.gis).toBeCloseTo(tables.gis.annualMaxSingle - 2_500, 2);
+    expect(years[1]!.income.gis).toBeCloseTo(
+      gisAnnual(
+        65,
+        { cpp: 0, rrspRrifWithdrawals: 0, employmentIncome: 0, otherTaxableIncome: 5_000, tfsaWithdrawals: 0 },
+        tables,
+      ),
+      2,
+    );
   });
 
   it("keeps surplus in cash when every savings-policy account target is absent", () => {
@@ -627,7 +649,7 @@ describe("simulate — focused, hand-checked cases", () => {
     expect(y.savings.mortgage).toBe(0);
   });
 
-  it("a home sold per sellEvent: proceeds (net of costs) to non-registered, home zeroed, gain taxed", () => {
+  it("exempts a primary-home sale from capital gains tax", () => {
     const sellAge = 50;
     const p = plan((x) => {
       x.profile.endAge = 52;
@@ -641,27 +663,12 @@ describe("simulate — focused, hand-checked cases", () => {
     const sold = out.years.find((y) => y.age === sellAge)!;
     const value = 700_000 * Math.pow(1.02, sellAge - 45);
     const proceeds = value * 0.95;
-    const acb = 700_000;
-    const gain = Math.max(0, proceeds - acb);
     expect(sold.events).toContain("home-sold");
     expect(sold.balances.home).toBe(0);
-    const t = combinedTax(
-      {
-        employmentIncome: 0,
-        otherTaxableIncome: 0,
-        rrspWithdrawals: 0,
-        pensionEligibleIncome: 0,
-        capitalGains: gain,
-        dividendsEligible: 0,
-        age: sellAge,
-      },
-      applyIndexation(tables, 1981 + sellAge - tables.year),
-    );
-    // The gain's own tax is funded from the proceeds that same year.
-    expect(sold.taxableIncome).toBeCloseTo(0.5 * gain, 2);
-    expect(sold.tax.total).toBeCloseTo(t.total, 2);
-    expect(sold.withdrawals.nonreg).toBeCloseTo(t.total, 1); // whole-cent draw
-    expect(sold.balances.nonreg).toBeCloseTo(proceeds - t.total, 1);
+    // CRA Folio S1-F3-C2: the model assumes the primary residence is designated for all years owned.
+    expect(sold.taxableIncome).toBe(0);
+    expect(sold.withdrawals.nonreg).toBe(0);
+    expect(sold.balances.nonreg).toBeCloseTo(proceeds, 2);
     // Later years: home stays 0, nonreg persists.
     expect(out.years[out.years.length - 1]!.balances.home).toBe(0);
   });
@@ -715,7 +722,7 @@ describe("simulate — focused, hand-checked cases", () => {
     expect(sold.netWorth).toBeCloseTo(proceeds - t.total, 2);
   });
 
-  it("RRIF minimums are withdrawn from age 71 and always returned to cash flow", () => {
+  it("starts the default RRIF minimum the year after age-71 conversion", () => {
     const p = plan((x) => {
       x.profile.currentAge = 71;
       x.profile.endAge = 73;
@@ -723,24 +730,26 @@ describe("simulate — focused, hand-checked cases", () => {
       x.assets = [];
       x.debts = [];
       x.incomes = [];
-      x.expenses = [{ id: "life", name: "Life", annualAmount: 12_000, startAge: 71, inflationRate: 0 }];
+      x.expenses = [];
       x.savingsPolicy = [];
     });
     const out = run(p, detScenario(70));
     const y71 = out.years[0]!;
-    // 5.28% x 400,000 = 21,120, taken regardless of surplus/deficit, counted in rrsp withdrawals.
-    expect(y71.withdrawals.rrsp).toBeCloseTo(21_120, 2);
-    expect(y71.rrifMinimumWithdrawal).toBeCloseTo(21_120, 2);
-    expect(y71.balances.rrsp).toBeCloseTo(400_000 - 21_120, 2);
+    const y72 = out.years[1]!;
+    expect(y71.rrifMinimumWithdrawal).toBe(0);
+    // CRA factor for age 71 at January 1: 5.28% x 400,000 = 21,120.
+    expect(y72.withdrawals.rrsp).toBeCloseTo(21_120, 2);
+    expect(y72.rrifMinimumWithdrawal).toBeCloseTo(21_120, 2);
+    expect(y72.balances.rrsp).toBeCloseTo(400_000 - 21_120, 2);
     // Income: employment 0; taxable income includes the RRIF draw.
-    expect(y71.taxableIncome).toBeCloseTo(21_120, 2);
-    expect(y71.income.cpp + y71.income.oas + y71.income.other).toBe(0);
+    expect(y72.taxableIncome).toBeCloseTo(21_120, 2);
+    expect(y72.income.cpp + y72.income.oas + y72.income.other).toBe(0);
   });
 
   it("records only the mandatory minimum separately when voluntary RRSP withdrawals add to it", () => {
     const p = plan((x) => {
-      x.profile.currentAge = 71;
-      x.profile.endAge = 72;
+      x.profile.currentAge = 72;
+      x.profile.endAge = 73;
       x.accounts = [{ id: "rrsp", type: "rrsp", balance: 400_000, assetMix: { equity: 0, bond: 0, cash: 1 } }];
       x.assets = [];
       x.debts = [];
@@ -779,6 +788,210 @@ describe("simulate — focused, hand-checked cases", () => {
 
     expect(run(pre71, detScenario(69)).years.map((year) => year.rrifMinimumWithdrawal)).toEqual([0, 0]);
     expect(run(noRrsp, detScenario(70)).years.map((year) => year.rrifMinimumWithdrawal)).toEqual([0, 0, 0]);
+  });
+});
+
+describe("simulate — v5 rule changes", () => {
+  it("deducts policy RRSP deposits within the opening limit", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 45;
+      x.profile.endAge = 46;
+      x.accounts = [{ id: "rrsp", type: "rrsp", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [{ id: "job", kind: "employment", annualAmount: 100_000, startAge: 45, raiseRate: 0 }];
+      x.expenses = [];
+      x.savingsPolicy = [{ id: "deposit", priority: 1, target: "rrsp", perYearCap: 5_000 }];
+      x.rrspDeductionLimit = 5_000;
+    });
+    const year = run(p).years[0]!;
+
+    // CRA line 20800: a policy deposit is deducted in the year it lands.
+    expect(year.contributions.rrsp).toBe(5_000);
+    expect(year.taxableIncome).toBe(95_000);
+    expect(year.rrspRoom).toBeCloseTo(18_000, 2);
+  });
+
+  it("exempts a primary-home sale and repays its mortgage before scheduled payments", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 65;
+      x.profile.endAge = 66;
+      x.accounts = [{ id: "nr", type: "nonreg", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+      x.assets = [
+        {
+          id: "home",
+          kind: "primary-home",
+          value: 1_000_000,
+          appreciationRate: 0,
+          sellEvent: { age: 65, costsPct: 0.05 },
+        },
+      ];
+      x.debts = [
+        {
+          id: "mortgage",
+          kind: "mortgage",
+          rate: 0.05,
+          termYears: 20,
+          amortizationYears: 25,
+          balance: 500_000,
+          monthlyPayment: 2_000,
+        },
+      ];
+      x.incomes = [];
+      x.expenses = [];
+      x.savingsPolicy = [];
+    });
+    const year = run(p).years[0]!;
+
+    // CRA Folio S1-F3-C2 principal-residence exemption; plan rules apply net proceeds to debt first.
+    expect(year.taxableIncome).toBe(0);
+    expect(year.cashflow?.mortgagePayoffFromSale).toBe(500_000);
+    expect(year.cashflow?.scheduledMortgagePayment).toBe(0);
+    expect(year.balances.debt).toBe(0);
+    expect(year.cashflow?.assetSaleToNonreg).toBe(450_000);
+    expect(year.assetBreakdown?.[0]?.sale?.proceeds).toBe(950_000);
+  });
+
+  it("applies the conversion-year rule and the age-at-January-1 factor to an early RRIF", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 55;
+      x.profile.endAge = 57;
+      x.accounts = [
+        {
+          id: "rrsp",
+          type: "rrsp",
+          rrifConversionAge: 55,
+          balance: 350_000,
+          assetMix: { equity: 0, bond: 0, cash: 1 },
+        },
+      ];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [];
+      x.expenses = [];
+      x.savingsPolicy = [];
+    });
+    const years = run(p).years;
+
+    // CRA RRIF minimum starts the year after conversion; age 56 uses Jan-1 age 55, factor 1/35.
+    expect(years[0]!.rrifMinimumWithdrawal).toBe(0);
+    expect(years[1]!.rrifMinimumWithdrawal).toBeCloseTo(350_000 / 35, 2);
+    expect(years[2]!.rrifMinimumWithdrawal).toBeGreaterThan(0);
+  });
+
+  it("takes the RRIF minimum only from the converted account and deposits only to the unconverted one", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 62;
+      x.profile.endAge = 63;
+      x.accounts = [
+        {
+          id: "rrif",
+          type: "rrsp",
+          rrifConversionAge: 60,
+          balance: 290_000,
+          assetMix: { equity: 0, bond: 0, cash: 1 },
+        },
+        { id: "rrsp", type: "rrsp", balance: 100_000, assetMix: { equity: 0, bond: 0, cash: 1 } },
+        { id: "tfsa", type: "tfsa", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } },
+      ];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [{ id: "pay", kind: "employment", annualAmount: 120_000, startAge: 62, raiseRate: 0 }];
+      x.expenses = [];
+      x.savingsPolicy = [{ id: "rrsp", target: "rrsp", priority: 1, perYearCap: 5_000 }];
+      x.rrspDeductionLimit = 20_000;
+    });
+    const year = run(p).years[0]!;
+
+    // IC78-18R7: age 61 at January 1 uses 1/(90 - 61) on the fund's opening balance; the other RRSP is not a RRIF.
+    expect(year.rrifMinimumWithdrawal).toBe(10_000);
+    expect(year.accountBreakdown?.find((a) => a.id === "rrif")).toMatchObject({
+      withdrawals: 10_000,
+      contributions: 0,
+    });
+    expect(year.accountBreakdown?.find((a) => a.id === "rrsp")).toMatchObject({ withdrawals: 0, contributions: 5_000 });
+  });
+
+  it("carries and reports unused RRSP room after age 71 while blocking deposits", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 71;
+      x.profile.endAge = 73;
+      x.accounts = [
+        { id: "rrsp", type: "rrsp", balance: 100_000, assetMix: { equity: 0, bond: 0, cash: 1 } },
+        { id: "nonreg", type: "nonreg", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } },
+      ];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [{ id: "other", kind: "other", annualAmount: 80_000, startAge: 71, raiseRate: 0 }];
+      x.expenses = [];
+      x.savingsPolicy = [{ id: "rrsp", target: "rrsp", priority: 1, perYearCap: 4_000 }];
+      x.rrspDeductionLimit = 10_000;
+    });
+    const years = run(p).years;
+
+    // CRA keeps unused deduction room after 71; a RRIF cannot take contributions, so the room stays unused.
+    // Age 71: the account is not yet a RRIF, so the capped step deposits 4,000 of the 10,000 room.
+    expect(years[0]!.contributions.rrsp).toBe(4_000);
+    expect(years[0]!.rrspRoom).toBe(6_000);
+    expect(years[1]!.contributions.rrsp).toBe(0);
+    expect(years[1]!.rrspRoom).toBe(6_000);
+    expect(years[2]!.rrspRoom).toBe(6_000);
+  });
+
+  it("applies the OAS 75+ increase to each active stream", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 75;
+      x.profile.endAge = 76;
+      x.accounts = [];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [{ id: "oas", kind: "oas", annualAmount: 1_000, startAge: 75, raiseRate: 0 }];
+      x.expenses = [];
+      x.savingsPolicy = [];
+    });
+    const year = run(p, { ...detScenario(65), benefits: { cpp: true, oas: true, gis: false } }).years[0]!;
+
+    // Service Canada: OAS is permanently 10% higher from age 75.
+    expect(year.income.oas).toBe(1_100);
+    expect(year.incomeBreakdown?.[0]?.amount).toBe(1_100);
+  });
+
+  it("applies pension income credits only to RRIF withdrawals after conversion at 65+", () => {
+    const p = plan((x) => {
+      x.profile.currentAge = 65;
+      x.profile.endAge = 66;
+      x.accounts = [
+        {
+          id: "rrsp",
+          type: "rrsp",
+          rrifConversionAge: 55,
+          balance: 100_000,
+          assetMix: { equity: 0, bond: 0, cash: 1 },
+        },
+      ];
+      x.assets = [];
+      x.debts = [];
+      x.incomes = [];
+      x.expenses = [{ id: "life", annualAmount: 12_000, startAge: 65, inflationRate: 0 }];
+      x.savingsPolicy = [];
+    });
+    const year = run(p).years[0]!;
+    const expected = combinedTax(
+      {
+        employmentIncome: 0,
+        otherTaxableIncome: 0,
+        rrspWithdrawals: year.withdrawals.rrsp,
+        pensionEligibleIncome: year.withdrawals.rrsp,
+        capitalGains: 0,
+        dividendsEligible: 0,
+        age: 65,
+      },
+      applyIndexation(tables, 1981 + 65 - tables.year),
+    );
+
+    // CRA line 31400: converted RRIF income is eligible from age 65; RRSP lump sums are not.
+    expect(year.withdrawals.rrsp).toBeGreaterThan(0);
+    expect(year.tax.total).toBeCloseTo(expected.total, 2);
   });
 });
 

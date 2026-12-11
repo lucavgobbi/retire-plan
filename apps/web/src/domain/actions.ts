@@ -28,6 +28,7 @@ export type BenefitTarget = { mode: "linked" } | { mode: "existing"; incomeId: s
 
 export type Action =
   | { type: "plan/setProfile"; patch: Partial<Plan["profile"]>; calendarYear?: number }
+  | { type: "plan/setRrspDeductionLimit"; value: number }
   | { type: "plan/applySetup"; plan: Plan; baseScenario: ScenarioBase }
   | { type: "plan/saveBenefitEstimates"; estimates: NonNullable<Plan["benefitEstimates"]> }
   | {

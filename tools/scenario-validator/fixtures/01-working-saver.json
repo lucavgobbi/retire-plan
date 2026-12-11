@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-01-working-saver",
+        "name": "Synthetic 01-working-saver",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1970,
+          "currentAge": 56,
+          "province": "ON",
+          "endAge": 60
+        },
+        "accounts": [
+          {
+            "id": "rrsp-a",
+            "name": "Work RRSP",
+            "type": "rrsp",
+            "balance": 12000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa-a",
+            "type": "tfsa",
+            "balance": 8500,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg-a",
+            "type": "nonreg",
+            "balance": 2500,
+            "bookValue": 2100,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "cash-a",
+            "type": "cash",
+            "balance": 1800,
+            "interestRate": 0.025
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "Mira salary",
+            "annualAmount": 72000,
+            "startAge": 56,
+            "endAtRetirement": true,
+            "raiseRate": 0.03,
+            "bonusRate": 0.08,
+            "employmentContribution": {
+              "accountId": "rrsp-a",
+              "personal": {
+                "mode": "salary-percent",
+                "value": 0.04
+              },
+              "company": {
+                "mode": "match",
+                "value": 0.5
+              }
+            }
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living costs",
+            "annualAmount": 42000,
+            "startAge": 56,
+            "inflationRate": 0.025
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa-save",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 4000,
+            "untilAge": 58
+          },
+          {
+            "id": "match-save",
+            "priority": 2,
+            "target": "rrsp-match",
+            "perYearCap": 2500,
+            "matchRate": 0.25,
+            "untilAge": 59
+          },
+          {
+            "id": "rrsp-save",
+            "priority": 3,
+            "target": "rrsp",
+            "perYearCap": 5000
+          },
+          {
+            "id": "nonreg-save",
+            "priority": 4,
+            "target": "nonreg",
+            "perYearCap": 2000
+          },
+          {
+            "id": "cash-save",
+            "priority": 5,
+            "target": "cash",
+            "perYearCap": 600
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "01-saver",
+      "name": "Synthetic 01-working-saver",
+      "basePlanId": "plan-01-working-saver",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.045,
+          "bond": 0.02,
+          "cash": 0.005
+        }
+      },
+      "payroll": {
+        "cpp": true,
+        "ei": true,
+        "cppOptOut65to69": false
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "01-saver"
+}

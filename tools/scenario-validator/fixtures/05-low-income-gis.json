@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-05-low-income-gis",
+        "name": "Synthetic 05-low-income-gis",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1961,
+          "currentAge": 65,
+          "province": "ON",
+          "endAge": 68
+        },
+        "accounts": [
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 5000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 9000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 500,
+            "bookValue": 500,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "annualAmount": 5000,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "annualAmount": 8907.72,
+            "startAge": 65,
+            "raiseRate": 0
+          },
+          {
+            "id": "small-pension",
+            "kind": "other",
+            "annualAmount": 600,
+            "startAge": 65,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "basic-spend",
+            "annualAmount": 18000,
+            "startAge": 65,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "05-gis",
+      "name": "Synthetic 05-low-income-gis",
+      "basePlanId": "plan-05-low-income-gis",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.025,
+          "bond": 0.02,
+          "cash": 0
+        }
+      },
+      "benefits": {
+        "cpp": true,
+        "oas": true,
+        "gis": true
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "05-gis"
+}

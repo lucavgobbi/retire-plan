@@ -9,6 +9,18 @@ import type { BenefitSettings, Plan, Scenario } from "../src/types";
 const tables: TaxYearTables = loadTables(tablesJson);
 const ZERO = { equity: 0, bond: 0, cash: 0 };
 
+/**
+ * Hand formula for GIS at income `I` (OAS Act s. 12 and s. 12.1, Oct-Dec 2026 constants):
+ * base = max(0, 11,542.80 - 0.5 I), top-up = max(0, 2,124 - 0.25 max(0, I - 2,000)).
+ */
+const gisForIncome = (income: number) =>
+  Math.max(0, tables.gis.annualMaxSingle - tables.gis.topUp.annualMax - tables.gis.taperRate * income) +
+  Math.max(
+    0,
+    tables.gis.topUp.annualMax -
+      tables.gis.topUp.reductionRate * Math.max(0, income - tables.gis.topUp.incomeExemption),
+  );
+
 /** Retirement-horizon plan: CPP+OAS from 65, trimmed expenses, healthy RRSP. */
 function seniorPlan(): Plan {
   const p = makePlan();
@@ -123,7 +135,8 @@ describe("benefit settings gating", () => {
       // $100,000 -> $120,000: $20,000 gain, $10,000 taxable at 50% inclusion.
       expect(taxableGainAt(out, 65)).toBeCloseTo(10_000, 2);
       expect(gisAt(out, 65)).toBeCloseTo(tables.gis.annualMaxSingle, 2); // no prior-year income yet
-      expect(gisAt(out, 66)).toBeCloseTo(tables.gis.annualMaxSingle - tables.gis.taperRate * 10_000, 2);
+      // I = 10,000: base 11,542.80 - 5,000 = 6,542.80, top-up 2,124 - 0.25 x 8,000 = 124 -> 6,666.80.
+      expect(gisAt(out, 66)).toBeCloseTo(6_666.8, 2);
       expect(gisAt(out, 67)).toBeCloseTo(tables.gis.annualMaxSingle, 2); // one-year effect
     });
 
@@ -147,7 +160,7 @@ describe("benefit settings gating", () => {
       expect(out.years.find((y) => y.age === 65)!.withdrawals.nonreg).toBeGreaterThan(0);
       expect(taxable).toBeGreaterThan(10_000); // sale gain plus a positive draw gain
       // The reported taxable income is rounded to cents, so allow a cent.
-      expect(gisAt(out, 66)).toBeCloseTo(tables.gis.annualMaxSingle - tables.gis.taperRate * taxable, 1);
+      expect(gisAt(out, 66)).toBeCloseTo(gisForIncome(taxable), 1);
     });
 
     it("nets draw losses against sale gains in the same year and floors the GIS gain at zero", () => {
@@ -175,6 +188,7 @@ describe("benefit settings gating", () => {
   it.each(["missing", "zero", "deferred"] as const)("requires positive current-year OAS for GIS (%s OAS)", (oas) => {
     const p = seniorPlan();
     p.expenses = [];
+    p.debts = []; // mortgage payments would force large RRSP draws whose prior-year income zeroes GIS
     p.incomes =
       oas === "missing"
         ? []

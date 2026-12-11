@@ -18,10 +18,11 @@ import { solveTaxableWithdrawal } from "./accounts/taxableWithdrawal";
 import { planWithdrawalPolicy, resolveWithdrawalFillTarget } from "./strategy/withdrawalPlanner";
 import { federalTax, taxableCapitalGain, taxableIncome, type IncomeForTax } from "./tax/federal";
 import { ontarioTax } from "./tax/ontario";
-import { annualPayroll } from "./tax/payroll";
+import { annualPayroll, payrollTablesForYear } from "./tax/payroll";
 import { oasClawback } from "./tax/oasClawback";
 import { gisAnnual } from "./benefits/gis";
-import { rrifMinimum } from "./benefits/rrif";
+import { DEFAULT_RRIF_CONVERSION_AGE, isRrifYear, rrifMinimum } from "./benefits/rrif";
+import { oasForAge } from "./benefits/oas";
 import { tfsaRoomNextYear, rrspRoomEarn } from "./accounts/rooms";
 import { mortgageYear } from "./mortgage";
 import { allocateSurplus, matchedDeposit } from "./accounts/flows";
@@ -69,6 +70,7 @@ interface AccountState {
   balance: number;
   mix: AccountPlan["assetMix"];
   interestRate?: number; // cash accounts only
+  rrifConversionAge: number;
 }
 
 interface AssetState {
@@ -117,6 +119,9 @@ function taxOf(
   provincial: number;
   surtax: number;
   oasClawback: number;
+  ontarioHealthPremium: number;
+  ontarioTaxReduction: number;
+  ontarioLift: number;
   total: number;
   taxable: number;
 } {
@@ -130,6 +135,9 @@ function taxOf(
     provincial: ont.tax,
     surtax: ont.surtax,
     oasClawback: claw,
+    ontarioHealthPremium: ont.healthPremium,
+    ontarioTaxReduction: ont.taxReduction,
+    ontarioLift: ont.lift,
     total: fed.tax + ont.total + claw,
     taxable,
   };
@@ -151,7 +159,8 @@ function taxOf(
  *  4. net cash flow = after-tax income − expenses − mortgage payment;
  *  5. surplus -> savings policy by priority via `allocateSurplus`; or deficit ->
  *     withdrawals in `withdrawalOrder` with RRSP/non-reg draws grossed up for their tax.
- *     The mandatory RRIF minimum (Task 8, age >= 71) is
+ *     The mandatory RRIF minimum (each converted account, the year after
+ *     its conversion age) is
  *     withdrawn first and always, counted in rrsp withdrawals, and returns to cash.
  *     TFSA room follows the Task 9 contract: `tfsaRoomNextYear` receives room NET of
  *     this year's contributions; the seed is cumulativeRoomAsOf2026 for residents
@@ -233,6 +242,7 @@ export function simulate(
     type: a.type,
     balance: a.balance,
     mix: a.assetMix,
+    rrifConversionAge: a.rrifConversionAge ?? DEFAULT_RRIF_CONVERSION_AGE,
     ...(a.interestRate === undefined ? {} : { interestRate: a.interestRate }),
   }));
   const availableSavingsAccounts = {
@@ -255,9 +265,10 @@ export function simulate(
 
   // TFSA room seeding (Task 9 contract): the 2026 cumulative for residents eligible
   // since roomStartAge — it already includes the 2026 limit, so the first roll adds the
-  // NEXT year's limit. RRSP room starts at zero (Plan v1 has no carry-forward field).
+  // NEXT year's limit. RRSP room starts at the plan's entered NOA deduction limit (default 0).
   let tfsaRoom = startAge >= tables.tfsa.roomStartAge ? tables.tfsa.cumulativeRoomAsOf2026 : 0;
-  let rrspRoom = 0;
+  let rrspRoom = plan.rrspDeductionLimit ?? 0;
+  let priorEarnedIncome = 0;
 
   const returnByAge = new Map(returns.years.map((y) => [y.age, y]));
 
@@ -368,7 +379,7 @@ export function simulate(
         continue;
       }
       const amount = grown(s);
-      let received = amount;
+      let received = s.kind === "oas" ? oasForAge(age, amount, yearTables) : amount;
       if (s.kind === "employment") {
         // Annual bonus (optional fraction of the raised base, 10% = 0.1): paid the
         // same year as the raised base — no separate payout date — and counted ONCE
@@ -382,8 +393,9 @@ export function simulate(
         const setup = s.employmentContribution;
         if (setup) contributionRequests.push({ setup, baseSalary: amount, grossPay: received, name: s.name ?? s.id });
       } else if (s.kind === "cpp" && benefits.cpp) cpp += amount;
-      else if (s.kind === "oas" && benefits.oas) oas += amount;
-      else if (s.kind === "other") otherPlan += amount;
+      else if (s.kind === "oas" && benefits.oas) {
+        oas += received;
+      } else if (s.kind === "other") otherPlan += amount;
       else if (s.kind === "tax-refund") fixedTaxRefund += amount;
       else continue;
       incomeBreakdown.push({
@@ -416,20 +428,28 @@ export function simulate(
     // ---- 1b. Asset sales (value grown through prior years; sold assets never grow again).
     // Initial value is the v1 cost-base proxy; gain = net proceeds − initial value.
     const openingIdleCash = cashBalance;
+    const mortgageOpeningBalance = debtBalance;
     let assetSaleToIdleCash = 0;
     let assetSaleToNonreg = 0;
     let capitalGains = 0;
     let saleProceeds = 0;
+    let primaryHomeSaleProceeds = 0;
     const assetSales = new Map<AssetState, number>();
     for (const asset of assetStates) {
       if (asset.sellEvent && age === asset.sellEvent.age) {
         const netProceeds = asset.value * (1 - asset.sellEvent.costsPct);
         saleProceeds += netProceeds;
-        capitalGains += Math.max(0, netProceeds - asset.originalValue);
+        if (asset.kind === "primary-home") primaryHomeSaleProceeds += netProceeds;
+        else capitalGains += Math.max(0, netProceeds - asset.originalValue);
         assetSales.set(asset, netProceeds);
         events.push(asset.kind === "primary-home" ? "home-sold" : "other-asset-sold");
       }
     }
+
+    const reportedSaleProceeds = saleProceeds;
+    const mortgagePayoffFromSale = Math.min(debtBalance, primaryHomeSaleProceeds);
+    debtBalance = Math.max(0, debtBalance - mortgagePayoffFromSale);
+    saleProceeds = Math.max(0, saleProceeds - mortgagePayoffFromSale);
 
     // ---- 1c. Asset-sale proceeds land in non-registered BEFORE this year's funding,
     // so the freed-up cash can pay the same year's obligations.
@@ -476,34 +496,67 @@ export function simulate(
           Math.min(mres.paymentsMade * debt.monthlyPayment, mortgageStart + mres.interest)
         : 0;
 
-    const roomRr = age <= 71 ? rrspRoomEarn(age, employment, rrspRoom, tables) : 0;
+    // Unused room carries and is reported after 71 (CRA keeps it); deposits stop because no account is unconverted.
+    const roomRr = rrspRoom;
+    const eligibleRrspAccounts = accounts.filter(
+      (account) => account.type === "rrsp" && age <= account.rrifConversionAge,
+    );
 
     // Mandatory RRIF and proactive draws use only the balance available before savings.
     const rrspAtStart = sumType(accounts, "rrsp");
     let rrifDue = 0;
-    if (age >= 71 && rrspAtStart > 0) {
-      const due = rrifMinimum(age, rrspAtStart, yearTables);
-      if (due) rrifDue = Math.min(due.minimum, rrspAtStart);
+    let convertedRrspAtStart = 0;
+    // Each converted account owes its own minimum (opening balance x factor for age at Jan 1).
+    const rrifMinimums = new Map<AccountState, number>();
+    if (rrspAtStart > 0) {
+      for (const account of accounts) {
+        if (account.type !== "rrsp" || !isRrifYear(age, account.rrifConversionAge) || account.balance <= 0) continue;
+        convertedRrspAtStart += account.balance;
+        const { minimum } = rrifMinimum(account.balance, age - 1, yearTables);
+        rrifMinimums.set(account, minimum);
+        rrifDue += minimum;
+      }
+      rrifDue = Math.min(rrifDue, rrspAtStart);
     }
+    const convertedRrspAfterMinimum = Math.max(0, convertedRrspAtStart - rrifDue);
+    // Under $1.00 left after the minimums counts as no balance: the converted share is then 0 (D11), so
+    // rounding dust cannot flip the pension credit or the marginal-rate probe.
+    const allRrspAfterMinimum = Math.max(0, rrspAtStart - rrifDue);
     const balances = {
       tfsa: sumType(accounts, "tfsa"),
       rrsp: rrspAtStart,
       nonreg: sumType(accounts, "nonreg"),
       debt: mres.endBalance,
     };
-    const employmentTax = (employerBenefit: number, personal: number) => {
+    const employmentTax = (employerBenefit: number, personal: number, policyRrspDeduction = 0) => {
       const payrollWarnings: string[] = [];
       const grossEmployment = roundCent(employment + employerBenefit);
-      const payroll = annualPayroll(grossEmployment, cpp, age, scenario.payroll, yearTables.payroll, payrollWarnings);
+      const payroll = annualPayroll(
+        grossEmployment,
+        cpp,
+        age,
+        scenario.payroll,
+        yearTables.payroll ? payrollTablesForYear(yearTables.payroll, projectedYear) : undefined,
+        payrollWarnings,
+      );
       const netPayrollCost = roundCent(payroll.total - payroll.eiRefund);
       const incomeAfterWithdrawals = (rrspDraw: number, nonregGain: number): IncomeForTax => ({
         employmentIncome: grossEmployment,
-        employmentRrspDeduction: roundCent(employerBenefit + personal),
+        employmentRrspDeduction: roundCent(employerBenefit + personal + policyRrspDeduction),
         payrollCreditAmount: roundCent(payroll.cppBase + payroll.ei - payroll.eiRefund),
         enhancedCppDeduction: payroll.enhancedCppDeduction,
         otherTaxableIncome: cpp + oas + otherPlan + cashInterest,
         rrspWithdrawals: rrspDraw,
-        pensionEligibleIncome: age >= 65 ? rrspDraw : 0,
+        pensionEligibleIncome:
+          age >= 65
+            ? Math.min(
+                rrspDraw,
+                rrifDue +
+                  (allRrspAfterMinimum >= 1
+                    ? Math.max(0, rrspDraw - rrifDue) * (convertedRrspAfterMinimum / allRrspAfterMinimum)
+                    : 0),
+              )
+            : 0,
         capitalGains: capitalGains + nonregGain,
         dividendsEligible: 0,
         age,
@@ -528,6 +581,7 @@ export function simulate(
         return employment - netPayrollCost - wageTax;
       },
       warnings,
+      new Set(eligibleRrspAccounts.map((account) => account.id)),
     );
     const { personal, company: employerContribution, match: employmentMatch, blockedCompany } = employmentDeposits;
     const directRrsp = roundCent(personal + employerContribution + employmentMatch);
@@ -551,10 +605,11 @@ export function simulate(
     const savingsPolicy =
       employment > 0 && !hasEmploymentEmployerDeposit ? plan.savingsPolicy : savingsWithoutEmployerMatch;
 
-    const quote = (legacyMatch: number, matchLimit?: number) => {
+    const quote = (legacyMatch: number, matchLimit?: number, policyRrspDeduction = 0) => {
       const { payroll, payrollWarnings, netPayrollCost, incomeAfterWithdrawals } = employmentTax(
         roundCent(employerContribution + employmentMatch + legacyMatch),
         personal,
+        policyRrspDeduction,
       );
       const gis =
         age >= 65 && benefits.gis && oas > 0
@@ -583,14 +638,20 @@ export function simulate(
       // Include the draws' own tax before choosing between savings and deficit funding.
       const incomeWithDue = incomeAfterWithdrawals(fundedRrspDraw, 0);
       const taxWithDue = taxForYear(incomeWithDue);
-      // Full-RRSP refund: the tax saved by deducting the year's new RRSP room
-      // (the same 18%-of-employment formula as room earned) beyond the employment
-      // deposits already deducted. The refund itself is not taxable income.
+      // Full-RRSP refund: the tax saved by deducting the year's available room (the entered limit in the first
+      // year, then 18% of the prior year's earned income, capped by the annual limit) beyond every RRSP deposit
+      // already deducted. The refund itself is not taxable income.
       let fullRrspRefund = 0;
-      if (fullRrspRefundStream && employment > 0 && age <= 71) {
-        const newRoom = rrspRoomEarn(age, employment, 0, tables);
+      // D12: no refund once every RRSP account has converted (a RRIF takes no contributions). With no RRSP account
+      // at all the refund is still modelled: it is a hypothetical deduction, not a deposit. Room accrual stays age <= 71.
+      const rrspAccountList = accounts.filter((account) => account.type === "rrsp");
+      const canStillContribute =
+        rrspAccountList.length === 0 || rrspAccountList.some((account) => age <= account.rrifConversionAge);
+      if (fullRrspRefundStream && employment > 0 && age <= 71 && canStillContribute) {
+        const newRoom =
+          age === startAge ? (plan.rrspDeductionLimit ?? 0) : rrspRoomEarn(age, priorEarnedIncome, 0, tables);
         const alreadyDeducted = incomeWithDue.employmentRrspDeduction ?? 0;
-        const extraDeduction = Math.max(0, newRoom - alreadyDeducted);
+        const extraDeduction = Math.max(0, Math.min(roomRr, newRoom) - alreadyDeducted);
         if (extraDeduction > 0) {
           const taxWithFullContribution = taxForYear({
             ...incomeWithDue,
@@ -607,20 +668,25 @@ export function simulate(
         plannedRrspDraw > 0
           ? cash - plannedRrspDraw - expenses - mortgageCash - taxForYear(incomeAfterWithdrawals(rrifDue, 0)).total
           : undefined;
-      const allocation =
-        cash >= obligation
-          ? allocateSurplus(
-              cash - obligation,
-              savingsPolicy,
-              remainingRooms,
-              balances,
-              debt,
-              age,
-              availableSavingsAccounts,
-              plannedRrspDraw > 0,
-              matchLimit,
-              surplusWithoutProactiveDraw,
-            )
+      const allocate = (rooms: typeof remainingRooms) =>
+        allocateSurplus(
+          cash - obligation,
+          savingsPolicy,
+          rooms,
+          balances,
+          debt,
+          age,
+          { ...availableSavingsAccounts, rrsp: eligibleRrspAccounts.length > 0 },
+          plannedRrspDraw > 0,
+          matchLimit,
+          surplusWithoutProactiveDraw,
+        );
+      const allocation = cash >= obligation ? allocate(remainingRooms) : undefined;
+      // First year with no entered NOA limit: would the same surplus have funded an RRSP step if room were free?
+      // Only then is the empty room the binding constraint (D13).
+      const allocationWithFreeRoom =
+        allocation && age === startAge && (plan.rrspDeductionLimit ?? 0) === 0
+          ? allocate({ ...remainingRooms, rrsp: Number.MAX_SAFE_INTEGER })
           : undefined;
       return {
         payroll,
@@ -635,30 +701,50 @@ export function simulate(
         cash,
         obligation,
         allocation,
+        allocationWithFreeRoom,
       };
     };
 
-    let settled = quote(0);
-    const initialMatch = settled.allocation?.employerMatch ?? 0;
-    if (initialMatch > 0) {
-      settled = quote(initialMatch);
-      const observedMatch = roundCent(settled.allocation?.employerMatch ?? 0);
-      if (observedMatch !== roundCent(initialMatch)) {
-        // Across the EI refund cutoff, an unconstrained quote can oscillate.
-        // Find the largest match whose own payroll cost the allocation can fund.
-        // A match cannot exceed half the gross deposit, since the rate is at most 1.
-        let low = 0;
-        let high = Math.floor(remainingRooms.rrsp * 50 + 1e-8);
-        if (observedMatch < initialMatch) high = Math.round(initialMatch * 100) - 1;
-        while (low < high) {
-          const middle = low + Math.ceil((high - low) / 2);
-          const trial = quote(middle / 100);
-          if (Math.round((trial.allocation?.employerMatch ?? 0) * 100) >= middle) low = middle;
-          else high = middle - 1;
+    const settleQuote = (policyRrspDeduction: number) => {
+      let result = quote(0, undefined, policyRrspDeduction);
+      const initialMatch = result.allocation?.employerMatch ?? 0;
+      if (initialMatch > 0) {
+        result = quote(initialMatch, undefined, policyRrspDeduction);
+        const observedMatch = roundCent(result.allocation?.employerMatch ?? 0);
+        if (observedMatch !== roundCent(initialMatch)) {
+          // Across the EI refund cutoff, an unconstrained quote can oscillate.
+          // Find the largest match whose own payroll cost the allocation can fund.
+          let low = 0;
+          let high = Math.floor(remainingRooms.rrsp * 50 + 1e-8);
+          if (observedMatch < initialMatch) high = Math.round(initialMatch * 100) - 1;
+          while (low < high) {
+            const middle = low + Math.ceil((high - low) / 2);
+            const trial = quote(middle / 100, undefined, policyRrspDeduction);
+            if (Math.round((trial.allocation?.employerMatch ?? 0) * 100) >= middle) low = middle;
+            else high = middle - 1;
+          }
+          result = quote(low / 100, low / 100, policyRrspDeduction);
         }
-        settled = quote(low / 100, low / 100);
       }
+      return result;
+    };
+
+    let policyRrspDeduction = 0;
+    let settled = settleQuote(policyRrspDeduction);
+    let fixedPointReached = false;
+    for (let iteration = 0; iteration < 50; iteration++) {
+      const landedPolicyPersonal = roundCent(
+        Math.max(0, (settled.allocation?.contributions.rrsp ?? 0) - (settled.allocation?.employerMatch ?? 0)),
+      );
+      if (landedPolicyPersonal === policyRrspDeduction) {
+        fixedPointReached = true;
+        break;
+      }
+      policyRrspDeduction = landedPolicyPersonal;
+      settled = settleQuote(policyRrspDeduction);
     }
+    if (!fixedPointReached)
+      warnings.push(`RRSP savings deduction did not settle to the cent after 50 iterations at age ${age}.`);
     const {
       payroll,
       payrollWarnings,
@@ -672,6 +758,7 @@ export function simulate(
       cash,
       obligation,
       allocation,
+      allocationWithFreeRoom,
     } = settled;
     warnings.push(...payrollWarnings);
     if (fullRrspRefundStream && fullRrspRefund > 0) {
@@ -750,7 +837,20 @@ export function simulate(
       // have no negative expenses).
       unpaidMortgage = Math.min(mortgageCash, Math.max(0, need - expenses));
     }
-    // Book contributions at par (ACB grows with every fresh dollar that lands in non-reg).
+    // First projection year with no entered NOA limit: warn only when the empty room, not a lack of surplus or
+    // eligible accounts, is what kept an RRSP deposit out (D13).
+    if (age === startAge && (plan.rrspDeductionLimit ?? 0) === 0 && contributions.rrsp === 0) {
+      const requestedEmployment =
+        eligibleRrspAccounts.length > 0 &&
+        contributionRequests.some(({ setup }) => setup.personal.value > 0 || setup.company.value > 0);
+      const requestedByPolicy = (allocationWithFreeRoom?.contributions.rrsp ?? 0) > 0;
+      if (requestedEmployment || requestedByPolicy) {
+        warnings.push(
+          "No RRSP deposit landed this year because your RRSP deduction limit is $0. Enter the RRSP deduction limit from your latest CRA Notice of Assessment under Savings to allow RRSP deposits.",
+        );
+      }
+    }
+    // Book contributions and sale proceeds at par; growth is unrealized and leaves ACB unchanged.
     nonregBook += contributions.nonreg;
     if (contributionsCash > 0) contributions.cash = contributionsCash;
 
@@ -764,6 +864,8 @@ export function simulate(
       },
       accountDetails,
       legacyMatch,
+      eligibleRrspAccounts,
+      rrifMinimums,
     );
     for (const { account, personal, company, match } of employmentDeposits.deposits) {
       const detail = accountDetails.get(account)!;
@@ -776,12 +878,9 @@ export function simulate(
     }
 
     // ---- 6. Growth on post-flow balances, each account at its own mix.
-    // Non-reg basis grows with the market (Task 14 convention: ACB absorbs the
-    // year's growth — book += market x weightedBlended, computed on the
-    // value-weighted mix across non-reg accounts).
+    // Non-reg market value grows; ACB changes only through deposits/withdrawals.
     // Cash accounts are skipped: they earn their fixed interestRate, credited at
     // the year's opening, and never follow the market return series (any mode).
-    const nonregMarketPre = sumType(accounts, "nonreg");
     for (const a of accounts) {
       if (a.type === "cash" || a.mix === undefined) continue;
       a.balance = roundCent(
@@ -789,7 +888,7 @@ export function simulate(
       );
     }
     const nonregMarketPost = sumType(accounts, "nonreg");
-    nonregBook = nonregMarketPost === 0 ? 0 : roundCent(Math.max(0, nonregBook + nonregMarketPost - nonregMarketPre));
+    nonregBook = nonregMarketPost === 0 ? 0 : roundCent(nonregBook);
 
     // Assets: sold this year -> zero; otherwise they appreciate at year end.
     let homeValue = 0;
@@ -810,7 +909,7 @@ export function simulate(
     debtBalance = debtEnd;
     const reportedUnpaidMortgage = roundCent(unpaidMortgage);
 
-    // ---- Rooms roll to next year (Task 9 contract: room passed already net of contributions)
+    // ---- Rooms roll to next year. The opening deduction limit already includes prior-year accrual.
     tfsaRoom = roundCent(
       Math.max(
         0,
@@ -822,13 +921,10 @@ export function simulate(
         ),
       ),
     );
-    // The extra room earned on employer benefits first becomes available next year.
-    rrspRoom = roundCent(
-      Math.max(
-        0,
-        rrspRoomEarn(age, employment + employerContribution + employerMatch, rrspRoom - contributions.rrsp, tables),
-      ),
-    );
+    const earnedIncome = roundCent(employment + employerContribution + employerMatch);
+    const nextYearRoom = age <= 71 ? Math.min(tables.rrsp.incomeRate * earnedIncome, tables.rrsp.annualLimit) : 0;
+    rrspRoom = roundCent(Math.max(0, roomRr - contributions.rrsp) + nextYearRoom);
+    priorEarnedIncome = earnedIncome;
 
     // ---- 7. Final tax figures + marginal rate (numeric derivative per $100)
     const taxPlus = taxForYear(incomeAfterWithdrawals(withdrawals.rrsp + 100, nonregGains));
@@ -847,7 +943,7 @@ export function simulate(
 
     const namedCash = accounts.filter((a) => a.type === "cash");
     reportBalances(accounts, accountDetails, "closingBalance");
-    const saleAmounts = reportCents([...assetSales.values()], saleProceeds);
+    const saleAmounts = reportCents([...assetSales.values()], reportedSaleProceeds);
     [...assetSales.keys()].forEach((asset, index) => assetSales.set(asset, saleAmounts[index]!));
     const assetBreakdown: NonNullable<YearResult["assetBreakdown"]> = assetStates.map((asset) => {
       const proceeds = assetSales.get(asset);
@@ -880,6 +976,9 @@ export function simulate(
         provincial: roundCent(finalTax.provincial),
         surtax: roundCent(finalTax.surtax),
         oasClawback: roundCent(finalTax.oasClawback),
+        ontarioHealthPremium: roundCent(finalTax.ontarioHealthPremium),
+        ontarioTaxReduction: roundCent(finalTax.ontarioTaxReduction),
+        ontarioLift: roundCent(finalTax.ontarioLift),
         total: roundCent(finalTax.total),
         marginalRate,
       },
@@ -912,7 +1011,7 @@ export function simulate(
         ? {
             mortgageBreakdown: {
               id: debt.id,
-              openingBalance: roundCent(mortgageStart),
+              openingBalance: roundCent(mortgageOpeningBalance),
               closingBalance: roundCent(debtEnd),
               scheduledPayment: roundCent(mortgageCash),
               ...(reportedUnpaidMortgage > 0 ? { unpaidPayment: reportedUnpaidMortgage } : {}),
@@ -927,6 +1026,7 @@ export function simulate(
         assetSaleToIdleCash: roundCent(assetSaleToIdleCash),
         assetSaleToNonreg: roundCent(assetSaleToNonreg),
         employerRrspMatch: employerMatch,
+        ...(mortgagePayoffFromSale > 0 ? { mortgagePayoffFromSale: roundCent(mortgagePayoffFromSale) } : {}),
         ...(employerContribution > 0 ? { employerRrspContribution: employerContribution } : {}),
         ...(personal > 0 ? { employmentRrspPersonal: personal } : {}),
         ...(blockedCompany > 0 ? { blockedEmployerRrspContribution: blockedCompany } : {}),
@@ -990,9 +1090,18 @@ export function simulate(
  * Applies each flow using the original balance weights. Capture the applied dollars
  * and weights before growth and before the next flow changes account balances.
  */
-function distributeAccountFlow(accounts: AccountState[], type: AccountType, total: number, withdraw: boolean) {
+function distributeAccountFlow(
+  accounts: AccountState[],
+  type: AccountType,
+  total: number,
+  withdraw: boolean,
+  eligibleRrspAccounts?: AccountState[],
+) {
   if (total === 0) return [];
-  const list = accounts.filter((a) => a.type === type);
+  const list =
+    type === "rrsp" && eligibleRrspAccounts !== undefined
+      ? eligibleRrspAccounts
+      : accounts.filter((a) => a.type === type);
   if (list.length === 0) return [];
   const sum = list.reduce((s, a) => s + a.balance, 0);
   if (sum <= 0) {
@@ -1010,16 +1119,38 @@ function distributeAccountFlow(accounts: AccountState[], type: AccountType, tota
   });
 }
 
+function drawRrsp(accounts: AccountState[], total: number, minimums: Map<AccountState, number>) {
+  const taken = new Map<AccountState, number>();
+  let remaining = total;
+  for (const [account, minimum] of minimums) {
+    const amount = Math.min(minimum, account.balance, remaining);
+    account.balance -= amount;
+    remaining -= amount;
+    taken.set(account, amount);
+  }
+  for (const { account, amount } of distributeAccountFlow(accounts, "rrsp", remaining, true)) {
+    taken.set(account, (taken.get(account) ?? 0) + amount);
+  }
+  return accounts.filter((a) => taken.has(a)).map((account) => ({ account, amount: taken.get(account)! }));
+}
+
 function applyFlows(
   accounts: AccountState[],
   withdrawals: YearResult["withdrawals"],
   contributions: YearResult["contributions"],
   details: Map<AccountState, AccountDetail>,
   employerMatch: number,
+  eligibleRrspAccounts: AccountState[],
+  rrifMinimums: Map<AccountState, number>,
 ): void {
   for (const type of accountTypes) {
     const withdrawal = withdrawals[type] ?? 0;
-    const draws = distributeAccountFlow(accounts, type, withdrawal, true);
+    // Withdrawals are applied before this type's deposits. RRSP draws first take each converted
+    // account's own minimum, then spread any discretionary excess pro rata over the balances left.
+    const draws =
+      type === "rrsp"
+        ? drawRrsp(accounts, withdrawal, rrifMinimums)
+        : distributeAccountFlow(accounts, type, withdrawal, true);
     // A capped draw can debit less than the requested aggregate after rounding.
     const appliedDraw = draws.reduce((sum, { amount }) => sum + amount, 0);
     const drawAmounts = reportCents(
@@ -1031,7 +1162,13 @@ function applyFlows(
     });
 
     const contribution = contributions[type] ?? 0;
-    const deposits = distributeAccountFlow(accounts, type, contribution, false);
+    const deposits = distributeAccountFlow(
+      accounts,
+      type,
+      contribution,
+      false,
+      type === "rrsp" ? eligibleRrspAccounts : undefined,
+    );
     const match = type === "rrsp" ? employerMatch : 0;
     const gross = reportCents(
       deposits.map(({ amount }) => amount),
@@ -1067,6 +1204,7 @@ function settleEmploymentDeposits(
   room: number,
   netWages: (personal: number, company: number) => number,
   warnings: string[],
+  eligibleAccountIds: Set<string>,
 ) {
   const amountFor = (rule: { mode: string; value: number }, base: number) =>
     rule.mode === "fixed" ? rule.value : roundCent(Math.max(0, base) * rule.value);
@@ -1081,10 +1219,17 @@ function settleEmploymentDeposits(
     const rate = setup.company.mode === "match" ? setup.company.value : 0;
     const requestedCompany = setup.company.mode === "match" ? 0 : amountFor(setup.company, baseSalary);
     const destinations = accounts.filter((account) => account.id === setup.accountId);
-    const account = destinations.length === 1 && destinations[0]?.type === "rrsp" ? destinations[0] : undefined;
+    const account =
+      destinations.length === 1 && destinations[0]?.type === "rrsp" && eligibleAccountIds.has(destinations[0].id)
+        ? destinations[0]
+        : undefined;
+    const convertedDestination =
+      destinations.length === 1 && destinations[0]?.type === "rrsp" && !eligibleAccountIds.has(destinations[0].id);
     if (!account)
       warnings.push(
-        `${name}: choose an existing RRSP destination with a unique account identifier for employment contributions.`,
+        convertedDestination
+          ? `${name}: employment RRSP deposits were blocked by RRSP age eligibility because the selected account has converted.`
+          : `${name}: choose an existing RRSP destination with a unique account identifier for employment contributions.`,
       );
     if (setup.recovery)
       warnings.push(`${name}: review the previous capped company contribution in Income before deposits can resume.`);

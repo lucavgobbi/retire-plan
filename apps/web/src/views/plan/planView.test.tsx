@@ -220,6 +220,44 @@ describe("PlanView", () => {
     expect(planState().accounts[0]?.type).toBe("nonreg");
   });
 
+  it("edits an RRSP conversion age and opening CRA deduction limit", () => {
+    renderPlan();
+    fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
+    addMenu("Add account", "TFSA");
+    fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "rrsp" } });
+    expect((screen.getByLabelText("Convert to RRIF at age") as HTMLInputElement).value).toBe("71");
+    fireEvent.change(screen.getByLabelText("Convert to RRIF at age"), { target: { value: "60" } });
+    expect(planState().accounts[0]).toMatchObject({ type: "rrsp", rrifConversionAge: 60 });
+    fireEvent.change(screen.getByLabelText("Convert to RRIF at age"), { target: { value: "72" } });
+    expect(screen.getByRole("alert").textContent).toMatch(/must be at most 71/i);
+    expect(planState().accounts[0]?.rrifConversionAge).toBe(60);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Savings" }));
+    const limitInput = screen.getByLabelText("Opening RRSP deduction limit ($)");
+    expect((limitInput as HTMLInputElement).value).toBe("0");
+    fireEvent.change(limitInput, { target: { value: "15000" } });
+    expect(planState().rrspDeductionLimit).toBe(15_000);
+    expect(screen.getByText(/latest CRA Notice of Assessment/)).toBeTruthy();
+  });
+
+  it("explains when the RRSP conversion age is already behind the current age", () => {
+    renderPlan();
+    fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
+    addMenu("Add account", "TFSA");
+    fireEvent.change(screen.getByLabelText("Account type"), { target: { value: "rrsp" } });
+    const pastNote = /already past this conversion age/i;
+    const age = planState().profile.currentAge;
+    // Converting at the current age is not "past": the account converts this year.
+    fireEvent.change(screen.getByLabelText("Convert to RRIF at age"), { target: { value: String(age) } });
+    expect(screen.queryByText(pastNote)).toBeNull();
+    fireEvent.change(screen.getByLabelText("Convert to RRIF at age"), { target: { value: String(age - 1) } });
+    expect(screen.getByText(pastNote).textContent).toMatch(
+      /already converted and takes a RRIF minimum in the first year/,
+    );
+    fireEvent.change(screen.getByLabelText("Convert to RRIF at age"), { target: { value: "71" } });
+    expect(screen.queryByText(pastNote)).toBeNull();
+  });
+
   it("edits named cash accounts with a grouped balance and fixed rate, without a market mix or ACB", () => {
     renderPlan();
     fireEvent.click(screen.getByRole("tab", { name: "Accounts" }));
@@ -486,7 +524,7 @@ describe("PlanView", () => {
     expect(screen.getByRole("link", { name: "official OAS start guidance" }).getAttribute("href")).toBe(
       "https://www.canada.ca/en/services/benefits/publicpensions/old-age-security/when-start.html",
     );
-    expect(screen.getByText(/does not add the separate 10% increase at 75/i)).toBeTruthy();
+    expect(screen.getByText(/adds the 10% OAS increase to the amount you enter/i)).toBeTruthy();
   });
 
   it("uses already-adjusted CPP and OAS amounts at post-70 ages without applying another factor", () => {
@@ -542,9 +580,7 @@ describe("PlanView", () => {
     fireEvent.change(screen.getByLabelText("Start age"), { target: { value: "75" } });
     fireEvent.click(oasDirectApply);
     expect(planState().incomes[1]).toMatchObject({ annualAmount: 7_200, startAge: 75 });
-    expect(
-      screen.getByText(/If you enter a current payment at 75 or older, it will not add another age adjustment/i),
-    ).toBeTruthy();
+    expect(screen.getByText(/At age 75 and older the projection adds the 10% OAS increase/i)).toBeTruthy();
   });
 
   it("shows engine plan validation errors inline", () => {

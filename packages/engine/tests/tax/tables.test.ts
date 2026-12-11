@@ -14,8 +14,11 @@ function fixtureTables(federalFactor: number, onFactor: number): TaxYearTables {
         { threshold: 0, rate: 0.14 },
         { threshold: 50_000, rate: 0.2 },
         { threshold: 100_000, rate: 0.3 },
+        { threshold: 150_000, rate: 0.33 },
+        { threshold: 200_000, rate: 0.35 },
       ],
       basicPersonalAmount: 40_000,
+      basicPersonalAmountMin: 38_000,
       indexationFactor: federalFactor,
       ageCredit: { amount: 8_000, reductionThreshold: 45_000, reductionRate: 0.15 },
       employmentCreditAmount: 1_500,
@@ -32,10 +35,26 @@ function fixtureTables(federalFactor: number, onFactor: number): TaxYearTables {
       ],
       basicPersonalAmount: 12_000,
       indexationFactor: onFactor,
+      ageCredit: { amount: 6_000, reductionThreshold: 40_000, reductionRate: 0.15 },
+      pensionIncomeCredit: { amount: 1_700 },
+      taxReduction: { basicAmount: 300 },
+      lift: { maxCredit: 875, employmentRate: 0.0505, reductionRate: 0.05, individualThreshold: 32_500 },
+      healthPremium: { bands: [{ over: 20_000, base: 0, rate: 0.06, cap: 300 }] },
     },
-    oas: { annualMax: 8_000, clawbackThreshold: 90_000, recoveryRate: 0.15 },
-    gis: { annualMaxSingle: 10_000, taperRate: 0.5, exclusionEmployment: 5_000 },
+    oas: { annualMax: 8_000, annualMax75Plus: 8_800, age75Uplift: 0.1, clawbackThreshold: 90_000, recoveryRate: 0.15 },
+    gis: {
+      annualMaxSingle: 10_000,
+      taperRate: 0.5,
+      exclusionEmployment: 5_000,
+      exclusionEmploymentBandEnd: 15_000,
+      exclusionEmploymentBandRate: 0.5,
+      topUp: { annualMax: 2_000, incomeExemption: 2_000, reductionRate: 0.25 },
+    },
     rrif: {
+      preAge71Base: 90,
+      minimumConversionAge: 55,
+      maximumConversionAge: 71,
+      defaultConversionAge: 71,
       minimumFactors: [
         { age: 71, factor: 0.0528 },
         { age: 72, factor: 0.054 },
@@ -71,6 +90,15 @@ describe("ca-2026 tax tables schema and invariants", () => {
       expect(cur.threshold).toBeGreaterThan(prev.threshold);
       expect(cur.rate).toBeGreaterThan(prev.rate);
     }
+  });
+
+  it("marks the Ontario $150,000 and $220,000 thresholds as unindexed", () => {
+    // The CRA 2027 payroll tax table keeps these thresholds unchanged while indexing the lower two.
+    expect(tables.ontario.brackets[3]!.indexed).toBe(false);
+    expect(tables.ontario.brackets[4]!.indexed).toBe(false);
+    const nextYear = applyIndexation(tables, 1);
+    expect(nextYear.ontario.brackets[3]!.threshold).toBe(150_000);
+    expect(nextYear.ontario.brackets[4]!.threshold).toBe(220_000);
   });
 
   it("pins the stable benefit and room rates", () => {
@@ -195,8 +223,14 @@ describe("applyIndexation", () => {
     expect(out.ontario.brackets[1]!.threshold).toBeCloseTo(50_000 * 1.01 ** 3, 4);
     // federal-only values scale with the federal factor only
     expect(out.federal.basicPersonalAmount).toBeCloseTo(40_000 * 1.02 ** 3, 4);
+    expect(out.federal.basicPersonalAmountMin).toBeCloseTo(38_000 * 1.02 ** 3, 4);
     // ontario-only values scale with the Ontario factor only
     expect(out.ontario.basicPersonalAmount).toBeCloseTo(12_000 * 1.01 ** 3, 4);
+    expect(out.ontario.ageCredit.amount).toBeCloseTo(6_000 * 1.01 ** 3, 4);
+    expect(out.ontario.pensionIncomeCredit.amount).toBeCloseTo(1_700 * 1.01 ** 3, 4);
+    expect(out.ontario.taxReduction.basicAmount).toBeCloseTo(300 * 1.01 ** 3, 4);
+    expect(out.ontario.lift).toEqual(fixture.ontario.lift);
+    expect(out.ontario.healthPremium).toEqual(fixture.ontario.healthPremium);
   });
 
   it("federal and Ontario tables do not fuse under indexation (independent scaling)", () => {
@@ -264,5 +298,26 @@ describe("applyIndexation", () => {
     const out = applyIndexation(fixtureTables(1.02, 1.01), 0);
     expect(out.federal.basicPersonalAmount).toBe(40_000);
     expect(out.ontario.brackets[1]!.threshold).toBe(50_000);
+  });
+});
+
+describe("bundled table completeness (loadTables defaults must never apply to ca-2026.json)", () => {
+  const raw = tablesJson as unknown as Record<string, Record<string, unknown>>;
+  it.each([
+    ["federal", ["basicPersonalAmountMin", "ageCredit", "pensionIncomeCredit"]],
+    ["ontario", ["ageCredit", "pensionIncomeCredit", "taxReduction", "lift", "healthPremium"]],
+    ["oas", ["annualMax75Plus", "age75Uplift"]],
+    ["gis", ["exclusionEmploymentBandEnd", "exclusionEmploymentBandRate", "topUp"]],
+    ["rrif", ["preAge71Base", "minimumConversionAge", "maximumConversionAge", "defaultConversionAge"]],
+    ["payroll", ["cppBasicExemption", "cpp2Rate", "eiRefundEarningsLimit"]],
+  ])("%s block carries every explicit key", (block, keys) => {
+    for (const key of keys) expect(raw[block]![key], `${block}.${key}`).toBeDefined();
+  });
+
+  it("has the five Ontario health premium bands and the five federal brackets used by the BPA phase-down", () => {
+    expect((raw.ontario!.healthPremium as { bands: unknown[] }).bands).toHaveLength(5);
+    expect(tables.federal.brackets).toHaveLength(5);
+    expect(tables.federal.brackets[3]!.rate).toBe(0.29);
+    expect(tables.federal.brackets[4]!.rate).toBe(0.33);
   });
 });

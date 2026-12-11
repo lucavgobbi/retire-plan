@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { mortgageYear } from "../src/mortgage";
+import { mortgageYear, periodicRate } from "../src/mortgage";
 
 // Reference: mortgageYear runs 12 monthly payments of `monthlyPayment`.
-//   interest_m   = balance_m x annualRate/12
+//   interest_m   = balance_m x ((1 + annualRate/2)^(2/12) - 1)
 //   endBalance   = max(0, balance + interest - payment), clamped at payoff
 //   interest     = sum of the 12 months' interest
 //   principalPaid = starting balance - ending balance
@@ -10,21 +10,29 @@ import { mortgageYear } from "../src/mortgage";
 
 describe("mortgageYear — standard amortization", () => {
   it("hand-pins six months of an 12%-rate $1,000 balance at $200/month (paid off mid-year)", () => {
-    // m1: int 10.00 -> 810.00; m2: int 8.10 -> 618.10; m3: int 6.181 -> 424.281;
-    // m4: int 4.2428 -> 228.52381; m5: int 2.2852381 -> 30.8090381;
-    // m6: int 0.30809 -> max(0, 30.8090381 + 0.3080904 - 200) = 0 (payment clamped to 31.1171)
-    // interest sum = 10 + 8.10 + 6.181 + 4.24281 + 2.2852381 + 0.3080904 = 31.1171385
+    // CRA Canadian mortgage convention: nominal rate is semi-annually compounded,
+    // then converted to the 12-payment period.
+    const rate = periodicRate(0.12, 12);
+    let balance = 1_000;
+    let interest = 0;
+    let paymentsMade = 0;
+    while (balance > 0) {
+      const periodInterest = balance * rate;
+      interest += periodInterest;
+      balance = Math.max(0, balance + periodInterest - Math.min(200, balance + periodInterest));
+      paymentsMade++;
+    }
     const r = mortgageYear({ balance: 1_000, annualRate: 0.12, monthlyPayment: 200 });
     expect(r.endBalance).toBe(0);
-    expect(r.paymentsMade).toBe(6);
+    expect(r.paymentsMade).toBe(paymentsMade);
     expect(r.principalPaid).toBeCloseTo(1_000, 8);
-    expect(r.interest).toBeCloseTo(31.1171385, 6);
+    expect(r.interest).toBeCloseTo(interest, 8);
   });
 
   it("amortizes a 25-year @4.99% mortgage to exactly 0 at term end", () => {
     // Independent arithmetic: standard monthly payment for balance/P. 350,000,
     // r = 0.0499/12, n = 300: P = B x r x (1+r)^n / ((1+r)^n - 1)
-    const r = 0.0499 / 12;
+    const r = periodicRate(0.0499, 12);
     const n = 300;
     const payment = (350_000 * r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
 
@@ -42,12 +50,12 @@ describe("mortgageYear — standard amortization", () => {
     expect(balance).toBeLessThan(1);
   });
 
-  it("one year of interest equals the hand-rolled 12-month loop, not a rate shortcut", () => {
+  it("one year of interest equals the hand-rolled 12-month semi-annual-equivalent loop", () => {
     // Independent 12-month hand loop for the same inputs.
     let b = 300_000;
     let interest = 0;
     for (let m = 0; m < 12; m++) {
-      const i = b * (0.06 / 12);
+      const i = b * periodicRate(0.06, 12);
       interest += i;
       b = Math.max(0, b + i - 1_500);
     }
@@ -98,11 +106,11 @@ describe("mortgageYear — negative amortization (Review Focus #5)", () => {
 
 describe("mortgageYear — non-monthly payment frequencies", () => {
   it("biweekly (26 payments) matches a hand-rolled 26-period loop", () => {
-    // Independent 26-period hand loop: interest_p = balance x rate/26.
+    // CRA Canadian mortgage convention, converted to k=26 payment periods.
     let b = 300_000;
     let interest = 0;
     for (let p = 0; p < 26; p++) {
-      const i = b * (0.06 / 26);
+      const i = b * periodicRate(0.06, 26);
       interest += i;
       b = Math.max(0, b + i - 750);
     }
@@ -117,7 +125,7 @@ describe("mortgageYear — non-monthly payment frequencies", () => {
     let b = 180_000;
     let interest = 0;
     for (let p = 0; p < 52; p++) {
-      const i = b * (0.05 / 52);
+      const i = b * periodicRate(0.05, 52);
       interest += i;
       b = Math.max(0, b + i - 450);
     }

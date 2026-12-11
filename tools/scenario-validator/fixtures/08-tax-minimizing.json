@@ -1,0 +1,114 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-08-tax-minimizing",
+        "name": "Synthetic 08-tax-minimizing",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1966,
+          "currentAge": 60,
+          "province": "ON",
+          "endAge": 85
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 500000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 15000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 0,
+            "bookValue": 28000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "annualAmount": 8500,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "annualAmount": 8907.72,
+            "startAge": 67,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "retirement",
+            "annualAmount": 25000,
+            "startAge": 60,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "08-minimize",
+      "name": "Synthetic 08-tax-minimizing",
+      "basePlanId": "plan-08-tax-minimizing",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 60,
+        "returnAssumptions": {
+          "equity": 0.035,
+          "bond": 0.02,
+          "cash": 0
+        }
+      },
+      "withdrawalStrategy": "tax-minimizing"
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "08-minimize"
+}

@@ -302,8 +302,8 @@ export function BenefitAmountGuide({
             <GisDeferralCaveat />
             <p className="benefit-guide-note">
               The projection starts the entered amount at Start age and applies the configured annual raise / indexing
-              from there. If you enter a current payment at 75 or older, it will not add another age adjustment. If you
-              model OAS before age 75, the projection does not add the separate 10% increase at 75. See the{" "}
+              from there. At age 75 and older the projection adds the 10% OAS increase to the amount you enter, so if
+              your current payment already includes it, enter the amount before the increase. See the{" "}
               <a
                 href="https://www.canada.ca/en/services/benefits/publicpensions/old-age-security/benefit-amount.html"
                 target="_blank"

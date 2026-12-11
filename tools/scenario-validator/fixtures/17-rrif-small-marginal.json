@@ -1,0 +1,124 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-17-rrif-small-marginal",
+        "name": "Synthetic 17-rrif-small-marginal",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1960,
+          "currentAge": 66,
+          "province": "ON",
+          "endAge": 71
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 12000,
+            "rrifConversionAge": 55,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 40000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "cpp",
+            "annualAmount": 12000,
+            "startAge": 66,
+            "raiseRate": 0.0
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "oas",
+            "annualAmount": 8800,
+            "startAge": 66,
+            "raiseRate": 0.0
+          },
+          {
+            "id": "pension",
+            "kind": "other",
+            "name": "pension",
+            "annualAmount": 40000,
+            "startAge": 66,
+            "raiseRate": 0.0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 52000,
+            "startAge": 66,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "17-rrif",
+      "name": "Synthetic 17-rrif-small-marginal",
+      "basePlanId": "plan-17-rrif-small-marginal",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0.0
+    },
+    "withdrawalOrder": [
+      "tfsa",
+      "nonreg",
+      "rrsp"
+    ],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "17-rrif"
+}

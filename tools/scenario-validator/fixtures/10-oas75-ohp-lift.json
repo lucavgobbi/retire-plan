@@ -1,0 +1,127 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-10-oas75-ohp-lift",
+        "name": "Synthetic 10-oas75-ohp-lift",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1954,
+          "currentAge": 72,
+          "province": "ON",
+          "endAge": 82
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 130000,
+            "rrifConversionAge": 65,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 150000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "parttime",
+            "kind": "employment",
+            "name": "Part-time",
+            "annualAmount": 19000,
+            "startAge": 66,
+            "endAge": 74,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "CPP",
+            "annualAmount": 7000,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "OAS",
+            "annualAmount": 8900,
+            "startAge": 65,
+            "raiseRate": 0.02
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 40000,
+            "startAge": 72,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 2000
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "10-oas75",
+      "name": "Synthetic 10-oas75-ohp-lift",
+      "basePlanId": "plan-10-oas75-ohp-lift",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 74,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 75,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "10-oas75"
+}

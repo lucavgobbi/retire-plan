@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-11-home-sale-mortgage-acb",
+        "name": "Synthetic 11-home-sale-mortgage-acb",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1964,
+          "currentAge": 62,
+          "province": "ON",
+          "endAge": 70
+        },
+        "accounts": [
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 180000,
+            "bookValue": 95000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 30000,
+            "assetMix": {
+              "equity": 0.5,
+              "bond": 0.4,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 90000,
+            "assetMix": {
+              "equity": 0.5,
+              "bond": 0.4,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [
+          {
+            "id": "house",
+            "kind": "primary-home",
+            "name": "House",
+            "value": 620000,
+            "appreciationRate": 0.025,
+            "sellEvent": {
+              "age": 66,
+              "costsPct": 0.045
+            }
+          },
+          {
+            "id": "cottage",
+            "kind": "other",
+            "name": "Cottage",
+            "value": 150000,
+            "appreciationRate": 0.06,
+            "sellEvent": {
+              "age": 64,
+              "costsPct": 0.05
+            }
+          }
+        ],
+        "debts": [
+          {
+            "id": "mortgage",
+            "kind": "mortgage",
+            "rate": 0.0525,
+            "termYears": 5,
+            "amortizationYears": 20,
+            "balance": 210000,
+            "monthlyPayment": 1650,
+            "paymentFrequency": "monthly"
+          }
+        ],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "Salary",
+            "annualAmount": 70000,
+            "startAge": 62,
+            "endAge": 63,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "CPP",
+            "annualAmount": 11000,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "OAS",
+            "annualAmount": 8800,
+            "startAge": 65,
+            "raiseRate": 0.02
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 64000,
+            "startAge": 62,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 7000
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "11-home",
+      "name": "Synthetic 11-home-sale-mortgage-acb",
+      "basePlanId": "plan-11-home-sale-mortgage-acb",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 64,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "11-home"
+}

@@ -166,12 +166,11 @@ describe("local workspace integration", () => {
     fireEvent.click(screen.getByRole("button", { name: "Run projection" }));
     await screen.findByRole("figure", { name: "Net worth chart" });
     // Provenance: packages/engine/tests/golden/golden.test.ts:79 pins year-one
-    // net worth to 660_532.60 with precision 0 (±$0.50). The current engine emits
-    // 660_532.49 due to mortgage monthly rounding, within that documented pin.
+    // net worth at 659_899.71 with precision 0 (±$0.50) under the default opening RRSP room of $0.
     const records = JSON.parse(screen.getByTestId("run-records").textContent ?? "[]") as {
       result: { years: { netWorth: number }[] };
     }[];
-    expect(records[0]?.result.years[0]?.netWorth).toBeCloseTo(660_532.6, 0);
+    expect(records[0]?.result.years[0]?.netWorth).toBeCloseTo(659_899.71, 0);
     fireEvent.click(screen.getByRole("button", { name: "Scenarios" }));
     fireEvent.click(screen.getByRole("button", { name: "New scenario" }));
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Retire three years earlier" } });
