@@ -83,11 +83,31 @@ describe("chart adapters", () => {
     expect(p).toEqual({ x: 45, income: 90_000, expenses: 50_000, shortfall: 1_000 });
   });
 
+  it("taxStackSeries nets the Ontario premium against the reduction and LIFT so the stack equals total", () => {
+    const [p] = taxStackSeries([
+      year(66, {
+        tax: {
+          federal: 100,
+          provincial: 50,
+          surtax: 0,
+          oasClawback: 0,
+          ontarioHealthPremium: 300,
+          ontarioTaxReduction: 100,
+          ontarioLift: 500,
+          total: -150,
+          marginalRate: 0,
+        },
+      }),
+    ]);
+    expect(p!.ontarioNet).toBe(-300);
+    expect(p!.federal + p!.provincial + p!.surtax + p!.oasClawback + p!.ontarioNet).toBe(-150);
+  });
+
   it("taxStackSeries carries the four tax components plus the total", () => {
     const [p] = taxStackSeries([
       year(66, { tax: { federal: 3, provincial: 2, surtax: 1, oasClawback: 4, total: 10, marginalRate: 0 } }),
     ]);
-    expect(p).toEqual({ x: 66, federal: 3, provincial: 2, surtax: 1, oasClawback: 4, total: 10 });
+    expect(p).toEqual({ x: 66, federal: 3, provincial: 2, surtax: 1, oasClawback: 4, ontarioNet: 0, total: 10 });
   });
 
   it("drawdownSeries carries the three account balances, cash and other assets", () => {

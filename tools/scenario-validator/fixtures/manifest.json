@@ -1,0 +1,25 @@
+{
+  "scenarioByFixture": {
+    "01-working-saver.json": "01-saver",
+    "02-mortgage-home-sale.json": "02-home",
+    "03-retire-drawdown-manual.json": "03-drawdown",
+    "04-high-income-clawback.json": "04-clawback",
+    "05-low-income-gis.json": "05-gis",
+    "06-tax-refund.json": "06-refund",
+    "07-shortfall-failure.json": "07-failure",
+    "08-tax-minimizing.json": "08-minimize",
+    "09-lifecycle.json": "09-lifecycle",
+    "10-oas75-ohp-lift.json": "10-oas75",
+    "11-home-sale-mortgage-acb.json": "11-home",
+    "12-rrsp-limit-early-rrif.json": "12-rrsp",
+    "13-high-income-bpa-ontario.json": "13-high",
+    "14-gis-bands-topup.json": "14-gis",
+    "15-legacy-match-payroll.json": "15-legacy",
+    "16-a1-net-wages.json": "16-a1",
+    "17-rrif-small-marginal.json": "17-rrif",
+    "18-uncapped-fixed-point.json": "18-fp",
+    "19-ontario-collision.json": "19-coll",
+    "20-marginal-edge.json": "20-marginal",
+    "21-refund-after-conversion.json": "21-refund"
+  }
+}

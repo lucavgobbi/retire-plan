@@ -19,6 +19,7 @@ function testRun(withMatch = false) {
   plan.expenses = [{ id: "living", annualAmount: 4_000, startAge: 45, inflationRate: 0 }];
   plan.savingsPolicy = [];
   if (withMatch) {
+    plan.rrspDeductionLimit = 1_000;
     plan.accounts = [{ id: "rrsp", type: "rrsp", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } }];
     plan.savingsPolicy = [{ id: "match", target: "rrsp-match", priority: 1, perYearCap: 500, matchRate: 0.5 }];
   }
@@ -29,6 +30,7 @@ describe("CashflowSankey", () => {
   it("switches the diagram and its open breakdown between categories and every named flow", () => {
     const plan = createDefaultPlan();
     plan.profile = { birthYear: 1981, currentAge: 45, endAge: 46, province: "ON" };
+    plan.rrspDeductionLimit = 5_000;
     plan.incomes = [
       { id: "job", name: "Library", kind: "employment", annualAmount: 1_000, startAge: 45, raiseRate: 0 },
     ];
@@ -209,6 +211,7 @@ describe("CashflowSankey", () => {
   it("shows named personal employment deposits and direct company transfers from a projection", () => {
     const plan = createDefaultPlan();
     plan.profile = { birthYear: 1981, currentAge: 45, endAge: 46, province: "ON" };
+    plan.rrspDeductionLimit = 5_000;
     plan.accounts = ["Broker RRSP", "Group RRSP"].map((name) => ({
       id: name,
       name,

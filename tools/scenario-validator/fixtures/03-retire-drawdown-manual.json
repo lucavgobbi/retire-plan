@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-03-retire-drawdown-manual",
+        "name": "Synthetic 03-retire-drawdown-manual",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1963,
+          "currentAge": 63,
+          "province": "ON",
+          "endAge": 68
+        },
+        "accounts": [
+          {
+            "id": "cash",
+            "type": "cash",
+            "balance": 6000,
+            "interestRate": 0.01
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 28000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 44000,
+            "bookValue": 30000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 75000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "job",
+            "kind": "employment",
+            "annualAmount": 17000,
+            "startAge": 63,
+            "endAtRetirement": true,
+            "raiseRate": 0.01
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "annualAmount": 6800,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "annualAmount": 8907.72,
+            "startAge": 67,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "retirement-spend",
+            "annualAmount": 33000,
+            "startAge": 63,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "nonreg-save",
+            "priority": 1,
+            "target": "nonreg"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "03-drawdown",
+      "name": "Synthetic 03-retire-drawdown-manual",
+      "basePlanId": "plan-03-retire-drawdown-manual",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 64,
+        "returnAssumptions": {
+          "equity": 0.03,
+          "bond": 0.02,
+          "cash": 0
+        },
+        "withdrawalOrder": ["cash", "nonreg", "tfsa", "rrsp"]
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "03-drawdown"
+}

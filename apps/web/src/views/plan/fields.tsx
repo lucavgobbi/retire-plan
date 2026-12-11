@@ -46,6 +46,7 @@ export function TextInput({
   onChange,
   step,
   min,
+  max,
   optional = false,
   group = true,
   keepInvalidDraft = false,
@@ -56,6 +57,7 @@ export function TextInput({
   onChange: (value: string) => void;
   step?: string;
   min?: string;
+  max?: string;
   optional?: boolean;
   group?: boolean;
   keepInvalidDraft?: boolean;
@@ -69,6 +71,7 @@ export function TextInput({
           {...accessibility}
           step={step ?? "any"}
           min={min}
+          max={max}
           group={group}
           keepInvalidDraft={keepInvalidDraft || inSetup}
           value={value}

@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-07-shortfall-failure",
+        "name": "Synthetic 07-shortfall-failure",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1966,
+          "currentAge": 60,
+          "province": "ON",
+          "endAge": 62
+        },
+        "accounts": [
+          {
+            "id": "cash",
+            "type": "cash",
+            "balance": 1200,
+            "interestRate": 0.01
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 1800,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 3500,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [
+          {
+            "id": "mortgage",
+            "kind": "mortgage",
+            "rate": 0.05,
+            "termYears": 2,
+            "amortizationYears": 20,
+            "balance": 52000,
+            "monthlyPayment": 900,
+            "paymentFrequency": "monthly"
+          }
+        ],
+        "incomes": [
+          {
+            "id": "pension",
+            "kind": "other",
+            "annualAmount": 6500,
+            "startAge": 60,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "essential",
+            "annualAmount": 24000,
+            "startAge": 60,
+            "inflationRate": 0.01
+          }
+        ],
+        "savingsPolicy": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "07-failure",
+      "name": "Synthetic 07-shortfall-failure",
+      "basePlanId": "plan-07-shortfall-failure",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 60,
+        "returnAssumptions": {
+          "equity": 0.01,
+          "bond": 0.01,
+          "cash": 0
+        },
+        "withdrawalOrder": ["cash", "tfsa", "nonreg", "rrsp"]
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "07-failure"
+}

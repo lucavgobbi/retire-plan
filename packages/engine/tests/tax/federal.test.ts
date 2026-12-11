@@ -53,6 +53,16 @@ describe("taxableIncome", () => {
 });
 
 describe("federalTax — hand-computed zones", () => {
+  it("phases down the BPA linearly from the 29% to the 33% bracket start", () => {
+    // CRA 2026 BPA maximum/minimum and ITA s.118(1)(c); values and source are in SOURCES.md.
+    const at29 = federalTax(income({ otherTaxableIncome: 181_440 }), tables);
+    const halfway = federalTax(income({ otherTaxableIncome: 219_961 }), tables);
+    const at33 = federalTax(income({ otherTaxableIncome: 258_482 }), tables);
+    expect(at29.basicPersonalAmount).toBe(16_452);
+    expect(halfway.basicPersonalAmount).toBe(15_640.5);
+    expect(at33.basicPersonalAmount).toBe(14_829);
+  });
+
   it("zero income pays nothing", () => {
     const r = federalTax(income(), tables);
     expect(r.taxable).toBe(0);
@@ -98,7 +108,7 @@ describe("federalTax — hand-computed zones", () => {
     // credits = 2,513.42 -> tax = 70,462.63
     const r = federalTax(income({ employmentIncome: 300_000 }), tables);
     expect(r.grossTax).toBeCloseTo(72_976.05, 3);
-    expect(r.tax).toBeCloseTo(70_462.63, 3);
+    expect(r.tax).toBeCloseTo(70_689.85, 3); // BPA phases down to $14,829 above the 33% bracket start.
   });
 
   it("capital gains get the 50% haircut", () => {

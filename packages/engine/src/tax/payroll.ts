@@ -1,5 +1,6 @@
 import type { PayrollSettings, YearResult } from "../types";
-import type { TaxYearTables } from "./tables";
+import type { PayrollBaseTables, PayrollTables } from "./tables";
+import { payrollCeilingsFor, payrollRatesFor } from "../benefits/cppOasData";
 
 const CPP_FIRST_AGE = 18;
 const CPP_ELECTION_FIRST_AGE = 65;
@@ -9,13 +10,28 @@ function roundCent(amount: number): number {
   return Math.round(amount * 100) / 100;
 }
 
+/** Use the published CPP/EI ceilings and rates for the calendar year (data/benefits/cpp-oas.json, the single source), holding the latest values flat. */
+export function payrollTablesForYear(base: PayrollBaseTables, calendarYear: number): PayrollTables {
+  const ceilings = payrollCeilingsFor(calendarYear);
+  const rates = payrollRatesFor(calendarYear);
+  return {
+    ...base,
+    cppFirstCeiling: ceilings.ympe,
+    cppSecondCeiling: ceilings.yampe,
+    eiInsurableCeiling: ceilings.eiMie,
+    cppBaseRate: rates.cppBaseRate,
+    cppAdditionalRate: rates.cppFirstAdditionalRate,
+    eiRate: rates.eiRate,
+  };
+}
+
 /** Estimate annual employee withholding for one Ontario employer. */
 export function annualPayroll(
   employment: number,
   cppIncome: number,
   age: number,
   settings: PayrollSettings | undefined,
-  tables: TaxYearTables["payroll"],
+  tables: PayrollTables | undefined,
   warnings: string[],
 ): NonNullable<YearResult["payroll"]> {
   const earnings = Math.max(0, employment);

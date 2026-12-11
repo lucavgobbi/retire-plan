@@ -78,26 +78,26 @@ describe("YearResult item breakdown", () => {
       { id: "income", name: "Rent", kind: "other", amount: 200, sourceIndex: 1 },
     ]);
     expect(year.income.other).toBeCloseTo(200 + year.cashflow!.employerRrspMatch, 2);
-    expect(year.rrifMinimumWithdrawal).toBe(2_191.2);
+    expect(year.rrifMinimumWithdrawal).toBe(0); // age 71 is the default conversion year; first minimum is age 72
     expect(year.accountBreakdown).toEqual([
       {
         id: "duplicate",
         name: "Retirement",
         type: "rrsp",
-        openingBalance: 10_375,
-        closingBalance: 10_202.2,
-        withdrawals: 547.8,
-        contributions: 375,
+        openingBalance: 10_000,
+        closingBalance: 10_375,
+        withdrawals: 0,
+        contributions: 375.01,
         employerRrspMatch: 125,
       },
       {
         id: "duplicate",
         name: "Retirement",
         type: "rrsp",
-        openingBalance: 31_125.02,
-        closingBalance: 30_606.63,
-        withdrawals: 1_643.4,
-        contributions: 1_125.02,
+        openingBalance: 30_000,
+        closingBalance: 31_125.02,
+        withdrawals: 0,
+        contributions: 1_125.01,
         employerRrspMatch: 375.01,
       },
       { id: "empty", type: "rrsp", openingBalance: 0, closingBalance: 0, withdrawals: 0, contributions: 0 },
@@ -171,16 +171,17 @@ describe("YearResult item breakdown", () => {
       { id: "bills", name: "Food", amount: 100.005, sourceIndex: 0 },
       { id: "bills", name: "Travel", amount: 100.005, sourceIndex: 1 },
     ]);
-    expect(year!.cashflow!.assetSaleToNonreg).toBe(100.01);
-    expect(year!.withdrawals.nonreg).toBe(350.01);
+    expect(year!.cashflow!.mortgagePayoffFromSale).toBe(75.01);
+    expect(year!.cashflow!.assetSaleToNonreg).toBe(25);
+    expect(year!.withdrawals.nonreg).toBe(275.01);
     expect(year!.accountBreakdown).toMatchObject([
-      { id: "first", assetSaleDeposit: 25, withdrawals: 87.5, contributions: 0 },
-      { id: "second", assetSaleDeposit: 75.01, withdrawals: 262.51, contributions: 0 },
+      { id: "first", assetSaleDeposit: 6.25, withdrawals: 68.75, contributions: 0 },
+      { id: "second", assetSaleDeposit: 18.75, withdrawals: 206.26, contributions: 0 },
     ]);
     expect(year!.mortgageBreakdown).toEqual({
       id: "mortgage",
       openingBalance: 150,
-      scheduledPayment: 150,
+      scheduledPayment: 75,
       prepayment: 0,
       closingBalance: 0,
     });
@@ -251,7 +252,7 @@ describe("YearResult item breakdown", () => {
       byAge: [],
       fillTargetTaxable: 50_000,
     }).years[0]!;
-    expect(year.withdrawals.rrsp).toBe(1.05);
+    expect(year.withdrawals.rrsp).toBe(1.04); // default RRSP converts at year end at age 71; debit is capped at market cents
     expect(year.accountBreakdown?.[0]).toMatchObject({ openingBalance: 1.04, withdrawals: 1.04, closingBalance: 0 });
   });
 

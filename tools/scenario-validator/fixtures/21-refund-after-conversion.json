@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-21-refund-after-conversion",
+        "name": "Synthetic 21-refund-after-conversion",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1974,
+          "currentAge": 52,
+          "province": "ON",
+          "endAge": 64
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 150000,
+            "rrifConversionAge": 56,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 50000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "salary",
+            "annualAmount": 90000,
+            "startAge": 52,
+            "raiseRate": 0.02,
+            "endAge": 64
+          },
+          {
+            "id": "refund",
+            "kind": "tax-refund",
+            "name": "refund",
+            "annualAmount": 0,
+            "startAge": 52,
+            "raiseRate": 0.0,
+            "assumeFullRrspContribution": true,
+            "endAge": 64
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 60000,
+            "startAge": 52,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 7000
+          }
+        ],
+        "rrspDeductionLimit": 12000
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "21-refund",
+      "name": "Synthetic 21-refund-after-conversion",
+      "basePlanId": "plan-21-refund-after-conversion",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0.0
+    },
+    "withdrawalOrder": [
+      "tfsa",
+      "nonreg",
+      "rrsp"
+    ],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "21-refund"
+}

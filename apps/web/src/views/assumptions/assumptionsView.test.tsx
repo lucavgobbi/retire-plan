@@ -7,11 +7,9 @@ import { AssumptionsView } from "./AssumptionsView";
 const PINNED_IDS = [
   "mortgage-rate-convention",
   "negative-amortization",
-  "tax-indexation-top-brackets",
   "tax-refund-income",
   "oas-recovery-cap",
   "plan-assets",
-  "gis-employment-exemption",
   "projection-year-tax-indexation",
   "rrif-prescribed-factors",
   "rrsp-room-in-year",
@@ -28,6 +26,9 @@ const PINNED_IDS = [
   "mortgage-prepay-step",
   "investment-return-floor",
   "realized-gains-gis-income",
+  "oas-gis-latest-quarter",
+  "ontario-tax-credits",
+  "payroll-year-specific",
 ];
 
 describe("assumptions registry", () => {

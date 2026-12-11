@@ -17,6 +17,7 @@ interface FedOut {
   fed: number;
   on: number;
   onSurtax: number;
+  healthPremium: number;
 }
 
 /** Federal + Ontario tax on a working-age employment-only income shape. */
@@ -24,7 +25,10 @@ function incomeTax(employment: number, tables: TaxYearTables, age: number, yearO
   const fedFactor = tables.federal.indexationFactor ** yearOffset;
   const onFactor = tables.ontario.indexationFactor ** yearOffset;
   const fedBrackets = tables.federal.brackets.map((b) => ({ ...b, threshold: b.threshold * fedFactor }));
-  const onBrackets = tables.ontario.brackets.map((b) => ({ ...b, threshold: b.threshold * onFactor }));
+  const onBrackets = tables.ontario.brackets.map((b) => ({
+    ...b,
+    threshold: b.indexed === false ? b.threshold : b.threshold * onFactor,
+  }));
   // ---- Federal: bracket tax minus non-refundable credits at the LOWEST rate.
   let fedGross = 0;
   for (const b of fedBrackets) {
@@ -50,8 +54,14 @@ function incomeTax(employment: number, tables: TaxYearTables, age: number, yearO
     const threshold = s.onTaxOverPctOfTaxable * onFactor;
     if (onBase > threshold) onSurtax += s.rate * (onBase - threshold);
   }
+  const healthBand = [...tables.ontario.healthPremium.bands]
+    .filter((band) => employment > band.over)
+    .sort((a, b) => b.over - a.over)[0];
+  const healthPremium = healthBand
+    ? Math.min(healthBand.cap, healthBand.base + healthBand.rate * (employment - healthBand.over))
+    : 0;
   void age;
-  return { fed: rc(fed), on: rc(onBase), onSurtax: rc(onSurtax) };
+  return { fed: rc(fed), on: rc(onBase), onSurtax: rc(onSurtax), healthPremium: rc(healthPremium) };
 }
 
 function nextThreshold(brackets: { threshold: number; rate: number }[], t: number): number {
@@ -94,17 +104,18 @@ export function referenceGoldenYears(plan: Plan, tables: TaxYearTables, startAge
     const employment = rc(salary.annualAmount * Math.pow(1 + salary.raiseRate, age - salary.startAge));
     const expenses = living.annualAmount * Math.pow(1 + living.inflationRate, age - living.startAge);
     const t = incomeTax(employment, tables, age, Math.max(0, plan.profile.birthYear + age - tables.year));
-    const taxTotal = rc(t.fed + t.on + t.onSurtax);
+    const taxTotal = rc(t.fed + t.on + t.onSurtax + t.healthPremium);
 
     let tfsa = account.get("tfsa")!;
     let rrsp = account.get("rrsp")!;
     let nonreg = account.get("nonreg")!;
 
     // Deficit: need = expenses + tax + 12 mortgage payments - employment income.
-    // Mortgage: monthly loop (nominal monthly compounding), clamped final payment.
+    // Mortgage: semiannual nominal compounding converted to monthly equivalent periods.
     let balance = debt;
+    const periodicRate = Math.pow(1 + mortgage.rate / 2, 2 / 12) - 1;
     for (let m = 0; m < 12 && balance > 0; m++) {
-      const interest = balance * (mortgage.rate / 12);
+      const interest = balance * periodicRate;
       const payment = Math.min(mortgage.monthlyPayment, balance + interest);
       balance = Math.max(0, balance + interest - payment);
     }
@@ -116,7 +127,7 @@ export function referenceGoldenYears(plan: Plan, tables: TaxYearTables, startAge
     tfsa -= tfsaDraw;
     tfsa = rc(tfsa * (1 + blend));
     rrsp = rc(rrsp * (1 + blend));
-    nonreg = rc(nonreg * (1 + blend)); // ACB absorbs growth — not exercised in the pins
+    nonreg = rc(nonreg * (1 + blend)); // Unrealized growth leaves ACB unchanged; no withdrawals in these pins.
     homeValue = rc(homeValue * (1 + home.appreciationRate));
 
     out.push({

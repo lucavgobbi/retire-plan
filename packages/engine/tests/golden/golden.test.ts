@@ -15,21 +15,20 @@ import { referenceGoldenYears } from "./reference";
  * ONTARIO: 53,891 x 0.0505 = 2,721.4955; (95,000 - 53,891) x 0.0915 = 3,761.4735 -> gross 6,482.969
  *          credits: 0.0505 x 12,989 = 655.9445 -> basic ON tax 5,827.02
  *          surtax tier 1: 0.20 x (5,827.02 - 5,818) = 1.80 ; tier 2: not engaged (< 7,446)
- *          -> Ontario total 5,827.02 + 1.80 = 5,828.82
- * OAS clawback: 0 (no OAS yet). TOTAL TAX = 13,157.59 + 5,828.82 = 18,986.41
+ *          -> Ontario basic tax + surtax = 5,828.82; OHP = 750, reduction/LIFT = 0
+ * OAS clawback: 0 (no OAS yet). TOTAL TAX = 13,157.59 + 5,828.82 + 750 = 19,736.41
  *
- * MORTGAGE (350k @ 4.5% nominal-monthly, $1,930): factor (1 + 0.045/12)^12 = 1.04594054
- *          end balance = 350,000 x 1.04594054 - 1,930 x ((1.04594054 - 1)/0.00375)
- *                      = 366,079.19 - 23,644.06 = 342,435.13
+ * MORTGAGE (350k @ 4.5% nominal semiannual, $1,930): monthly rate = (1 + .045/2)^(2/12)-1
+ *          monthly loop gives end balance 342,288.02 and interest 15,448.02
  *
- * CASH FLOW: obligation = 55,000 (expenses) + 18,986.41 (tax) + 23,160 (mortgage) = 97,146.41
- *          deficit = 97,146.41 - 95,000 = 2,146.41 -> drawn from TFSA (default order).
+ * CASH FLOW: obligation = 55,000 (expenses) + 19,736.41 (tax) + 23,160 (mortgage) = 97,896.41
+ *          deficit = 97,896.41 - 95,000 = 2,896.41 -> drawn from TFSA (default order).
  *
  * GROWTH at blended 4% (0.7 x 5% + 0.25 x 2% + 0.05 x 0%):
- *          TFSA (60,000 - 2,146.41) x 1.04 = 60,167.73
+ *          TFSA (60,000 - 2,896.41) x 1.04 = 59,387.73
  *          RRSP 180,000 x 1.04 = 187,200.00 ; non-reg 40,000 x 1.04 = 41,600.00
  *          home 700,000 x 1.02 = 714,000.00
- * NET WORTH = 60,167.73 + 187,200.00 + 41,600.00 + 714,000.00 - 342,435.13 = 660,532.60
+ * NET WORTH = 59,387.73 + 187,200.00 + 41,600.00 + 714,000.00 - 342,288.02 = 659,899.71
  */
 describe("golden projection (sample plan)", () => {
   const plan = makeSamplePlan();
@@ -69,14 +68,14 @@ describe("golden projection (sample plan)", () => {
     expect(y.tax.federal).toBeCloseTo(13_157.59, 1);
     expect(y.tax.provincial).toBeCloseTo(5_827.02, 1);
     expect(y.tax.surtax).toBeCloseTo(1.8, 1);
-    expect(y.tax.total).toBeCloseTo(18_986.41, 1);
-    expect(y.balances.debt).toBeCloseTo(342_435.13, 0); // formula-derived
-    expect(y.withdrawals.tfsa).toBeCloseTo(2_146.41, 1);
-    expect(y.balances.tfsa).toBeCloseTo(60_167.73, 1);
+    expect(y.tax.total).toBeCloseTo(19_736.41, 1); // +$750 Ontario Health Premium at $95,000 TI
+    expect(y.balances.debt).toBeCloseTo(342_288.02, 0); // semiannual-equivalent mortgage compounding
+    expect(y.withdrawals.tfsa).toBeCloseTo(2_896.41, 1);
+    expect(y.balances.tfsa).toBeCloseTo(59_387.73, 1);
     expect(y.balances.rrsp).toBeCloseTo(187_200.0, 1);
     expect(y.balances.nonreg).toBeCloseTo(41_600.0, 1);
     expect(y.balances.home).toBeCloseTo(714_000.0, 1);
-    expect(y.netWorth).toBeCloseTo(660_532.6, 0);
+    expect(y.netWorth).toBeCloseTo(659_899.71, 0);
     expect(y.tax.oasClawback).toBe(0);
   });
 

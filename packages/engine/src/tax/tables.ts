@@ -1,13 +1,21 @@
-interface PayrollTables {
+/**
+ * Year-independent payroll parameters from the tax table. The year-specific ceilings and rates
+ * (YMPE, YAMPE, EI MIE, CPP and EI rates) live only in data/benefits/cpp-oas.json.
+ */
+export interface PayrollBaseTables {
   cppBasicExemption: number;
+  cpp2Rate: number;
+  eiRefundEarningsLimit: number;
+}
+
+/** Everything `annualPayroll` needs for one calendar year (see `payrollTablesForYear`). */
+export interface PayrollTables extends PayrollBaseTables {
   cppFirstCeiling: number;
   cppSecondCeiling: number;
   cppBaseRate: number;
   cppAdditionalRate: number;
-  cpp2Rate: number;
   eiInsurableCeiling: number;
   eiRate: number;
-  eiRefundEarningsLimit: number;
 }
 
 /**
@@ -19,31 +27,57 @@ export interface TaxYearTables {
   year: number;
   province: "ON";
   federal: {
-    brackets: { threshold: number; rate: number }[];
+    brackets: Bracket[];
     basicPersonalAmount: number;
+    basicPersonalAmountMin: number;
     indexationFactor: number;
     ageCredit: { amount: number; reductionThreshold: number; reductionRate: number };
     employmentCreditAmount: number;
     pensionIncomeCredit: { amount: number; incomeThreshold: number; reductionRate: number };
   };
   ontario: {
-    brackets: { threshold: number; rate: number }[];
+    brackets: Bracket[];
     surtax: { rate: number; onTaxOverPctOfTaxable: number }[];
     basicPersonalAmount: number;
     indexationFactor: number;
+    ageCredit: { amount: number; reductionThreshold: number; reductionRate: number };
+    pensionIncomeCredit: { amount: number };
+    taxReduction: { basicAmount: number };
+    lift: { maxCredit: number; employmentRate: number; reductionRate: number; individualThreshold: number };
+    healthPremium: { bands: { over: number; base: number; rate: number; cap: number }[] };
   };
   /** Optional for older custom tables. Payroll projections require these values. */
-  payroll?: PayrollTables;
-  oas: { annualMax: number; clawbackThreshold: number; recoveryRate: number };
-  gis: { annualMaxSingle: number; taperRate: number; exclusionEmployment: number };
-  rrif: { minimumFactors: { age: number; factor: number }[] };
+  payroll?: PayrollBaseTables;
+  oas: {
+    annualMax: number;
+    annualMax75Plus: number;
+    age75Uplift: number;
+    clawbackThreshold: number;
+    recoveryRate: number;
+  };
+  gis: {
+    annualMaxSingle: number;
+    taperRate: number;
+    exclusionEmployment: number;
+    exclusionEmploymentBandEnd: number;
+    exclusionEmploymentBandRate: number;
+    topUp: { annualMax: number; incomeExemption: number; reductionRate: number };
+  };
+  rrif: {
+    minimumFactors: { age: number; factor: number }[];
+    preAge71Base: number;
+    minimumConversionAge: number;
+    maximumConversionAge: number;
+    defaultConversionAge: number;
+  };
   tfsa: { annualLimit: number; cumulativeRoomAsOf2026: number; roomStartAge: number };
   rrsp: { incomeRate: number; annualLimit: number };
 }
 
-interface Bracket {
+export interface Bracket {
   threshold: number;
   rate: number;
+  indexed?: boolean;
 }
 
 function assertObject(value: unknown, what: string): Record<string, unknown> {
@@ -68,26 +102,14 @@ function assertPositiveNumber(value: unknown, what: string): number {
   return n;
 }
 
-function loadPayrollTables(value: unknown): PayrollTables {
+function loadPayrollTables(value: unknown): PayrollBaseTables {
   const raw = assertObject(value, "payroll");
   const tables = {
     cppBasicExemption: assertPositiveNumber(raw.cppBasicExemption, "payroll.cppBasicExemption"),
-    cppFirstCeiling: assertPositiveNumber(raw.cppFirstCeiling, "payroll.cppFirstCeiling"),
-    cppSecondCeiling: assertPositiveNumber(raw.cppSecondCeiling, "payroll.cppSecondCeiling"),
-    cppBaseRate: assertPositiveNumber(raw.cppBaseRate, "payroll.cppBaseRate"),
-    cppAdditionalRate: assertPositiveNumber(raw.cppAdditionalRate, "payroll.cppAdditionalRate"),
     cpp2Rate: assertPositiveNumber(raw.cpp2Rate, "payroll.cpp2Rate"),
-    eiInsurableCeiling: assertPositiveNumber(raw.eiInsurableCeiling, "payroll.eiInsurableCeiling"),
-    eiRate: assertPositiveNumber(raw.eiRate, "payroll.eiRate"),
     eiRefundEarningsLimit: assertPositiveNumber(raw.eiRefundEarningsLimit, "payroll.eiRefundEarningsLimit"),
   };
-  if (tables.cppBasicExemption >= tables.cppFirstCeiling || tables.cppFirstCeiling >= tables.cppSecondCeiling) {
-    throw new Error("Tax tables: payroll CPP exemption and earnings ceilings must be strictly ascending.");
-  }
-  if (tables.eiRefundEarningsLimit >= tables.eiInsurableCeiling) {
-    throw new Error("Tax tables: payroll EI refund limit must be below the insurable earnings ceiling.");
-  }
-  if ([tables.cppBaseRate + tables.cppAdditionalRate, tables.cpp2Rate, tables.eiRate].some((rate) => rate >= 1)) {
+  if (tables.cpp2Rate >= 1) {
     throw new Error("Tax tables: payroll contribution rates must be fractions below 1.");
   }
   return tables;
@@ -106,6 +128,7 @@ function assertBrackets(value: unknown, what: string): Bracket[] {
     return {
       threshold: assertNumber(b.threshold, `${what}[${i}].threshold`),
       rate: assertNumber(b.rate, `${what}[${i}].rate`),
+      ...(typeof b.indexed === "boolean" ? { indexed: b.indexed } : {}),
     };
   });
 }
@@ -233,8 +256,38 @@ export function loadTables(json: unknown): TaxYearTables {
     };
   });
 
+  // The blocks below were added in v5. Older custom tables that lack them load with neutral defaults
+  // (no Ontario age/pension credit, tax reduction, LIFT or health premium, no 75+ uplift) so they keep working.
+  // The bundled table must carry every block: tables.test.ts asserts that, so a default never hides a gap there.
   const ageCredit = assertObject(federal.ageCredit, "federal.ageCredit");
   const pensionIncomeCredit = assertObject(federal.pensionIncomeCredit, "federal.pensionIncomeCredit");
+  const ontarioAgeCredit = assertObject(
+    ontario.ageCredit ?? { amount: 0, reductionThreshold: 0, reductionRate: 0 },
+    "ontario.ageCredit",
+  );
+  const ontarioPensionCredit = assertObject(
+    ontario.pensionIncomeCredit ?? { amount: 0 },
+    "ontario.pensionIncomeCredit",
+  );
+  const ontarioTaxReduction = assertObject(ontario.taxReduction ?? { basicAmount: 0 }, "ontario.taxReduction");
+  const ontarioLift = assertObject(
+    ontario.lift ?? { maxCredit: 0, employmentRate: 0, reductionRate: 0, individualThreshold: 0 },
+    "ontario.lift",
+  );
+  const ontarioHealthPremium = assertObject(ontario.healthPremium ?? { bands: [] }, "ontario.healthPremium");
+  const healthPremiumBands = Array.isArray(ontarioHealthPremium.bands)
+    ? ontarioHealthPremium.bands.map((entry, i) => {
+        const band = assertObject(entry, `ontario.healthPremium.bands[${i}]`);
+        return {
+          over: assertNumber(band.over, `ontario.healthPremium.bands[${i}].over`),
+          base: assertNumber(band.base, `ontario.healthPremium.bands[${i}].base`),
+          rate: assertNumber(band.rate, `ontario.healthPremium.bands[${i}].rate`),
+          cap: assertNumber(band.cap, `ontario.healthPremium.bands[${i}].cap`),
+        };
+      })
+    : (() => {
+        throw new Error("Tax tables: ontario.healthPremium.bands must be an array.");
+      })();
 
   const oas = assertObject(root.oas, "oas");
   const gis = assertObject(root.gis, "gis");
@@ -249,6 +302,10 @@ export function loadTables(json: unknown): TaxYearTables {
     federal: {
       brackets: federalBrackets,
       basicPersonalAmount: assertNumber(federal.basicPersonalAmount, "federal.basicPersonalAmount"),
+      basicPersonalAmountMin: assertNumber(
+        federal.basicPersonalAmountMin ?? federal.basicPersonalAmount,
+        "federal.basicPersonalAmountMin",
+      ),
       indexationFactor: assertPositiveNumber(federal.indexationFactor, "federal.indexationFactor"),
       ageCredit: {
         amount: assertNumber(ageCredit.amount, "federal.ageCredit.amount"),
@@ -270,9 +327,25 @@ export function loadTables(json: unknown): TaxYearTables {
       surtax,
       basicPersonalAmount: assertNumber(ontario.basicPersonalAmount, "ontario.basicPersonalAmount"),
       indexationFactor: assertPositiveNumber(ontario.indexationFactor, "ontario.indexationFactor"),
+      ageCredit: {
+        amount: assertNumber(ontarioAgeCredit.amount, "ontario.ageCredit.amount"),
+        reductionThreshold: assertNumber(ontarioAgeCredit.reductionThreshold, "ontario.ageCredit.reductionThreshold"),
+        reductionRate: assertNumber(ontarioAgeCredit.reductionRate, "ontario.ageCredit.reductionRate"),
+      },
+      pensionIncomeCredit: { amount: assertNumber(ontarioPensionCredit.amount, "ontario.pensionIncomeCredit.amount") },
+      taxReduction: { basicAmount: assertNumber(ontarioTaxReduction.basicAmount, "ontario.taxReduction.basicAmount") },
+      lift: {
+        maxCredit: assertNumber(ontarioLift.maxCredit, "ontario.lift.maxCredit"),
+        employmentRate: assertNumber(ontarioLift.employmentRate, "ontario.lift.employmentRate"),
+        reductionRate: assertNumber(ontarioLift.reductionRate, "ontario.lift.reductionRate"),
+        individualThreshold: assertNumber(ontarioLift.individualThreshold, "ontario.lift.individualThreshold"),
+      },
+      healthPremium: { bands: healthPremiumBands },
     },
     oas: {
       annualMax: assertNumber(oas.annualMax, "oas.annualMax"),
+      annualMax75Plus: assertNumber(oas.annualMax75Plus ?? oas.annualMax, "oas.annualMax75Plus"),
+      age75Uplift: assertNumber(oas.age75Uplift ?? 0.1, "oas.age75Uplift"),
       clawbackThreshold: assertNumber(oas.clawbackThreshold, "oas.clawbackThreshold"),
       recoveryRate: assertNumber(oas.recoveryRate, "oas.recoveryRate"),
     },
@@ -280,12 +353,32 @@ export function loadTables(json: unknown): TaxYearTables {
       annualMaxSingle: assertNumber(gis.annualMaxSingle, "gis.annualMaxSingle"),
       taperRate: assertNumber(gis.taperRate, "gis.taperRate"),
       exclusionEmployment: assertNumber(gis.exclusionEmployment, "gis.exclusionEmployment"),
+      exclusionEmploymentBandEnd: assertNumber(
+        gis.exclusionEmploymentBandEnd ?? gis.exclusionEmployment,
+        "gis.exclusionEmploymentBandEnd",
+      ),
+      exclusionEmploymentBandRate: assertNumber(
+        gis.exclusionEmploymentBandRate ?? 0,
+        "gis.exclusionEmploymentBandRate",
+      ),
+      topUp: (() => {
+        const topUp = assertObject(gis.topUp ?? { annualMax: 0, incomeExemption: 0, reductionRate: 0 }, "gis.topUp");
+        return {
+          annualMax: assertNumber(topUp.annualMax, "gis.topUp.annualMax"),
+          incomeExemption: assertNumber(topUp.incomeExemption, "gis.topUp.incomeExemption"),
+          reductionRate: assertNumber(topUp.reductionRate, "gis.topUp.reductionRate"),
+        };
+      })(),
     },
     rrif: {
       minimumFactors: assertRrifMonotonic(
         assertRrifComplete(assertRrifFactors(rrif.minimumFactors, "rrif.minimumFactors"), "rrif.minimumFactors"),
         "rrif.minimumFactors",
       ),
+      preAge71Base: assertNumber(rrif.preAge71Base ?? 90, "rrif.preAge71Base"),
+      minimumConversionAge: assertNumber(rrif.minimumConversionAge ?? 55, "rrif.minimumConversionAge"),
+      maximumConversionAge: assertNumber(rrif.maximumConversionAge ?? 71, "rrif.maximumConversionAge"),
+      defaultConversionAge: assertNumber(rrif.defaultConversionAge ?? 71, "rrif.defaultConversionAge"),
     },
     tfsa: {
       annualLimit: assertNumber(tfsa.annualLimit, "tfsa.annualLimit"),
@@ -299,8 +392,24 @@ export function loadTables(json: unknown): TaxYearTables {
   };
 }
 
+/**
+ * Indexes the thresholds, then clamps them to be non-decreasing: t_i = max(t_i, t_{i-1}).
+ * Ontario's $150,000 and $220,000 thresholds are fixed while the lower ones grow, so a lower
+ * threshold can pass a fixed one (about 2044 for 107,785 at 1.9%). The law does not define that
+ * case; the model lets the band whose start was passed collapse to zero width, so the fixed
+ * threshold effectively rises with the indexed one and the ladder stays ascending.
+ */
 function indexBrackets(brackets: Bracket[], factor: number): Bracket[] {
-  return brackets.map((b) => ({ threshold: b.threshold * factor, rate: b.rate }));
+  let previous = 0;
+  return brackets.map((b) => {
+    const threshold = Math.max(previous, b.indexed === false ? b.threshold : b.threshold * factor);
+    previous = threshold;
+    return {
+      threshold,
+      rate: b.rate,
+      ...(b.indexed === undefined ? {} : { indexed: b.indexed }),
+    };
+  });
 }
 
 /**
@@ -312,14 +421,15 @@ function indexBrackets(brackets: Bracket[], factor: number): Bracket[] {
  * What scales:
  *  - federal: bracket thresholds, BPA, age-credit amount + reduction threshold, employment
  *    amount, OAS recovery threshold.
- *  - ontario: bracket thresholds, surtax tax thresholds, BPA.
+ *  - ontario: bracket thresholds (except rows marked `indexed: false`), surtax thresholds, BPA,
+ *    age and pension amounts, tax-reduction amount.
  *
  * What does not scale (fixed by annual announcement or legislation): TFSA/RRSP limits,
- * payroll parameters, GIS maximum, OAS annual maximum, RRIF factors, all rates, and
- * the factors themselves.
+ * year-specific payroll ceilings and rates (read per calendar year from cpp-oas.json), GIS maximum,
+ * OAS annual maximum, RRIF factors, all rates, LIFT and the health premium, and the factors themselves.
  *
- * Ontario's $150,000 and $220,000 brackets are legislatively unindexed in reality (see
- * SOURCES.md); uniform ON indexing is a documented simplification.
+ * Ontario's $150,000 and $220,000 brackets are legislatively unindexed (`indexed: false`); after
+ * indexation the ladder is clamped to stay non-decreasing (see `indexBrackets`).
  */
 export function applyIndexation(tables: TaxYearTables, yearOffset: number): TaxYearTables {
   const federalFactor = tables.federal.indexationFactor ** yearOffset;
@@ -332,6 +442,7 @@ export function applyIndexation(tables: TaxYearTables, yearOffset: number): TaxY
       ...fed,
       brackets: indexBrackets(fed.brackets, federalFactor),
       basicPersonalAmount: fed.basicPersonalAmount * federalFactor,
+      basicPersonalAmountMin: fed.basicPersonalAmountMin * federalFactor,
       ageCredit: {
         amount: fed.ageCredit.amount * federalFactor,
         reductionThreshold: fed.ageCredit.reductionThreshold * federalFactor,
@@ -349,6 +460,15 @@ export function applyIndexation(tables: TaxYearTables, yearOffset: number): TaxY
         onTaxOverPctOfTaxable: s.onTaxOverPctOfTaxable * ontarioFactor,
       })),
       basicPersonalAmount: tables.ontario.basicPersonalAmount * ontarioFactor,
+      ageCredit: {
+        amount: tables.ontario.ageCredit.amount * ontarioFactor,
+        reductionThreshold: tables.ontario.ageCredit.reductionThreshold * ontarioFactor,
+        reductionRate: tables.ontario.ageCredit.reductionRate,
+      },
+      pensionIncomeCredit: { amount: tables.ontario.pensionIncomeCredit.amount * ontarioFactor },
+      taxReduction: { basicAmount: tables.ontario.taxReduction.basicAmount * ontarioFactor },
+      lift: tables.ontario.lift,
+      healthPremium: tables.ontario.healthPremium,
     },
     oas: {
       ...tables.oas,

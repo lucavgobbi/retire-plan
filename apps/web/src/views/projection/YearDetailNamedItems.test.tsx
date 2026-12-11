@@ -102,13 +102,15 @@ describe("expanded year account and item details", () => {
 
   it("shows the category-level difference when a named withdrawal was capped", () => {
     const plan = makePlan();
+    plan.profile.currentAge = 72;
+    plan.profile.endAge = 73;
     plan.accounts = [
       { id: "rrsp", name: "Small RRSP", type: "rrsp", balance: 1.044, assetMix: { ...noGrowth, cash: 1 } },
     ];
     const year = simulate(
       plan,
-      { ...scenario, withdrawalStrategy: "tax-minimizing" },
-      buildDeterministicReturns(noGrowth, 71, 72),
+      { ...scenario, retirementAge: 72, withdrawalStrategy: "tax-minimizing" },
+      buildDeterministicReturns(noGrowth, 72, 72),
       undefined,
       { strategy: "tax-minimizing", fillTargetTaxable: 50_000, byAge: [] },
     ).years[0]!;

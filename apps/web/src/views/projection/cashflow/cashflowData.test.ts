@@ -30,6 +30,7 @@ function withoutCashflow(row: YearResult): YearResult {
 describe("aggregateCashflow", () => {
   it("splits two RRSPs, incomes, and expenses by saved name without changing period totals", () => {
     const plan = planAt(45, 46);
+    plan.rrspDeductionLimit = 10_000;
     const assetMix = { equity: 0, bond: 0, cash: 1 };
     plan.accounts = [
       { id: "retirement-a", name: "Retirement", type: "rrsp", balance: 3_000, assetMix },
@@ -193,6 +194,58 @@ describe("aggregateCashflow", () => {
     expect(named.saleDeposits).toMatchObject([{ label: "Brokerage", cents: 10_000 }]);
   });
 
+  it("reconciles the named view for a primary-home sale that pays off the mortgage (D14)", () => {
+    const plan = planAt(50, 51);
+    plan.accounts = [{ id: "tfsa", type: "tfsa", balance: 5_000, assetMix: { equity: 0, bond: 0, cash: 1 } }];
+    plan.incomes = [{ id: "other", kind: "other", annualAmount: 30_000, startAge: 50, raiseRate: 0 }];
+    plan.expenses = [{ id: "bill", annualAmount: 20_000, startAge: 50, inflationRate: 0 }];
+    plan.assets = [
+      {
+        id: "home",
+        kind: "primary-home",
+        value: 950_000,
+        appreciationRate: 0,
+        sellEvent: { age: 50, costsPct: 0 },
+      },
+    ];
+    plan.debts = [
+      {
+        id: "mortgage",
+        kind: "mortgage",
+        rate: 0,
+        termYears: 1,
+        amortizationYears: 1,
+        balance: 500_000,
+        monthlyPayment: 1,
+      },
+    ];
+    // Idle-cash destination (no non-registered account): the sale lands after the payoff.
+    const idle = runDeterministic(plan, scenario);
+    expect(idle.years[0]?.cashflow?.mortgagePayoffFromSale).toBe(500_000);
+    expect(idle.years[0]?.cashflow?.assetSaleToIdleCash).toBe(450_000);
+    const category = aggregateCashflow(idle.years, 1981, year(2031), false);
+    const named = aggregateCashflow(idle.years, 1981, year(2031), true);
+    expect(named.named).toBe(true);
+    expect(named.unavailableYears).toBe(0);
+    expect(named.unreconciledSourceCents).toBe(0);
+    expect(named.unreconciledUseCents).toBe(0);
+    expect(named.sources.filter(({ id }) => id.startsWith("named:asset-sale"))).toMatchObject([
+      { label: "Primary home sale (net of mortgage payoff)", cents: 45_000_000 },
+    ]);
+    expect(named.sourceCents).toBe(category.sourceCents);
+    expect(named.useCents).toBe(category.useCents);
+
+    // Non-registered destination: the direct sale shows the same net amount.
+    plan.accounts.push({ id: "nonreg", type: "nonreg", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } });
+    const direct = runDeterministic(plan, scenario);
+    const namedDirect = aggregateCashflow(direct.years, 1981, year(2031), true);
+    expect(namedDirect.unavailableYears).toBe(0);
+    expect(namedDirect.unreconciledSourceCents).toBe(0);
+    expect(namedDirect.unreconciledUseCents).toBe(0);
+    expect(namedDirect.directSales).toMatchObject([{ cents: 45_000_000 }]);
+    expect(namedDirect.assetSaleToNonreg).toBe(45_000_000);
+  });
+
   it("falls back across a mixed saved range and uses item detail when only captured years are selected", () => {
     const plan = planAt(45, 46);
     plan.incomes = [
@@ -254,6 +307,7 @@ describe("aggregateCashflow", () => {
 
   it("tracks partial mortgage payoff, net payroll, named cash deposits and direct employer match", () => {
     const plan = planAt();
+    plan.rrspDeductionLimit = 5_000;
     plan.accounts.push(
       { id: "rrsp", type: "rrsp", balance: 0, assetMix: { equity: 0, bond: 0, cash: 1 } },
       { id: "cash", type: "cash", balance: 1_000, interestRate: 0.05 },

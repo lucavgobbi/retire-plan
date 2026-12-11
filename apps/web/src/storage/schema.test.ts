@@ -373,6 +373,29 @@ describe("structural schema checks", () => {
     expect(validatePlanShape(plan)).toEqual([]);
   });
 
+  it("validates optional RRSP conversion age and CRA opening deduction limit", () => {
+    // CRA RRSP deduction limits are documented at https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/rrsps-related-plans/contributing-a-rrsp-prpp/contributions-affect-your-rrsp-prpp-deduction-limit.html;
+    // RRIF minimums start after conversion:
+    // https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/registered-retirement-income-fund-rrif/receiving-income-a-rrif.html
+    const plan = sample() as { accounts: Record<string, unknown>[]; rrspDeductionLimit?: number };
+    plan.accounts[0] = {
+      id: "retirement",
+      type: "rrsp",
+      balance: 10_000,
+      assetMix: { equity: 0.6, bond: 0.3, cash: 0.1 },
+      rrifConversionAge: 55,
+    };
+    plan.rrspDeductionLimit = 12_000;
+    expect(validatePlanShape(plan)).toEqual([]);
+    expect(validatePlanShape({ ...plan, rrspDeductionLimit: -1 }).join(" ")).toMatch(/rrspDeductionLimit/);
+    expect(validatePlanShape({ ...plan, rrspDeductionLimit: Number.NaN }).join(" ")).toMatch(/rrspDeductionLimit/);
+    plan.accounts[0]!.rrifConversionAge = 72;
+    expect(validatePlanShape(plan).join(" ")).toMatch(/rrifConversionAge/);
+    plan.accounts[0]!.type = "tfsa";
+    plan.accounts[0]!.rrifConversionAge = 70;
+    expect(validatePlanShape(plan).join(" ")).toMatch(/supported only for RRSP accounts/);
+  });
+
   it("no longer requires an asset name", () => {
     const plan = sample() as { assets: Record<string, unknown>[] };
     plan.assets[0]!.name = "";

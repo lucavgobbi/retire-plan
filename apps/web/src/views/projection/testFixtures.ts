@@ -27,7 +27,7 @@ export function makeSamplePlan(): Plan {
     raiseRate: 0.02,
   });
   plan.incomes.push({ id: "cpp", kind: "cpp", annualAmount: 8_000, startAge: 65, raiseRate: 0 });
-  plan.incomes.push({ id: "oas", kind: "oas", annualAmount: 8_907.72, startAge: 65, raiseRate: 0 });
+  plan.incomes.push({ id: "oas", kind: "oas", annualAmount: 9_150, startAge: 65, raiseRate: 0 });
   plan.expenses.push({ id: "living", name: "Living", annualAmount: 50_000, startAge: 45, inflationRate: 0.02 });
   return plan;
 }

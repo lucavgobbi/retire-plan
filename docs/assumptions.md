@@ -5,13 +5,11 @@ upcoming tasks (golden projection, cross-check) land their documented simplifica
 
 ## Mortgage rate convention
 
-`DebtPlan.rate` / `mortgageYear`'s `annualRate` is a **nominal annual rate compounded
-monthly** — the monthly loop charges `rate/12` per month. Canadian mortgages normally
-compound semi-annually, so a quoted Canadian rate mapped one-to-one into this engine is
-a deliberate approximation (slightly different effective cost). Real Canadian quoted
-rates fed in directly are fine; callers must not annualize or de-annualize differently.
-Pinned by the 25-year amortization test at the same convention
-(`packages/engine/tests/mortgage.test.ts`).
+`DebtPlan.rate` / `mortgageYear`'s `annualRate` is a nominal annual rate compounded
+semi-annually. The engine converts it to the selected payment frequency with
+`(1 + rate/2)^(2/k) − 1`, where `k` is 12, 26, or 52. This uses the Canadian quoted-rate
+convention selected for the model; Interest Act s.6 requires the mortgage to disclose
+whether the rate is calculated yearly or half-yearly.
 
 ### Negative amortization
 
@@ -21,18 +19,68 @@ a month's interest the balance rises; the **stepper** detects `endBalance > star
 
 ## Tax-table indexation
 
-Ontario's top two brackets ($150,000 / $220,000) are legislatively unindexed in reality
-(see `packages/engine/data/tax/SOURCES.md`); the engine applies uniform Ontario
-indexation as a documented simplification.
-
 OAS recovery tax is capped at the OAS amount actually paid in that year. If the OAS
 income stream has not started, no recovery tax is charged even when net income is above
 the recovery threshold.
 
-## GIS employment-income exemption
+Ontario's $150,000 and $220,000 bracket thresholds stay fixed while the first two
+brackets index. Because the indexed thresholds eventually overtake the fixed ones
+(Ontario's second threshold passes $150,000 around 2044, and the third passes $220,000
+around 2066), every bracket table is made non-decreasing after indexation: each
+threshold is the larger of itself and the one before it. A band whose start has passed the
+next fixed threshold collapses to zero width, and the fixed threshold effectively rises
+with the indexed one. This is a modelling choice; the law does not say what happens when
+indexed thresholds overtake the fixed $150,000 and $220,000 amounts. Without it the tax
+ladder would run backwards and the engine would overstate Ontario tax. The federal basic
+personal amount phases down linearly from its indexed maximum to minimum between the 29%
+and 33% bracket starts.
 
-v1 excludes only the first $5,000 of employment income. The CRA 50% band between
-$5,000 and $15,000 is a documented fast-follow.
+Later years use a flat 2.0% federal and 1.9% Ontario indexation. The federal factor
+for 2027 has already been published as 2.6% (BPA $16,879, 29% bracket start $186,157,
+OAS recovery threshold $97,801), so the model is a few tens of dollars low in 2027 and
+the gap carries into every later year, because later years compound from the 2.0%
+2027 value. [CRA indexation table](https://www.canada.ca/en/revenue-agency/services/tax/individuals/frequently-asked-questions-individuals/adjustment-personal-income-tax-benefit-amounts.html)
+
+## Ontario tax credits and premium
+
+Ontario tax includes the indexed age and pension income amounts, the $300 indexed tax
+reduction, the Low-income Individuals and Families Tax (LIFT) credit, and the Ontario
+Health Premium. LIFT uses individual income only; the family-income threshold is not
+modeled. Its income test uses the engine's taxable-income proxy. The LIFT amount and
+Health Premium bands remain at their 2026 values in projected years.
+
+Refundable and income-tested credits are not modeled: the Canada Groceries and Essentials
+Benefit (the former GST/HST credit), the Ontario Trillium Benefit, the Canada Workers
+Benefit, Ontario GAINS and the Ontario Seniors Care at Home credit. The federal
+alternative minimum tax is not modeled, and neither are the medical, donation, disability
+and caregiver credits. For a low-income retiree the omitted refundable
+benefits can be worth roughly $1,500 to $2,500 a year.
+
+## OAS and GIS maximums
+
+OAS and GIS use the October to December 2026 amounts, the latest published quarter, and
+hold them flat in every projected year. The January 2027 increase (+0.4%) is announced
+without dollar amounts. The entered OAS amount is taken to be the 65 to 74 rate; from age 75
+the engine adds the permanent 10% increase on top of it (OAS Act s. 7.1). If you enter the
+75+ amount for a start age of 75 or later, the engine adds the 10% a second time.
+
+GIS counts the first $5,000 of employment income as exempt and 50% of the part between
+$5,000 and $15,000. It also tapers the top-up: the base supplement falls 50 cents per
+dollar of income, the top-up falls 25 cents per dollar above $2,000. The top-up amount
+($177.00 a month) is derived from the published cut-offs because the indexed statutory
+amount is not on any official page read, so the GIS cut-off is about 0.1% under the
+published figure. Spouse status and quarterly timing remain simplifications.
+
+The OAS and GIS maximums stay flat in nominal dollars in every projected year, while the
+OAS recovery threshold is indexed with the federal factor and the income streams you enter
+grow at their own raise rates. The actual maximums, and the GIS income cut-offs, are
+re-indexed to the CPI every quarter, so a long projection overstates the loss of GIS
+relative to real life: at 2% a year the GIS maximum would be about $16,700 after 10 years,
+against $13,667 here. GIS employment income is counted net of the full CPP and EI
+withholding; the law deducts only the enhanced CPP and CPP2 (base CPP and EI are credits,
+not deductions), so GIS is overstated by up to about half of the base CPP and EI for a
+working 65-to-69-year-old earning above $15,000. RRSP deductions are also not subtracted
+from the GIS income. [ESDC OAS payments and CPI updates](https://www.canada.ca/en/services/benefits/publicpensions/cpp/old-age-security/payments.html)
 
 ## Projection-year tax indexation
 
@@ -40,10 +88,29 @@ The loaded tax table is labelled with its base calendar year. For age `a`, the s
 derives the projected calendar year as `birthYear + a` and applies the federal and
 Ontario indexation factors from that year to the table year. This scales tax brackets,
 indexed personal credits, Ontario surtax thresholds, and the OAS recovery threshold. The
-federal pension income amount stays at its statutory $2,000 cap. Parameters fixed by
+federal pension income amount stays at its statutory $2,000 cap. Ontario's age and pension
+amounts and tax-reduction basic amount index; the $150,000/$220,000 brackets do not.
+Federal BPA max/min values and their bracket-start phase-down thresholds index. LIFT and
+Health Premium bands remain unindexed. Parameters fixed by
 annual announcement (including RRIF factors, TFSA/RRSP dollar limits, and OAS/GIS
 maximums) remain at their base-table amounts in v1; future announced values are not
 forecast.
+
+## Payroll-year parameters
+
+CPP base and first-additional rates, EI rate, YMPE, YAMPE and EI maximum use the published
+values for the projected calendar year (2026 and 2027: CPP base 4.95% then 4.75%, first
+additional 1.00%, EI 1.63% then 1.64%). Later years hold the 2027 values flat because no
+forward values are official. The base CPP credit and enhanced CPP deduction follow the
+year's rates. CPP2 remains 4%; the basic exemption and EI refund threshold stay at their
+base-table values. These ceilings and rates live only in `cpp-oas.json`, not in the tax
+table. The ceilings stay flat from 2028 on, while the CPP and OAS estimators in the Plan
+tutorial grow the YMPE and YAMPE at an editable wage-growth rate, so estimated pensions
+and payroll deductions follow different earnings paths. For a worker still earning above
+about $77,000 in the 2040s, CPP and EI withholding is understated by up to roughly $1,500
+to $3,500 a year. The CRA 2027 CPP table prints only the combined 5.75% rate; the 4.75%
+base and 1.00% first-additional split used here is an inference (about $150 a year in
+credit and deduction allocation). [CRA CPP rates and maximums](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/canada-pension-plan-cpp/cpp-contribution-rates-maximums-exemptions.html) · [CRA EI rates and maximums](https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/payroll-deductions-contributions/employment-insurance-ei/ei-premium-rates-maximums.html)
 
 ## Retirement-linked salary
 
@@ -65,8 +132,12 @@ exclude bonuses. Deposits follow the employment schedule, including retirement c
 Fixed and salary-based company amounts use shared RRSP room first, in income
 stream order. Personal and matching amounts then use the remaining room in
 the same order. The personal amount is limited by pay from that job and
-available household wages after payroll and income tax, with the personal
-deduction included in the calculation. The engine reserves this amount
+by net wages, which are the wages less payroll deductions and less only the extra
+income tax the wages cause (the tax with the wages and the personal and employer
+deductions, minus the tax without them; other income, a sale gain and cash interest
+count in both, and RRSP withdrawals count in neither). The search is by whole cents
+and assumes that a larger deposit never becomes affordable once a smaller one is not.
+The engine reserves this amount
 before expenses, mortgage payments and general savings. It fixes the amounts
 before pricing withdrawals and books them after withdrawals, so new deposits
 are unavailable to fund this year's shortfall. Missing or ambiguous destinations and previous capped formulas awaiting
@@ -90,11 +161,14 @@ the same rules as wages. Payroll models employee deductions only.
 Self-employment, Quebec payroll and multi-employer reconciliation are outside
 the model. [CRA taxable benefits and payroll guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4130/employers-guide-taxable-benefits-allowances.html)
 
-The bundled model uses the 2026 payroll rates, earnings ceilings, basic CPP
-exemption and EI refund threshold in every projected year. Like the annual
-TFSA and RRSP limits, these amounts stay at the base-table values when ordinary
-income-tax brackets and credits are indexed. The projection does not fetch
-current payroll rates or forecast changes announced for later years.
+The CPP base and first-additional rates, the EI rate, the YMPE, YAMPE and EI maximum
+insurable earnings use the published values for the projected calendar year: 2026 and
+2027 are in the data (CPP base 4.95% then 4.75%, first additional 1.00%, EI 1.63% then
+1.64%). Later years hold the 2027 ceilings and rates flat, because there is no official
+forward value, and the base CPP credit and the enhanced CPP deduction follow the year's
+rates. The CPP2 rate (4%), the basic exemption and the EI refund threshold stay at the
+base-table values. The projection does not fetch current payroll rates or forecast
+changes announced for later years.
 
 CPP, including CPP2, applies in modeled years at ages 18 through 69. The
 optional age 65–69 election applies only when a positive configured CPP
@@ -144,7 +218,8 @@ The OAS estimate applies the residence fraction (whole years of residence after
 abroad, to qualify) to the bundled
 full pension, and the 0.6% per month deferral increase to age 70. Partial
 pensions use the greatest of the statutory alternatives. The 75+ amount is
-shown but the simulation does not apply the 10% increase at 75. Amounts are
+shown, and the simulation applies the 10% increase at 75 to the OAS amount you
+enter (taken as the 65 to 74 rate; see "OAS and GIS maximums"). Amounts are
 gross; GIS and recovery tax are modelled separately.
 
 Estimates use 2% inflation, because the app has no scenario-wide inflation
@@ -193,20 +268,54 @@ these return series.
 ## RRIF prescribed factors
 
 The engine uses the CRA chart's **All other RRIFs** column, ages 71–94, with the 20%
-factor from age 95 onward. Qualifying and legacy RRIF columns are not modeled. The full
-schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced in
-`packages/engine/data/tax/SOURCES.md`.
+factor from age 95 onward, and `1 / (90 − age)` for an account converted before 71.
+Qualifying and legacy RRIF columns are not modeled. The factor is chosen by the age at
+January 1 of the year, and the minimum is the opening balance times that factor. The plan
+stores only the birth year, so the age at January 1 is taken as the projection age minus
+1, which assumes the birthday falls after January 1. The
+first minimum falls in the year after the RRSP converts, and the conversion age is the
+account's `rrifConversionAge` (default 71, allowed 55 to 71). The 55 lower bound is the
+plan's choice, not a CRA rule. The full schedule is pinned in
+`packages/engine/tests/benefits/rrif.test.ts` and sourced in
+`packages/engine/data/benefits/SOURCES.md`.
 
 ## Year stepper conventions
 
-- **RRSP room availability (in-year):** the projection starts with zero
-  carryforward and makes room on salary and bonuses (18%, capped at the annual
-  limit) usable in the same year. CRA uses prior-year earned income and permits
-  personal RRSP contributions through the year the account holder turns 71.
-  All landed RRSP deposits consume room once. At year end the model adds any
-  incremental room earned on the taxable employer benefit, within the same
-  annual limit, for use in later years. Group RRSP deposits do not generate
-  pension adjustments. [CRA RRSP guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html) · [CRA Pension Adjustment Guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4084/pension-adjustment-guide.html)
+- **RRSP room availability (in-year):** the optional opening limit is the amount
+  from the CRA notice of assessment for the first projection year; absent means
+  zero. Deposits use that room and only go to accounts not yet converted to RRIF.
+  At year end the model carries forward unused room and adds 18% of this year's
+  earned income (gross employment plus taxable employer RRSP benefits), up to the
+  annual limit, while age is 71 or younger. CRA uses prior-year earned income;
+  this annual stepper makes the new amount available in the next projected year.
+  Group RRSP deposits do not generate pension adjustments. When no opening limit is
+  entered, RRSP room is zero in the first year, so an RRSP savings step or employment
+  deposit lands nothing that year. The projection warns once, suggesting you enter
+  the limit from your notice of assessment, but only when the empty room is what stopped
+  a deposit: with no surplus to save there is no warning. [CRA RRSP guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4040/rrsps-other-registered-plans-retirement.html) · [CRA Pension Adjustment Guide](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4084/pension-adjustment-guide.html)
+- **Savings-policy RRSP deductions:** every landed policy RRSP employee deposit is
+  deducted in the same modeled year. Since the tax reduction affects available
+  surplus, the simulator iterates the policy allocation and deduction from zero
+  to the least fixed point, up to 50 passes. The separate full-RRSP refund stream
+  uses the same-year deduction after all actual RRSP deposits.
+- **TFSA room:** room is seeded at the full cumulative limit since 2009 ($109,000 in 2026) for anyone aged 18 or over, whatever the real eligibility year, past
+  contributions or withdrawals, or the existing TFSA balance. A person who turned 18 in
+  2014 has $83,500, not $109,000, and a person with a $90,000 TFSA balance has about
+  $19,000 of room left. Plans with a TFSA step can therefore shelter more than the law
+  allows. The annual limit also stays at $7,000, although the 2027 limit is published at
+  $7,500 and the limit is indexed in $500 steps. [CRA limits table](https://www.canada.ca/en/revenue-agency/services/tax/registered-plans-administrators/pspa/mp-rrsp-dpsp-tfsa-limits-ympe.html)
+- **Pension income credits:** the federal and Ontario pension income amounts apply
+  only to eligible RRIF withdrawals at age 65 or older. The simulator tracks the
+  minimum and the converted-account share of any additional RRSP draw. Unconverted
+  RRSP lump sums, CPP and OAS do not qualify; the current income schema does not
+  identify any other plan stream as eligible pension income (a defined-benefit pension
+  entered as other income loses up to about $370 a year of credits). The reported
+  marginal rate adds $100 of RRSP withdrawal and treats that extra dollar like any
+  further RRIF dollar: at 65 or older it raises the eligible amount by the converted
+  share, so while the eligible income is below the $2,000 federal ($1,796 Ontario) cap
+  the extra credit lowers the marginal rate. When the RRSP balance left after the
+  minimums is under $1.00, the converted share is 0 (a dust balance counts as no balance),
+  so cents of RRIF balance cannot swing the marginal rate. [CRA line 31400](https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/about-your-tax-return/tax-return/completing-a-tax-return/deductions-credits-expenses/line-31400-pension-income-amount.html)
 - **RRIF minimum's own tax:** the year's obligation prices the mandatory RRIF minimum's
   marginal tax in, so a year funded only by the minimum lands in the funding branch it
   really belongs to (its tax is never silently swallowed by a surplus clamp).
@@ -233,7 +342,7 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
 - **Employment RRSP tax and cash flow:** landed employer deposits are taxable
   employment benefits with an equal modeled RRSP deduction and flow directly
   into the RRSP. Landed personal employment deposits also qualify for a modeled
-  deduction. Ordinary surplus RRSP deposits carry no modeled deduction.
+  deduction, and so does the personal part of every savings-policy RRSP deposit.
   Employee payroll costs, credits and enhanced CPP deductions can change with
   the employer benefit. Legacy surplus matching is reconciled after payroll
   and income tax, including changes to EI refund eligibility.
@@ -243,11 +352,14 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
 - **Tax refund income:** a tax refund income adds non-taxable cash in the year
   it applies; it is not income for tax or GIS. A fixed refund uses the entered
   amount. With the full RRSP contribution option, the refund is the tax saved by
-  deducting a full year's new RRSP room (18% of salary, up to the annual limit)
-  beyond any employment RRSP deposits already deducted. It is estimated before
-  deficit withdrawals, applies only in salary years up to age 71, and is received
-  in the same year rather than the following spring. The option does not deposit
-  anything into an RRSP; an RRSP savings step models the contribution itself.
+  deducting this year's available RRSP room beyond all RRSP deposits already
+  deducted. Available room is the entered opening limit in the first projection
+  year and 18% of the prior year's earned income (up to the annual limit) later.
+  It applies only in salary years up to age 71, only while some RRSP account is
+  unconverted (a RRIF takes no contributions), and is received in the same year
+  rather than the following spring. With no RRSP account at all the refund is still
+  modelled: it is a hypothetical deduction, not a deposit. The option does not deposit anything into an
+  RRSP; an RRSP savings step models the contribution itself.
 - **GIS sequencing:** GIS is evaluated on THIS year's income streams but the PRIOR
   year's RRSP/TFSA withdrawals (single-pass-y sequencing simplification).
 - **Projection cash reserve:** the plan has no starting cash account, but cash is tracked
@@ -258,10 +370,15 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
   non-reg accounts. Because withdrawals distribute proportional to balance, the aggregate
   book/market ratio is exact under that distribution. `AccountPlan.bookValue` seeds
   current basis; if omitted, it defaults to market value for backwards compatibility.
-  Contributions and home-sale proceeds enter at par. Growth adds the portfolio's dollar
-  market change to basis; both values floor at zero, and a total market wipeout resets
-  basis to zero. Withdrawals consume basis pro rata to market (including when basis is
-  above market); full liquidation consumes all basis and may realize a capital loss.
+  Contributions and net asset-sale proceeds enter at par. Market growth does not change
+  basis; a total market wipeout resets basis to zero. Withdrawals consume basis pro rata
+  to market (including when basis is above market); full liquidation consumes all basis
+  and may realize a capital loss. Investment returns in non-registered accounts are all
+  unrealized: no annual tax is charged on interest, dividends or fund distributions, and
+  reinvested distributions do not raise the basis. Tax and OAS recovery and GIS income
+  appear only when you withdraw, so a portfolio that pays taxable income today is taxed
+  later than in real life (roughly $3,500 to $5,000 a year on $500,000 yielding 2.5%).
+  Eligible dividends are not supported at all. [CRA T4037](https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/t4037/capital-gains.html)
 - **Capital losses:** realized losses can offset realized gains in the same modeled year,
   but taxable capital gains floor at zero and unused losses are not carried forward or
   applied against ordinary income. This is a v1 single-year approximation.
@@ -284,11 +401,12 @@ schedule is pinned in `packages/engine/tests/benefits/rrif.test.ts` and sourced 
   primary homes; `balances.otherAssets` reports other assets and is an additive optional
   result field for older consumers. An asset leaves its balance in its configured sale
   year, and net sale proceeds (after entered sale costs) are available that year in
-  non-registered holdings or projection cash. The initial entered value is the sale
-  cost-base proxy. Positive gains after sale costs are taxed at the 50% inclusion rate,
-  matching the existing home-sale convention. V1 does not model principal-residence
-  exemption, asset-specific cost base, depreciation/recapture, or capital-loss carryovers;
-  asset-sale losses do not reduce taxable income.
+  non-registered holdings or projection cash. Primary-home sales are assumed designated
+  for all years owned, so their gains are exempt; their net proceeds repay the mortgage
+  first. Other-asset gains after sale costs use the initial entered value as a cost-base
+  proxy and are taxed at the 50% inclusion rate. The model omits asset-specific cost
+  base, depreciation/recapture, or capital-loss carryovers; asset-sale losses do not
+  reduce taxable income. [CRA principal-residence folio](https://www.canada.ca/en/revenue-agency/services/tax/technical-information/income-tax/income-tax-folios-index/series-1-individuals/folio-3-family-unit-issues/income-tax-folio-s1-f3-c2-principal-residence.html)
 - **Realized gains count as GIS income:** prior-year taxable capital gains feed
   the GIS income test (with the employment exemption unchanged) — GIS for tax
   year N is computed from tax year N-1 income, matching the existing
@@ -379,7 +497,10 @@ Absent (or `"manual"`) means the configured `withdrawalOrder` runs exactly as be
   Planning therefore costs exactly 6 simulates once per run (measured: a 50-run
   Monte Carlo with planning took ~19 ms vs ~10 ms manual — an ~9 ms one-time cost).
 - **Objective:** total projected income tax through `endAge` only; estate and future
-  tax are excluded by design. Heuristic over a bounded grid — no guaranteed global
+  tax are excluded by design. GIS is not part of the objective: a proactive RRSP draw
+  that fills the basic personal amount or a bracket can cost 50 to 75 cents of GIS per
+  dollar, far more than the tax it saves, and the planner still picks it whenever total
+  tax falls. Review the planned draws of any plan that receives GIS. Heuristic over a bounded grid — no guaranteed global
   optimum.
 - **Safety:** if the manual baseline is feasible, a candidate is selected only if it
   is feasible AND strictly lowers total tax (`status: "optimized"`); otherwise manual

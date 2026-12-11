@@ -1,14 +1,10 @@
 /**
  * Mortgage amortization — one year of payments at the given frequency.
  *
- * Rate convention (v1, docs/assumptions.md): `annualRate` is a NOMINAL rate compounded
- * at the payment frequency (`rate / paymentsPerYear` each period). Monthly (12) is the
- * default; biweekly (26) and weekly (52) use the same convention. Canadian mortgages
- * normally compound semi-annually; nominal-periodic is the documented v1 approximation
- * — a real Canadian quoted rate fed in directly is fine, but future callers must not
- * annualize differently.
+ * Canadian nominal rates are compounded semi-annually, then converted to the payment
+ * frequency using `(1 + r/2)^(2/k) - 1`.
  *
- * Period loop: interest_p = balance_p x annualRate / paymentsPerYear; the payment is
+ * Period loop: interest_p = balance_p x periodicRate(annualRate, paymentsPerYear); the payment is
  * applied after interest, clamped so the final payment never overshoots the payoff.
  * If the payment cannot cover a period's interest the balance rises (negative
  * amortization) — the caller decides whether that is a warning; this function
@@ -20,6 +16,12 @@ export interface MortgageYearResult {
   interest: number;
   principalPaid: number;
   paymentsMade: number;
+}
+
+/** Converts a Canadian nominal annual rate with semi-annual compounding to k payments/year. */
+export function periodicRate(annualRate: number, paymentsPerYear: number): number {
+  const periods = Math.max(1, Math.floor(paymentsPerYear));
+  return Math.pow(1 + annualRate / 2, 2 / periods) - 1;
 }
 
 export function mortgageYear(m: {
@@ -34,9 +36,10 @@ export function mortgageYear(m: {
   let balance = start;
   let interest = 0;
   let paymentsMade = 0;
+  const rate = periodicRate(m.annualRate, periods);
 
   for (let period = 0; period < periods && balance > 0; period++) {
-    const periodInterest = balance * (m.annualRate / periods);
+    const periodInterest = balance * rate;
     interest += periodInterest;
     const payment = Math.min(m.monthlyPayment, balance + periodInterest);
     balance = Math.max(0, balance + periodInterest - payment);

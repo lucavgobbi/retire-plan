@@ -1,0 +1,518 @@
+{
+  "source": "11-home-sale-mortgage-acb.json",
+  "scenario": {
+    "id": "11-home",
+    "name": "Synthetic 11-home-sale-mortgage-acb"
+  },
+  "years": [
+    {
+      "age": 62,
+      "income": {
+        "employment": 70000.0,
+        "cpp": 0.0,
+        "oas": 0.0,
+        "gis": 0.0,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 5079.82
+      },
+      "taxableIncome": 69338.49,
+      "tax": {
+        "federal": 7278.9,
+        "provincial": 3256.05,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 600.0,
+        "ontarioTaxReduction": 0.0,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 11134.95,
+        "marginalRate": 0.2965
+      },
+      "withdrawals": {
+        "tfsa": 30000.0,
+        "rrsp": 0.0,
+        "nonreg": 14.77,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 64000.0,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 92520.0,
+        "nonreg": 185384.79,
+        "cash": 0.0,
+        "home": 635500.0,
+        "debt": 200891.53,
+        "otherAssets": 159000.0
+      },
+      "netWorth": 871513.26,
+      "tfsaRoom": 146000.0,
+      "rrspRoom": 12600.0
+    },
+    {
+      "age": 63,
+      "income": {
+        "employment": 71400.0,
+        "cpp": 0.0,
+        "oas": 0.0,
+        "gis": 0.0,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 5065.37
+      },
+      "taxableIncome": 78674.41,
+      "tax": {
+        "federal": 9070.4,
+        "provincial": 4057.28,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 750.0,
+        "ontarioTaxReduction": 0.0,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 13877.68,
+        "marginalRate": 0.2965
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 32623.05,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 65280.0,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 95110.56,
+        "nonreg": 157344.59,
+        "cash": 0.0,
+        "home": 651387.5,
+        "debt": 191298.59,
+        "otherAssets": 168540.0
+      },
+      "netWorth": 881084.06,
+      "tfsaRoom": 153000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 64,
+      "income": {
+        "employment": 0.0,
+        "cpp": 0.0,
+        "oas": 0.0,
+        "gis": 0.0,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 15814.46,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 117.52,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 0.0,
+        "ontarioTaxReduction": 117.52,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 0.0,
+        "marginalRate": 0.0
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 86385.6,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 66585.6,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 97773.66,
+        "nonreg": 238004.15,
+        "cash": 0.0,
+        "home": 667672.19,
+        "debt": 181195.4,
+        "otherAssets": 0.0
+      },
+      "netWorth": 822254.6,
+      "tfsaRoom": 160000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 65,
+      "income": {
+        "employment": 0.0,
+        "cpp": 11000.0,
+        "oas": 8800.0,
+        "gis": 0.0,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 29109.46,
+      "tax": {
+        "federal": 263.04,
+        "provincial": 437.1,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 300.0,
+        "ontarioTaxReduction": 197.75,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 802.4,
+        "marginalRate": 0.241
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 68719.71,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 67917.31,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 100511.32,
+        "nonreg": 174362.97,
+        "cash": 0.0,
+        "home": 684363.99,
+        "debt": 170554.84,
+        "otherAssets": 0.0
+      },
+      "netWorth": 788683.44,
+      "tfsaRoom": 167000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 66,
+      "income": {
+        "employment": 0.0,
+        "cpp": 11220.0,
+        "oas": 8976.0,
+        "gis": 1278.07,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 170554.84
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 22053.01,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 61.13,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 123.18,
+        "ontarioTaxReduction": 61.13,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 123.18,
+        "marginalRate": 0.06
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 47924.78,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 69275.66,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 103325.64,
+        "nonreg": 627734.49,
+        "cash": 0.0,
+        "home": 0.0,
+        "debt": 0.0,
+        "otherAssets": 0.0
+      },
+      "netWorth": 731060.13,
+      "tfsaRoom": 174000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 67,
+      "income": {
+        "employment": 0.0,
+        "cpp": 11444.4,
+        "oas": 9155.52,
+        "gis": 4892.1,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 22966.26,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 87.25,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 177.98,
+        "ontarioTaxReduction": 87.25,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 177.98,
+        "marginalRate": 0.06
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 45347.14,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 70661.17,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 106218.76,
+        "nonreg": 599858.97,
+        "cash": 0.0,
+        "home": 0.0,
+        "debt": 0.0,
+        "otherAssets": 0.0
+      },
+      "netWorth": 706077.73,
+      "tfsaRoom": 181000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 68,
+      "income": {
+        "employment": 0.0,
+        "cpp": 11673.29,
+        "oas": 9338.63,
+        "gis": 4522.98,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 24063.41,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 122.28,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 243.8,
+        "ontarioTaxReduction": 122.28,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 243.8,
+        "marginalRate": 0.06
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 46783.3,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 72074.39,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 109192.89,
+        "nonreg": 569667.94,
+        "cash": 0.0,
+        "home": 0.0,
+        "debt": 0.0,
+        "otherAssets": 0.0
+      },
+      "netWorth": 678860.83,
+      "tfsaRoom": 188000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 69,
+      "income": {
+        "employment": 0.0,
+        "cpp": 11906.75,
+        "oas": 9525.4,
+        "gis": 4063.68,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 25195.77,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 158.69,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 300.0,
+        "ontarioTaxReduction": 158.69,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 300.0,
+        "marginalRate": 0.0
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 48320.06,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 73515.88,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 112250.29,
+        "nonreg": 536988.32,
+        "cash": 0.0,
+        "home": 0.0,
+        "debt": 0.0,
+        "otherAssets": 0.0
+      },
+      "netWorth": 649238.61,
+      "tfsaRoom": 195000.0,
+      "rrspRoom": 25452.0
+    },
+    {
+      "age": 70,
+      "income": {
+        "employment": 0.0,
+        "cpp": 12144.89,
+        "oas": 9715.91,
+        "gis": 3588.54,
+        "other": 0.0
+      },
+      "taxRefund": 0.0,
+      "cashflow": {
+        "mortgagePayoffFromSale": 0.0
+      },
+      "payroll": {
+        "total": 0.0
+      },
+      "taxableIncome": 26355.28,
+      "tax": {
+        "federal": 0.0,
+        "provincial": 196.09,
+        "surtax": 0.0,
+        "ontarioHealthPremium": 300.0,
+        "ontarioTaxReduction": 196.09,
+        "ontarioLift": 0.0,
+        "oasClawback": 0.0,
+        "total": 300.0,
+        "marginalRate": 0.0
+      },
+      "withdrawals": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 49836.87,
+        "cash": 0.0
+      },
+      "contributions": {
+        "tfsa": 0.0,
+        "rrsp": 0.0,
+        "nonreg": 0.0,
+        "cash": 0.0
+      },
+      "rrifMinimumWithdrawal": 0.0,
+      "expenses": 74986.2,
+      "shortfall": 0.0,
+      "balances": {
+        "tfsa": 0.0,
+        "rrsp": 115393.3,
+        "nonreg": 501765.99,
+        "cash": 0.0,
+        "home": 0.0,
+        "debt": 0.0,
+        "otherAssets": 0.0
+      },
+      "netWorth": 617159.29,
+      "tfsaRoom": 202000.0,
+      "rrspRoom": 25452.0
+    }
+  ],
+  "summary": {
+    "success": true,
+    "finalNetWorth": 617159.29,
+    "warnings": []
+  }
+}

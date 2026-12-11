@@ -17,6 +17,8 @@ export interface AccountPlan {
   assetMix?: { equity: number; bond: number; cash: number };
   /** Fixed nominal annual interest for cash accounts only; omitted defaults to 0%. */
   interestRate?: number;
+  /** RRSP converts at the end of this age; missing values use the CRA default age 71. */
+  rrifConversionAge?: number;
 }
 
 export interface AssetPlan {
@@ -73,8 +75,9 @@ export interface IncomePlan {
   employmentContribution?: EmploymentContribution;
   /**
    * Tax refund only. When true, the refund is calculated each year as the tax saved by
-   * deducting a full year's new RRSP room (18% of employment income, capped by the annual
-   * limit) beyond the deposits already deducted through employment. `annualAmount` and
+   * deducting the year's available RRSP room (the entered opening limit in the first year, then 18%
+   * of the prior year's earned income capped by the annual limit) beyond every RRSP deposit already
+   * deducted. Applies in employment years up to age 71 while some RRSP account is unconverted (or none exists). `annualAmount` and
    * `raiseRate` are then ignored. Absent or false uses the fixed annual amount.
    */
   assumeFullRrspContribution?: boolean;
@@ -137,6 +140,8 @@ export interface Plan {
   incomes: IncomePlan[];
   expenses: ExpensePlan[];
   savingsPolicy: SavingsPolicyStep[];
+  /** RRSP deduction limit from the CRA notice of assessment for the first projection year. */
+  rrspDeductionLimit?: number;
   /** Optional saved CPP/OAS tutorial inputs. Ignored by the simulation. */
   benefitEstimates?: { cpp?: CppBenefitEstimate; oas?: OasBenefitEstimate };
 }
@@ -207,6 +212,9 @@ export interface YearResult {
     provincial: number;
     surtax: number;
     oasClawback: number;
+    ontarioHealthPremium?: number;
+    ontarioTaxReduction?: number;
+    ontarioLift?: number;
     total: number;
     marginalRate: number;
   };
@@ -268,6 +276,8 @@ export interface YearResult {
     assetSaleToNonreg: number;
     /** Already included in both income.other and contributions.rrsp. */
     employerRrspMatch: number;
+    /** Mortgage balance repaid from primary-home sale proceeds. */
+    mortgagePayoffFromSale?: number;
     /** Personal deposit configured through employment, included in contributions.rrsp. */
     employmentRrspPersonal?: number;
     /** Company fixed or salary-based amount included in both income.other and contributions.rrsp. */
@@ -398,6 +408,17 @@ export function validatePlan(plan: Plan): string[] {
   }
 
   for (const account of plan.accounts) {
+    if (
+      account.rrifConversionAge !== undefined &&
+      (account.type !== "rrsp" ||
+        !Number.isInteger(account.rrifConversionAge) ||
+        account.rrifConversionAge < 55 ||
+        account.rrifConversionAge > 71)
+    ) {
+      errors.push(
+        `Account "${account.id}" rrifConversionAge is only valid on RRSP accounts and must be an integer from 55 to 71 (got ${account.rrifConversionAge}).`,
+      );
+    }
     if (account.balance < 0) {
       errors.push(`Account "${account.id}" has a negative balance (${account.balance}); balances cannot be negative.`);
     }
@@ -441,6 +462,13 @@ export function validatePlan(plan: Plan): string[] {
         }
       }
     }
+  }
+
+  if (
+    plan.rrspDeductionLimit !== undefined &&
+    (!Number.isFinite(plan.rrspDeductionLimit) || plan.rrspDeductionLimit < 0)
+  ) {
+    errors.push(`plan.rrspDeductionLimit must be a finite non-negative number (got ${plan.rrspDeductionLimit}).`);
   }
 
   for (const asset of plan.assets) {

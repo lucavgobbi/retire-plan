@@ -255,3 +255,76 @@ describe("YearDetailRow legacy RRIF results", () => {
     expect(warnings.querySelectorAll("li")).toHaveLength(1); // notices do not change engine warning counts
   });
 });
+
+describe("YearDetailRow income tax and home-sale details", () => {
+  it("hides the Ontario premium, reduction and LIFT rows when they are zero", () => {
+    const year: YearResult = {
+      ...baseYear(),
+      tax: {
+        federal: 1_000,
+        provincial: 500,
+        surtax: 0,
+        oasClawback: 0,
+        ontarioHealthPremium: 0,
+        ontarioTaxReduction: 0,
+        ontarioLift: 0,
+        total: 1_500,
+        marginalRate: 0.2,
+      },
+    };
+    const { container } = render(
+      <table>
+        <tbody>
+          <YearDetailRow age={65} year={year} expanded groupExpanded colSpan={10} />
+        </tbody>
+      </table>,
+    );
+    const text = container.querySelector('[aria-label="Income tax"]')!.textContent!;
+    expect(text).not.toContain("Ontario Health Premium");
+    expect(text).not.toContain("Ontario tax reduction");
+    expect(text).not.toContain("Ontario LIFT credit");
+    expect(text).not.toContain("-$0.00");
+  });
+
+  it("shows the Ontario health premium, tax reduction, LIFT and mortgage payoff when recorded", () => {
+    const year: YearResult = {
+      ...baseYear(),
+      tax: {
+        federal: 1_000,
+        provincial: 500,
+        surtax: 0,
+        oasClawback: 0,
+        ontarioHealthPremium: 450,
+        ontarioTaxReduction: 120,
+        ontarioLift: 300,
+        total: 1_530,
+        marginalRate: 0.2,
+      },
+      cashflow: {
+        scheduledMortgagePayment: 0,
+        openingIdleCash: 0,
+        closingIdleCash: 0,
+        assetSaleToIdleCash: 0,
+        assetSaleToNonreg: 0,
+        employerRrspMatch: 0,
+        mortgagePayoffFromSale: 250_000,
+        cashContributionsToIdleCash: 0,
+      },
+      mortgageBreakdown: { id: "m", openingBalance: 250_000, closingBalance: 0, scheduledPayment: 0, prepayment: 0 },
+    };
+    const { container } = render(
+      <table>
+        <tbody>
+          <YearDetailRow age={65} year={year} expanded groupExpanded colSpan={10} />
+        </tbody>
+      </table>,
+    );
+    const tax = container.querySelector('[aria-label="Income tax"]')!;
+    expect(tax.textContent).toContain("Ontario Health Premium$450.00");
+    expect(tax.textContent).toContain("Ontario tax reduction-$120.00");
+    expect(tax.textContent).toContain("Ontario LIFT credit-$300.00");
+    expect(container.querySelector('[aria-label="Net worth breakdown"]')!.textContent).toContain(
+      "Mortgage repaid from home sale$250,000.00",
+    );
+  });
+});

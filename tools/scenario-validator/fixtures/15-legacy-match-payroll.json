@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-15-legacy-match-payroll",
+        "name": "Synthetic 15-legacy-match-payroll",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1990,
+          "currentAge": 36,
+          "province": "ON",
+          "endAge": 41
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 15000,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.2,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 20000,
+            "assetMix": {
+              "equity": 0.7,
+              "bond": 0.2,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "Salary",
+            "annualAmount": 88000,
+            "startAge": 36,
+            "raiseRate": 0.03,
+            "bonusRate": 0.04
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 52000,
+            "startAge": 36,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "match",
+            "priority": 1,
+            "target": "rrsp-match",
+            "matchRate": 0.5,
+            "perYearCap": 8000
+          },
+          {
+            "id": "tfsa",
+            "priority": 2,
+            "target": "tfsa",
+            "perYearCap": 6000
+          }
+        ],
+        "rrspDeductionLimit": 9000
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "15-legacy",
+      "name": "Synthetic 15-legacy-match-payroll",
+      "basePlanId": "plan-15-legacy-match-payroll",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.05,
+          "bond": 0.02,
+          "cash": 0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 66,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "15-legacy"
+}

@@ -28,7 +28,7 @@ describe("built-in sample plan", () => {
     expect(plan.incomes.map((i) => i.id)).toEqual(["salary", "cpp", "oas"]);
     expect(plan.incomes[0]!.endAtRetirement).toBe(true);
     expect("endAge" in plan.incomes[0]!).toBe(false);
-    expect(plan.incomes.find((i) => i.kind === "oas")?.annualAmount).toBe(8_907.72);
+    expect(plan.incomes.find((i) => i.kind === "oas")?.annualAmount).toBe(9_150);
     expect(plan.debts[0]).toMatchObject({
       id: "mortgage",
       rate: 0.045,

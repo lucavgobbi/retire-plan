@@ -11,6 +11,7 @@
       { "threshold": 258482, "rate": 0.33 }
     ],
     "basicPersonalAmount": 16452,
+    "basicPersonalAmountMin": 14829,
     "indexationFactor": 1.02,
     "ageCredit": {
       "amount": 9208,
@@ -29,36 +30,48 @@
       { "threshold": 0, "rate": 0.0505 },
       { "threshold": 53891, "rate": 0.0915 },
       { "threshold": 107785, "rate": 0.1116 },
-      { "threshold": 150000, "rate": 0.1216 },
-      { "threshold": 220000, "rate": 0.1316 }
+      { "threshold": 150000, "rate": 0.1216, "indexed": false },
+      { "threshold": 220000, "rate": 0.1316, "indexed": false }
     ],
     "surtax": [
       { "rate": 0.2, "onTaxOverPctOfTaxable": 5818 },
       { "rate": 0.36, "onTaxOverPctOfTaxable": 7446 }
     ],
     "basicPersonalAmount": 12989,
-    "indexationFactor": 1.019
+    "indexationFactor": 1.019,
+    "ageCredit": { "amount": 6342, "reductionThreshold": 47210, "reductionRate": 0.15 },
+    "pensionIncomeCredit": { "amount": 1796 },
+    "taxReduction": { "basicAmount": 300 },
+    "lift": { "maxCredit": 875, "employmentRate": 0.0505, "reductionRate": 0.05, "individualThreshold": 32500 },
+    "healthPremium": {
+      "bands": [
+        { "over": 20000, "base": 0, "rate": 0.06, "cap": 300 },
+        { "over": 36000, "base": 300, "rate": 0.06, "cap": 450 },
+        { "over": 48000, "base": 450, "rate": 0.25, "cap": 600 },
+        { "over": 72000, "base": 600, "rate": 0.25, "cap": 750 },
+        { "over": 200000, "base": 750, "rate": 0.25, "cap": 900 }
+      ]
+    }
   },
   "payroll": {
     "cppBasicExemption": 3500,
-    "cppFirstCeiling": 74600,
-    "cppSecondCeiling": 85000,
-    "cppBaseRate": 0.0495,
-    "cppAdditionalRate": 0.01,
     "cpp2Rate": 0.04,
-    "eiInsurableCeiling": 68900,
-    "eiRate": 0.0163,
     "eiRefundEarningsLimit": 2000
   },
   "oas": {
-    "annualMax": 8907.72,
+    "annualMax": 9150,
+    "annualMax75Plus": 10065,
+    "age75Uplift": 0.1,
     "clawbackThreshold": 95323,
     "recoveryRate": 0.15
   },
   "gis": {
-    "annualMaxSingle": 13304.88,
+    "annualMaxSingle": 13666.8,
     "taperRate": 0.5,
-    "exclusionEmployment": 5000
+    "exclusionEmployment": 5000,
+    "exclusionEmploymentBandEnd": 15000,
+    "exclusionEmploymentBandRate": 0.5,
+    "topUp": { "annualMax": 2124, "incomeExemption": 2000, "reductionRate": 0.25 }
   },
   "rrif": {
     "minimumFactors": [
@@ -87,7 +100,11 @@
       { "age": 93, "factor": 0.1634 },
       { "age": 94, "factor": 0.1879 },
       { "age": 95, "factor": 0.2 }
-    ]
+    ],
+    "preAge71Base": 90,
+    "minimumConversionAge": 55,
+    "maximumConversionAge": 71,
+    "defaultConversionAge": 71
   },
   "tfsa": {
     "annualLimit": 7000,

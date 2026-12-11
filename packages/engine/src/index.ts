@@ -14,7 +14,23 @@ export {
 export { HISTORICAL_DATASET, HISTORICAL_OBSERVATIONS } from "./returns/historicalDataset";
 export { seededRandom } from "./returns/seededRandom";
 export { loadTables, applyIndexation, type TaxYearTables } from "./tax/tables";
-export { cppOasData, yampeFor, ympeFor, type CppOasData } from "./benefits/cppOasData";
+export {
+  cppOasData,
+  payrollCeilingsFor,
+  payrollRatesFor,
+  yampeFor,
+  ympeFor,
+  type CppOasData,
+} from "./benefits/cppOasData";
+export { gisAnnual, type GisIncomeSources } from "./benefits/gis";
+export { oasForAge } from "./benefits/oas";
+export {
+  DEFAULT_RRIF_CONVERSION_AGE,
+  MIN_RRIF_CONVERSION_AGE,
+  isRrifYear,
+  rrifFactor,
+  rrifMinimum,
+} from "./benefits/rrif";
 export {
   cppClaimAgeFactor,
   estimateCpp,

@@ -13,6 +13,8 @@ import {
   optionalNumber,
   optionalInteger,
   makeId,
+  ErrorList,
+  ApplyNotice,
 } from "../fields";
 
 export const SAVINGS_TARGET_LABELS: Record<SavingsTarget, string> = {
@@ -171,34 +173,69 @@ export function SavingsSummary({ step, onEdit }: { step: SavingsPolicyStep; onEd
 }
 
 export function SavingsEditor() {
-  const { workspace } = useWorkspace();
+  const { workspace, dispatch } = useWorkspace();
   const items = workspace.plan.savingsPolicy;
+  const roomLimit = useAutoApplyForm(
+    workspace.plan,
+    (stored) => ({ value: String(stored.rrspDeductionLimit ?? 0) }),
+    (draft) => {
+      const errors: string[] = [];
+      const value = requiredNumber(draft.value, "RRSP deduction limit", errors, 0);
+      return { errors, item: { ...workspace.plan, rrspDeductionLimit: value } };
+    },
+    (plan) => dispatch({ type: "plan/setRrspDeductionLimit", value: plan.rrspDeductionLimit ?? 0 }),
+  );
   return (
-    <CollectionEditor
-      panel
-      section="savingsPolicy"
-      items={items}
-      readDraft={readSavingsDraft}
-      renderHeading={(add) => (
-        <div className="section-heading">
+    <>
+      <section className="panel" aria-labelledby="rrsp-room-heading">
+        <header className="section-heading">
           <div>
-            <h2>Savings policy</h2>
-            <p>Order savings steps by priority. A TFSA/RRSP contribution uses available room.</p>
+            <h2 id="rrsp-room-heading">RRSP contribution room</h2>
+            <p>Set the room available at the start of your first projection year.</p>
           </div>
-          <AddMenu
-            label="Add savings step"
-            options={savingsOptions}
-            onSelect={(target) => add(newSavingsDraft(items.length + 1, target))}
+        </header>
+        <div className="plan-fields">
+          <TextInput
+            label="Opening RRSP deduction limit ($)"
+            value={roomLimit.draft.value}
+            min="0"
+            onChange={(value) => roomLimit.change({ value })}
           />
+          <p className="plan-help">
+            Enter the “RRSP deduction limit” from your latest CRA Notice of Assessment. It includes unused room carried
+            forward. Leave it at $0 if you have no room available. While it is $0, RRSP savings steps and employment
+            RRSP deposits land nothing in the first year, and the full-RRSP refund is $0.
+          </p>
+          <ErrorList errors={roomLimit.errors} />
+          <ApplyNotice errors={roomLimit.errors} />
         </div>
-      )}
-      renderForm={(item, handlers) => <SavingsForm step={item} {...handlers} />}
-      renderSummary={(item, onEdit) => <SavingsSummary step={item} onEdit={onEdit} />}
-      empty={
-        <p className="empty-state">
-          No savings steps yet. Unallocated surplus goes to non-registered savings when available.
-        </p>
-      }
-    />
+      </section>
+      <CollectionEditor
+        panel
+        section="savingsPolicy"
+        items={items}
+        readDraft={readSavingsDraft}
+        renderHeading={(add) => (
+          <div className="section-heading">
+            <div>
+              <h2>Savings policy</h2>
+              <p>Order savings steps by priority. A TFSA/RRSP contribution uses available room.</p>
+            </div>
+            <AddMenu
+              label="Add savings step"
+              options={savingsOptions}
+              onSelect={(target) => add(newSavingsDraft(items.length + 1, target))}
+            />
+          </div>
+        )}
+        renderForm={(item, handlers) => <SavingsForm step={item} {...handlers} />}
+        renderSummary={(item, onEdit) => <SavingsSummary step={item} onEdit={onEdit} />}
+        empty={
+          <p className="empty-state">
+            No savings steps yet. Unallocated surplus goes to non-registered savings when available.
+          </p>
+        }
+      />
+    </>
   );
 }

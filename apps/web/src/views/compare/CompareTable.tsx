@@ -207,7 +207,8 @@ export function CompareTable({
           totals include required and planned withdrawals, which may be reinvested.
         </p>
         <p>
-          Taxes include federal and provincial income tax, surtax and OAS recovery. Payroll deductions are excluded.
+          Taxes include federal and provincial income tax, surtax, OAS recovery and the Ontario health premium net of
+          the Ontario tax reduction and LIFT credit. Payroll deductions are excluded.
         </p>
         <p>
           The first year-end with no savings is the first year at or after that scenario’s retirement age when cash and

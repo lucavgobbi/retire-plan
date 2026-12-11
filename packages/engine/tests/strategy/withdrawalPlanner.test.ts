@@ -61,6 +61,7 @@ function suppressionPlan(policy: Plan["savingsPolicy"]): Plan {
   p.incomes = [{ id: "salary", kind: "employment", annualAmount: 50_000, startAge: 60, endAge: 69, raiseRate: 0 }];
   p.expenses = [{ id: "living", annualAmount: 30_000, startAge: 60, endAge: 90, inflationRate: 0 }];
   p.savingsPolicy = policy;
+  p.rrspDeductionLimit = 9_000;
   p.debts = [];
   p.assets = [];
   return p;
@@ -106,7 +107,7 @@ describe("tax-minimizing withdrawal strategy — real efficacy", () => {
     // The executed plan: proactive draws pre-71, above the RRIF minimum, all positive.
     const plannedAges = meta.plannedWithdrawals.map((w) => w.age);
     expect(plannedAges.length).toBeGreaterThan(0);
-    expect(Math.max(...plannedAges)).toBeLessThanOrEqual(70);
+    expect(Math.max(...plannedAges)).toBeLessThanOrEqual(71); // default conversion is at end of age 71
     expect(meta.plannedWithdrawals.every((w) => w.netRrspDraw > 0)).toBe(true);
     // Per-year plannedRrspDraw matches the metadata schedule exactly.
     for (const w of meta.plannedWithdrawals) {

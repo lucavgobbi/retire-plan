@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-04-high-income-clawback",
+        "name": "Synthetic 04-high-income-clawback",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1956,
+          "currentAge": 70,
+          "province": "ON",
+          "endAge": 73
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 980000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 25000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 1000,
+            "bookValue": 1000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "pension",
+            "kind": "other",
+            "annualAmount": 138000,
+            "startAge": 70,
+            "raiseRate": 0.01
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "annualAmount": 11000,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "annualAmount": 8907.72,
+            "startAge": 65,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "spending",
+            "annualAmount": 72000,
+            "startAge": 70,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": []
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "04-clawback",
+      "name": "Synthetic 04-high-income-clawback",
+      "basePlanId": "plan-04-high-income-clawback",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 70,
+        "returnAssumptions": {
+          "equity": 0.02,
+          "bond": 0.015,
+          "cash": 0
+        }
+      },
+      "payroll": {
+        "cpp": false,
+        "ei": false,
+        "cppOptOut65to69": false
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "04-clawback"
+}

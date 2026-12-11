@@ -437,8 +437,8 @@ describe("individual charts render as SVG", () => {
     const tax = render(
       <TaxStackChart
         points={[
-          { x: 66, federal: 1, provincial: 1, surtax: 1, oasClawback: 1, total: 4 },
-          { x: 67, federal: 2, provincial: 2, surtax: 2, oasClawback: 2, total: 8 },
+          { x: 66, federal: 1, provincial: 1, surtax: 1, oasClawback: 1, ontarioNet: 0, total: 4 },
+          { x: 67, federal: 2, provincial: 2, surtax: 2, oasClawback: 2, ontarioNet: 0, total: 8 },
         ]}
       />,
     );
@@ -446,6 +446,29 @@ describe("individual charts render as SVG", () => {
 
     const draw = render(<DrawDownChart points={[{ x: 70, tfsa: 1, rrsp: 1, nonreg: 1, cash: 1 }]} />);
     expect(draw.container.querySelectorAll("path").length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("tax stack draws a Total tax line at tax.total even when the net Ontario band is negative", () => {
+    const points = [
+      { x: 66, federal: 500, provincial: 400, surtax: 0, oasClawback: 100, ontarioNet: -300, total: 700 },
+      { x: 67, federal: 600, provincial: 500, surtax: 0, oasClawback: 0, ontarioNet: -450, total: 650 },
+    ];
+    const { container } = render(<TaxStackChart points={points} />);
+    // The five bands still sum to the total, but the net band overlays the others, so the line is the visible total.
+    for (const p of points) expect(p.federal + p.provincial + p.surtax + p.oasClawback + p.ontarioNet).toBe(p.total);
+    const line = container.querySelector('polyline[data-series="Total tax"]');
+    expect(line).toBeTruthy();
+    const ys = line!
+      .getAttribute("points")!
+      .split(" ")
+      .map((pair) => Number(pair.split(",")[1]));
+    // Scale covers the silhouette (1,000 and 1,100): total 700 / 650 sit lower than the stack top.
+    const top = yScale(1_000, [0, 1_100]);
+    expect(ys).toHaveLength(2);
+    expect(ys[0]).toBeCloseTo(yScale(700, [0, 1_100]), 0);
+    expect(ys[1]).toBeCloseTo(yScale(650, [0, 1_100]), 0);
+    expect(ys[0]).toBeGreaterThan(top);
+    expect(container.querySelector("desc")?.textContent).toMatch(/Total tax line/);
   });
 
   it("drawdown bands occlude nothing: with two positive series the top band never reaches the baseline", () => {

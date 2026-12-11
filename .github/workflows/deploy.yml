@@ -30,6 +30,11 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck -w packages/engine -w apps/web
       - run: npm test -w packages/engine -w apps/web
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Check independent scenario validator
+        run: cd tools/scenario-validator && python3 -m unittest discover -s tests && python3 -m validator check
       - run: npm run build -w apps/web
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:

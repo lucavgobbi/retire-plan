@@ -386,6 +386,7 @@ export function CashflowSankey({
             data.obligations.length > 0 ||
             employerTransfers.length > 0 ||
             data.assetSaleToNonreg > 0 ||
+            data.mortgagePayoffFromSale > 0 ||
             data.cashContributionsToIdleCash > 0) && (
             <details className="cashflow-breakdown">
               <summary>Cashflow breakdown</summary>
@@ -403,6 +404,12 @@ export function CashflowSankey({
                 <p>
                   Asset sales deposited into non-registered accounts totaled {money(data.assetSaleToNonreg)}. Any
                   amounts used for bills enter the diagram through withdrawals.
+                </p>
+              )}
+              {data.mortgagePayoffFromSale > 0 && (
+                <p>
+                  Mortgage balance repaid from home-sale proceeds totaled {money(data.mortgagePayoffFromSale)}. Asset
+                  sales listed above are before this repayment; only the remainder is deposited.
                 </p>
               )}
               {data.cashContributionsToIdleCash > 0 && (

@@ -1,0 +1,129 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-20-marginal-edge",
+        "name": "Synthetic 20-marginal-edge",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1954,
+          "currentAge": 72,
+          "province": "ON",
+          "endAge": 77
+        },
+        "accounts": [
+          {
+            "id": "rrif-a",
+            "type": "rrsp",
+            "balance": 0.03,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "rrif-b",
+            "type": "rrsp",
+            "balance": 0.02,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 40000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "cpp",
+            "annualAmount": 12000,
+            "startAge": 72,
+            "raiseRate": 0.0
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "oas",
+            "annualAmount": 15500,
+            "startAge": 72,
+            "raiseRate": 0.0
+          },
+          {
+            "id": "pension",
+            "kind": "other",
+            "name": "pension",
+            "annualAmount": 30000,
+            "startAge": 72,
+            "raiseRate": 0.0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 56000,
+            "startAge": 72,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa"
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "20-marginal",
+      "name": "Synthetic 20-marginal-edge",
+      "basePlanId": "plan-20-marginal-edge",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0.0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "20-marginal"
+}

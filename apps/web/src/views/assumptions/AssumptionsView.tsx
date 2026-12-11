@@ -23,7 +23,7 @@ const TOPICS: readonly Topic[] = [
     title: "Income and public benefits",
     summary:
       "CPP and OAS use the income streams you configure. Benefit switches do not create an entitlement or amount. GIS is modeled only when OAS is included, with simplified eligibility and income timing.",
-    detailIds: ["oas-recovery-cap", "gis-employment-exemption", "gis-sequencing", "realized-gains-gis-income"],
+    detailIds: ["oas-recovery-cap", "oas-gis-latest-quarter", "gis-sequencing", "realized-gains-gis-income"],
   },
   {
     id: "tax-room",
@@ -31,10 +31,11 @@ const TOPICS: readonly Topic[] = [
     summary:
       "Tax results use the engine’s 2026 federal and Ontario tables, indexed for later projection years. Annually announced dollar limits stay at their base-table values; future announcements are not forecast.",
     detailIds: [
-      "tax-indexation-top-brackets",
       "projection-year-tax-indexation",
       "rrsp-room-in-year",
       "tax-refund-income",
+      "ontario-tax-credits",
+      "payroll-year-specific",
     ],
   },
   {
@@ -63,7 +64,7 @@ const TOPICS: readonly Topic[] = [
     id: "assets-debt",
     title: "Homes, other assets and debt",
     summary:
-      "Assets can appreciate and be sold in their configured year. Sale costs and recorded gains affect modeled tax. Home sales use the same gains treatment as other assets; the model does not calculate a principal-residence exemption.",
+      "Assets can appreciate and be sold in their configured year. Sale costs and recorded gains affect modeled tax. A primary-home sale is assumed exempt from capital gains and repays the mortgage first; other assets stay taxable.",
     detailIds: ["plan-assets", "mortgage-rate-convention", "negative-amortization", "final-mortgage-year"],
   },
   {

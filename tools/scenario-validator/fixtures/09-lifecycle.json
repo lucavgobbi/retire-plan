@@ -1,0 +1,230 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-09-lifecycle",
+        "name": "Synthetic 09-lifecycle",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1986,
+          "currentAge": 40,
+          "province": "ON",
+          "endAge": 95
+        },
+        "accounts": [
+          {
+            "id": "tfsa",
+            "name": "TFSA",
+            "type": "tfsa",
+            "balance": 36000,
+            "assetMix": { "equity": 0.6, "bond": 0.3, "cash": 0.1 }
+          },
+          {
+            "id": "rrsp-growth",
+            "name": "Growth RRSP",
+            "type": "rrsp",
+            "balance": 62000,
+            "assetMix": { "equity": 0.7, "bond": 0.2, "cash": 0.1 }
+          },
+          {
+            "id": "rrsp-steady",
+            "name": "Steady RRSP",
+            "type": "rrsp",
+            "balance": 48000,
+            "assetMix": { "equity": 0.3, "bond": 0.6, "cash": 0.1 }
+          },
+          {
+            "id": "nonreg",
+            "name": "Non-registered investments",
+            "type": "nonreg",
+            "balance": 32000,
+            "bookValue": 23500,
+            "assetMix": { "equity": 0.5, "bond": 0.4, "cash": 0.1 }
+          },
+          {
+            "id": "cash",
+            "name": "Savings account",
+            "type": "cash",
+            "balance": 9000,
+            "interestRate": 0.02
+          }
+        ],
+        "assets": [
+          {
+            "id": "home",
+            "kind": "primary-home",
+            "name": "Maplewood home",
+            "value": 650000,
+            "appreciationRate": 0.02,
+            "sellEvent": { "age": 75, "costsPct": 0.05 }
+          },
+          {
+            "id": "cabin",
+            "kind": "other",
+            "name": "Small cabin",
+            "value": 28000,
+            "appreciationRate": 0.015
+          }
+        ],
+        "debts": [
+          {
+            "id": "mortgage",
+            "kind": "mortgage",
+            "rate": 0.045,
+            "termYears": 5,
+            "amortizationYears": 25,
+            "balance": 245000,
+            "monthlyPayment": 1480,
+            "paymentFrequency": "monthly"
+          }
+        ],
+        "incomes": [
+          {
+            "id": "career-salary",
+            "kind": "employment",
+            "name": "Career salary",
+            "annualAmount": 112000,
+            "startAge": 40,
+            "endAtRetirement": true,
+            "raiseRate": 0.025,
+            "bonusRate": 0.08,
+            "employmentContribution": {
+              "accountId": "rrsp-growth",
+              "personal": { "mode": "salary-percent", "value": 0.04 },
+              "company": { "mode": "match", "value": 0.5 }
+            }
+          },
+          {
+            "id": "consulting",
+            "kind": "employment",
+            "name": "Later-life consulting",
+            "annualAmount": 8000,
+            "startAge": 65,
+            "endAge": 69,
+            "raiseRate": 0.01
+          },
+          {
+            "id": "family-trust",
+            "kind": "other",
+            "name": "Fixed family income",
+            "annualAmount": 4200,
+            "startAge": 50,
+            "endAge": 64,
+            "raiseRate": 0.01
+          },
+          {
+            "id": "cpp",
+            "kind": "cpp",
+            "name": "CPP pension",
+            "annualAmount": 9800,
+            "startAge": 65,
+            "raiseRate": 0.02
+          },
+          {
+            "id": "oas",
+            "kind": "oas",
+            "name": "OAS pension",
+            "annualAmount": 8907.72,
+            "startAge": 67,
+            "raiseRate": 0
+          }
+        ],
+        "expenses": [
+          {
+            "id": "household",
+            "name": "Household costs",
+            "annualAmount": 36000,
+            "startAge": 40,
+            "inflationRate": 0.022
+          },
+          {
+            "id": "education",
+            "name": "Family education costs",
+            "annualAmount": 9000,
+            "startAge": 40,
+            "endAge": 48,
+            "inflationRate": 0.03
+          },
+          {
+            "id": "travel",
+            "name": "Travel",
+            "annualAmount": 8000,
+            "startAge": 58,
+            "endAge": 76,
+            "inflationRate": 0.025
+          },
+          {
+            "id": "health",
+            "name": "Health and care",
+            "annualAmount": 5200,
+            "startAge": 70,
+            "inflationRate": 0.032
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "rrsp-save",
+            "priority": 1,
+            "target": "rrsp",
+            "perYearCap": 3500,
+            "untilAge": 57
+          },
+          {
+            "id": "tfsa-save",
+            "priority": 2,
+            "target": "tfsa",
+            "perYearCap": 5000,
+            "untilAge": 56
+          },
+          {
+            "id": "nonreg-save",
+            "priority": 3,
+            "target": "nonreg",
+            "perYearCap": 2800,
+            "untilAge": 62
+          },
+          {
+            "id": "cash-save",
+            "priority": 4,
+            "target": "cash",
+            "perYearCap": 500,
+            "untilAge": 50
+          },
+          {
+            "id": "mortgage-prepay",
+            "priority": 5,
+            "target": "mortgage-prepay",
+            "perYearCap": 1200,
+            "untilAge": 60
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "09-lifecycle",
+      "name": "Synthetic 09-lifecycle",
+      "basePlanId": "plan-09-lifecycle",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 58,
+        "returnAssumptions": { "equity": 0.045, "bond": 0.02, "cash": 0.01 }
+      },
+      "payroll": { "cpp": true, "ei": true, "cppOptOut65to69": true },
+      "benefits": { "cpp": true, "oas": true, "gis": true }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": { "equity": 0.04, "bond": 0.02, "cash": 0 },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": { "cpp": true, "oas": true, "gis": true },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "09-lifecycle"
+}

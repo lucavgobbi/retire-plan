@@ -1,5 +1,7 @@
 # External Cross-Check of the Tax Engine (Plan Phase 1, Task 16)
 
+> **Point-in-time record, superseded by plan v5 (2026-12-11).** This document describes the engine as validated on 2026-11-10. Since then v5 added the Ontario Health Premium, age/pension amounts, tax reduction and LIFT; the second GIS employment band and the GIS top-up; the October–December 2026 OAS/GIS amounts (OAS 9,150, GIS 13,666.80) and the 75+ OAS uplift; unindexed Ontario $150,000/$220,000 thresholds; the federal BPA phase-down; and year-specific payroll ceilings. Figures below that conflict with this note are marked "(v5: …)". The current rules are in `tools/scenario-validator/SPEC.md` and `docs/assumptions.md`.
+
 Executed 2026-11-10 by the validation implementer (GLM-5.3-Flash Free). Files owned by
 Task 16: this document and `packages/engine/tests/validation/crosscheck.test.ts`.
 
@@ -44,21 +46,21 @@ A second independent verifier re-confirmed the RRIF chart page.
 Verified by `crosscheck.test.ts`, Part A (engine-independent: reads the data JSON, compares
 against constants hard-typed from the sources above):
 
-| Item                                                | Engine                                                           | Official                                 | Status                       |
-| --------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------- | ---------------------------- |
-| Federal brackets & rates (2026)                     | 14/20.5/26/29/33% over 58,523/117,045/181,440/258,482            | identical (T4127)                        | ✓ exact                      |
-| Federal indexation factor                           | 1.020                                                            | 2.0%                                     | ✓                            |
-| BPA / employment amount                             | 16,452 / 1,501                                                   | identical                                | ✓                            |
-| Age amount $9,208, threshold $46,432, reduction 15% | identical                                                        | identical                                | ✓                            |
-| Ontario brackets & rates                            | 5.05/9.15/11.16/12.16/13.16% over 53,891/107,785/150,000/220,000 | identical (T4127)                        | ✓                            |
-| Ontario BPA / indexation                            | 12,989 / 1.9%                                                    | identical (T4032-ON)                     | ✓                            |
-| Ontario surtax ladders                              | 20% over $5,818 + 36% over $7,446 (basic-tax dollars)            | identical (T4032-ON)                     | ✓                            |
-| OAS annual max / clawback threshold / recovery rate | 8,907.72 / 95,323 / 0.15                                         | identical (ESDC + CRA)                   | ✓ (handoff item c)           |
-| GIS max single / taper / employment exclusion       | 13,304.88 / 50% / $5,000                                         | identical (ESDC)                         | ✓                            |
-| **RRIF factor at 72**                               | **0.0540**                                                       | **0.0540**                               | ✓ (handoff item b)           |
-| **Full RRIF schedule, "All other RRIFs"**           | see note below                                                   | 71–95+ chart                             | ✓ (after correction, see §4) |
-| **TFSA annual limit 2026 / cumulative room**        | **7,000 / 109,000**                                              | **7,000 / official-limit sum = 109,000** | ✓ (handoff item d)           |
-| RRSP rate / 2026 dollar limit                       | 18% / 33,810                                                     | identical (PSPA table)                   | ✓                            |
+| Item                                                | Engine                                                                | Official                                 | Status                       |
+| --------------------------------------------------- | --------------------------------------------------------------------- | ---------------------------------------- | ---------------------------- |
+| Federal brackets & rates (2026)                     | 14/20.5/26/29/33% over 58,523/117,045/181,440/258,482                 | identical (T4127)                        | ✓ exact                      |
+| Federal indexation factor                           | 1.020                                                                 | 2.0%                                     | ✓                            |
+| BPA / employment amount                             | 16,452 / 1,501                                                        | identical                                | ✓                            |
+| Age amount $9,208, threshold $46,432, reduction 15% | identical                                                             | identical                                | ✓                            |
+| Ontario brackets & rates                            | 5.05/9.15/11.16/12.16/13.16% over 53,891/107,785/150,000/220,000      | identical (T4127)                        | ✓                            |
+| Ontario BPA / indexation                            | 12,989 / 1.9%                                                         | identical (T4032-ON)                     | ✓                            |
+| Ontario surtax ladders                              | 20% over $5,818 + 36% over $7,446 (basic-tax dollars)                 | identical (T4032-ON)                     | ✓                            |
+| OAS annual max / clawback threshold / recovery rate | 8,907.72 / 95,323 / 0.15 (v5: OAS 9,150)                              | identical (ESDC + CRA)                   | ✓ (handoff item c)           |
+| GIS max single / taper / employment exclusion       | 13,304.88 / 50% / $5,000 (v5: 13,666.80, 50% band to $15,000, top-up) | identical (ESDC)                         | ✓                            |
+| **RRIF factor at 72**                               | **0.0540**                                                            | **0.0540**                               | ✓ (handoff item b)           |
+| **Full RRIF schedule, "All other RRIFs"**           | see note below                                                        | 71–95+ chart                             | ✓ (after correction, see §4) |
+| **TFSA annual limit 2026 / cumulative room**        | **7,000 / 109,000**                                                   | **7,000 / official-limit sum = 109,000** | ✓ (handoff item d)           |
+| RRSP rate / 2026 dollar limit                       | 18% / 33,810                                                          | identical (PSPA table)                   | ✓                            |
 
 The $109,000 cumulative room is re-derived inside the test as the sum of the officially
 published annual limits 2009–2026 (the CRA PSPA page is itself the primary source; no
@@ -81,13 +83,13 @@ validation-only override (§5b). All figures CAD, plan conventions per
 
 ### 5a. Golden year 1 (age 45, employment 95,000) — handoff item (a)
 
-| Component      | Engine        | Independent official-formula reference | Handoff pin   |
-| -------------- | ------------- | -------------------------------------- | ------------- |
-| Federal        | 13,157.59     | 13,157.59                              | 13,157.59     |
-| Ontario basic  | 5,827.02      | 5,827.02                               | 5,827.02      |
-| Ontario surtax | 1.80          | 1.80                                   | 1.80          |
-| OAS clawback   | 0.00          | 0.00                                   | —             |
-| **Total tax**  | **18,986.41** | **18,986.41**                          | **18,986.41** |
+| Component      | Engine                                                     | Independent official-formula reference | Handoff pin   |
+| -------------- | ---------------------------------------------------------- | -------------------------------------- | ------------- |
+| Federal        | 13,157.59                                                  | 13,157.59                              | 13,157.59     |
+| Ontario basic  | 5,827.02                                                   | 5,827.02                               | 5,827.02      |
+| Ontario surtax | 1.80                                                       | 1.80                                   | 1.80          |
+| OAS clawback   | 0.00                                                       | 0.00                                   | —             |
+| **Total tax**  | **18,986.41** (v5: 19,736.41 with the $750 health premium) | **18,986.41**                          | **18,986.41** |
 
 Exact to the cent, all three ways. This is the strongest check in the suite: official
 base-year values are exact, no extrapolation involved.
@@ -119,8 +121,7 @@ tax, net income, and GIS in every compared year:**
 Composition: CPP 8,000 + OAS 8,907.72 = 16,907.72 taxable; the retirement spending target
 is met entirely by TFSA withdrawals (78,674.51 / 80,309.05 in 65/66 — not income) and, once
 TFSA room is exhausted at 67, by a TFSA top-up of 29,286.37 plus a non-registered draw of
-52,689.91. GIS equals 13,304.88 − 50% × (CPP 8,000) = 9,304.88 exactly under the official
-rule (OAS excluded, no employment or RRSP income; see §6.4) on both sides.
+52,689.91. (v5: GIS is now 8,166.80 = 13,666.80 − 2,124 − 50% × 8,000 + top-up 2,124 − 25% × (8,000 − 2,000); net income 25,074.52. The table above shows pre-v5 values.) GIS equalled 13,304.88 − 50% × (CPP 8,000) = 9,304.88 exactly under the pre-v5 rule (OAS excluded, no employment or RRSP income; see §6.4) on both sides.
 
 ### 5c. Discrepancies found during the check, root-caused, and fixed
 
@@ -153,7 +154,7 @@ official law now agree; no open item.
 
 1. **Not an actual government-calculator run.** See §1. The ESDC Retirement Income
    Calculator and PDOC cannot be scripted; no figure attributed to them anywhere.
-2. **Ontario health premium — not modeled by the engine.** Official 2026 schedule
+2. **Ontario health premium — (v5: now modeled; the text below is the pre-v5 limitation).** Official 2026 schedule
    (T4032-ON): $0 ≤ 20k; else min(300, 6% over 20k); min(450, 300+6% over 36k);
    min(600, 450+25% over 48k); min(750, 600+25% over 72k); min(900, 750+25% over 200k).
    For this plan's **base-fixture** retirement-year taxable incomes (~158–164k) the
@@ -170,8 +171,7 @@ official law now agree; no open item.
    `GisIncomeSources`, holds OAS in a separate variable and never passes it, and the
    interface has no `oas` field. The engine therefore **excludes the OAS pension from the
    GIS income test — which is the officially correct treatment** (ESDC Table 5 footnote 6:
-   the income level cut-offs "do not include the OAS pension"). The one remaining
-   divergence from official law is the engine's omission of the **50% band on employment
+   the income level cut-offs "do not include the OAS pension"). (v5: the 50% employment band is now implemented.) The one divergence then was the omission of the **50% band on employment
    income between $5,000 and $15,000** (v1 counts all employment income above $5,000 —
    conservative for that band, and a documented fast-follow). GIS in the §5b compared
    years = 9,304.88 under the official formula and matches the engine to the cent.
@@ -181,8 +181,7 @@ official law now agree; no open item.
    repayment threshold grew 90,997 → 93,454 (2024→2025, +2.7% = the 2025 federally
    announced factor) → 95,323 (2025→2026, +2.0% = the 2026 factor) — the mechanism the
    engine extrapolates matches its history. Ontario's legislatively unindexed 150k/220k
-   brackets are uniformly indexed by the engine — documented simplification
-   (`docs/assumptions.md`).
+   brackets were uniformly indexed by the engine at the time (v5: now fixed, with a non-decreasing clamp; see `docs/assumptions.md`).
 6. **Shared-interpretation note.** The independent reference re-implements the official
    formulas but necessarily shares certain _interpretations_ (age-credit reduction
    formula per Federal Worksheet 5000-D1; pension income amount with no income phase-out;

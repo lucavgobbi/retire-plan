@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-18-uncapped-fixed-point",
+        "name": "Synthetic 18-uncapped-fixed-point",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1986,
+          "currentAge": 40,
+          "province": "ON",
+          "endAge": 44
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 50000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "salary",
+            "annualAmount": 75000,
+            "startAge": 40,
+            "raiseRate": 0.0,
+            "endAge": 44
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 40000,
+            "startAge": 40,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "rrsp",
+            "priority": 1,
+            "target": "rrsp"
+          }
+        ],
+        "rrspDeductionLimit": 30000
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "18-fp",
+      "name": "Synthetic 18-uncapped-fixed-point",
+      "basePlanId": "plan-18-uncapped-fixed-point",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0.0
+    },
+    "withdrawalOrder": [
+      "tfsa",
+      "nonreg",
+      "rrsp"
+    ],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "18-fp"
+}

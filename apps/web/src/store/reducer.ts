@@ -173,6 +173,11 @@ export function reducer(state: StoreState, action: StoreAction): StoreState {
         profile.currentAge = calculateCurrentAge(profile.birthYear, action.calendarYear);
       return { ...state, workspace: { ...workspace, plan: { ...workspace.plan, profile } } };
     }
+    case "plan/setRrspDeductionLimit":
+      return {
+        ...state,
+        workspace: { ...workspace, plan: { ...workspace.plan, rrspDeductionLimit: action.value } },
+      };
     case "plan/saveBenefitEstimates": {
       const { plan } = workspace;
       const { cpp, oas } = action.estimates;

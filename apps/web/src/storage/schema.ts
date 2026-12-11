@@ -375,6 +375,13 @@ export function validatePlanShape(value: unknown): string[] {
           if (item.balance !== undefined && !isFiniteNumber(item.balance)) {
             errors.push(`${label} balance must be a finite number.`);
           }
+          if (item.rrifConversionAge !== undefined) {
+            if (item.type !== "rrsp") {
+              errors.push(`${label} rrifConversionAge is supported only for RRSP accounts.`);
+            } else if (!isIntegerIn(item.rrifConversionAge, 55, 71)) {
+              errors.push(`${label} rrifConversionAge must be a whole number from 55 to 71.`);
+            }
+          }
           if (item.bookValue !== undefined && (!isFiniteNumber(item.bookValue) || item.bookValue < 0)) {
             errors.push(`${label} bookValue must be a non-negative finite number.`);
           }
@@ -533,6 +540,12 @@ export function validatePlanShape(value: unknown): string[] {
         }
       }
     });
+  }
+  if (
+    value.rrspDeductionLimit !== undefined &&
+    (!isFiniteNumber(value.rrspDeductionLimit) || value.rrspDeductionLimit < 0)
+  ) {
+    errors.push('Plan "rrspDeductionLimit" must be a non-negative finite number when present.');
   }
   // Versioned field provenance: this schema version ships with the remediated engine
   // types (profile keys, optional bookValue etc.). Unknown/missing profile fields are

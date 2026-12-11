@@ -32,6 +32,8 @@ function planWith(salary: number, refund?: IncomePlan, extra: Partial<Plan> = {}
     ],
     expenses: [{ id: "living", annualAmount: 30_000, startAge: 45, inflationRate: 0 }],
     savingsPolicy: [],
+    // Model the CRA NOA opening limit used for the first projected year.
+    rrspDeductionLimit: Math.min(0.18 * salary, tables.rrsp.annualLimit),
     ...extra,
   };
 }

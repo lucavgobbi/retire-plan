@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-16-a1-net-wages",
+        "name": "Synthetic 16-a1-net-wages",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1981,
+          "currentAge": 45,
+          "province": "ON",
+          "endAge": 50
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 80000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 30000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "name": "salary",
+            "annualAmount": 40000,
+            "startAge": 45,
+            "raiseRate": 0.0,
+            "employmentContribution": {
+              "accountId": "rrsp",
+              "personal": {
+                "mode": "fixed",
+                "value": 38000
+              },
+              "company": {
+                "mode": "fixed",
+                "value": 0
+              }
+            },
+            "endAge": 50
+          },
+          {
+            "id": "rental",
+            "kind": "other",
+            "name": "rental",
+            "annualAmount": 60000,
+            "startAge": 45,
+            "raiseRate": 0.0,
+            "endAge": 50
+          }
+        ],
+        "expenses": [
+          {
+            "id": "living",
+            "name": "Living",
+            "annualAmount": 65000,
+            "startAge": 45,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "tfsa",
+            "priority": 1,
+            "target": "tfsa",
+            "perYearCap": 7000
+          }
+        ],
+        "rrspDeductionLimit": 50000
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "16-a1",
+      "name": "Synthetic 16-a1-net-wages",
+      "basePlanId": "plan-16-a1-net-wages",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0.0
+        }
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0.0
+    },
+    "withdrawalOrder": [
+      "tfsa",
+      "nonreg",
+      "rrsp"
+    ],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual",
+    "payroll": {
+      "cpp": true,
+      "ei": true,
+      "cppOptOut65to69": false
+    }
+  },
+  "projectionScenarioId": "16-a1"
+}

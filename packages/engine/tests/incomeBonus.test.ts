@@ -123,7 +123,8 @@ describe("employment bonus rate (engine)", () => {
     const base = yearOf(basePlan, 65);
     const bonus = yearOf(bonusPlan, 65);
     expect(base.income.gis).toBeGreaterThan(0);
-    expect(base.income.gis - bonus.income.gis).toBeCloseTo(tables.gis.taperRate * 500, 6);
+    // CRA OAS Act s.12(5): employment income between $5,000 and $15,000 is half-exempt.
+    expect(base.income.gis - bonus.income.gis).toBeCloseTo(tables.gis.taperRate * 0.5 * 500, 6);
   });
 });
 

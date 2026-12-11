@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 3,
+  "plans": [
+    {
+      "meta": {
+        "id": "plan-06-tax-refund",
+        "name": "Synthetic 06-tax-refund",
+        "updatedAt": "2026-12-10T00:00:00.000Z"
+      },
+      "plan": {
+        "profile": {
+          "birthYear": 1968,
+          "currentAge": 58,
+          "province": "ON",
+          "endAge": 61
+        },
+        "accounts": [
+          {
+            "id": "rrsp",
+            "type": "rrsp",
+            "balance": 5000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "tfsa",
+            "type": "tfsa",
+            "balance": 3000,
+            "assetMix": {
+              "equity": 0.6,
+              "bond": 0.3,
+              "cash": 0.1
+            }
+          },
+          {
+            "id": "nonreg",
+            "type": "nonreg",
+            "balance": 1000,
+            "bookValue": 1000,
+            "assetMix": {
+              "equity": 0.4,
+              "bond": 0.5,
+              "cash": 0.1
+            }
+          }
+        ],
+        "assets": [],
+        "debts": [],
+        "incomes": [
+          {
+            "id": "salary",
+            "kind": "employment",
+            "annualAmount": 85000,
+            "startAge": 58,
+            "endAtRetirement": true,
+            "raiseRate": 0.025,
+            "employmentContribution": {
+              "accountId": "rrsp",
+              "personal": {
+                "mode": "fixed",
+                "value": 1500
+              },
+              "company": {
+                "mode": "salary-percent",
+                "value": 0.02
+              }
+            }
+          },
+          {
+            "id": "fixed-refund",
+            "kind": "tax-refund",
+            "annualAmount": 420,
+            "startAge": 58,
+            "raiseRate": 0
+          },
+          {
+            "id": "full-room-refund",
+            "kind": "tax-refund",
+            "annualAmount": 0,
+            "startAge": 58,
+            "raiseRate": 0,
+            "assumeFullRrspContribution": true
+          }
+        ],
+        "expenses": [
+          {
+            "id": "spend",
+            "annualAmount": 36000,
+            "startAge": 58,
+            "inflationRate": 0.02
+          }
+        ],
+        "savingsPolicy": [
+          {
+            "id": "rrsp",
+            "priority": 1,
+            "target": "rrsp",
+            "perYearCap": 3000
+          },
+          {
+            "id": "tfsa",
+            "priority": 2,
+            "target": "tfsa",
+            "perYearCap": 1500
+          }
+        ]
+      }
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "06-refund",
+      "name": "Synthetic 06-tax-refund",
+      "basePlanId": "plan-06-tax-refund",
+      "simMode": "deterministic",
+      "overrides": {
+        "retirementAge": 65,
+        "returnAssumptions": {
+          "equity": 0.04,
+          "bond": 0.02,
+          "cash": 0
+        }
+      },
+      "payroll": {
+        "cpp": true,
+        "ei": true,
+        "cppOptOut65to69": false
+      }
+    }
+  ],
+  "baseScenario": {
+    "simMode": "deterministic",
+    "retirementAge": 65,
+    "returnAssumptions": {
+      "equity": 0.04,
+      "bond": 0.02,
+      "cash": 0
+    },
+    "withdrawalOrder": ["tfsa", "nonreg", "rrsp"],
+    "benefits": {
+      "cpp": true,
+      "oas": true,
+      "gis": true
+    },
+    "withdrawalStrategy": "manual"
+  },
+  "projectionScenarioId": "06-refund"
+}

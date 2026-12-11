@@ -35,10 +35,10 @@ import { rrifMinimum } from "../../src/benefits/rrif";
  *      https://www.canada.ca/en/revenue-agency/services/forms-publications/payroll/t4032-payroll-deductions-tables/t4032on-jan/t4032on-january-general-information.html
  *      → Ontario surtax (20% of basic ON tax over $5,818, plus 36% over $7,446);
  *        Ontario BPA $12,989; Ontario health premium schedule.
- *  - ESDC "Maximum Benefit Amounts and Related Figures — CPP (2026) / OAS (Jan–Mar 2026)":
- *      https://www.canada.ca/en/employment-social-development/programs/pensions/pension/statistics/2026-quarterly-january-march.html
- *      → OAS max $742.31/mo (65–74) ⇒ $8,907.72/yr; GIS single max $1,108.74/mo
- *        ⇒ $13,304.88/yr; footnote 7: "The OAS pension repayment range in 2026 is for
+ *  - ESDC "Maximum Benefit Amounts and Related Figures — CPP (2026) / OAS (Oct–Dec 2026)":
+ *      https://www.canada.ca/en/employment-social-development/programs/pensions/pension/statistics/2026-quarterly-october-december.html
+ *      → OAS max $762.50/mo (65–74) ⇒ $9,150.00/yr; GIS single max $1,138.90/mo
+ *        ⇒ $13,666.80/yr; footnote 7: "The OAS pension repayment range in 2026 is for
  *        net world income from $95,323 …"; footnote 6: GIS cut-offs exclude the OAS
  *        pension and the first $5,000 of employment income (+50% band to $15,000).
  *  - CRA "Old Age Security pension recovery tax":
@@ -89,12 +89,24 @@ const OFFICIAL = {
     [0.2, 5_818],
     [0.36, 7_446],
   ] as [number, number][],
-  oasAnnualMax: 8_907.72, // ESDC: $742.31/mo (65–74, Jan–Mar 2026) × 12
+  oasAnnualMax: 9_150, // ESDC: $762.50/mo (65–74, Oct-Dec 2026) × 12
   oasRecoveryThreshold: 95_323, // ESDC footnote 7 + CRA recovery-tax page + indexation page
   oasRecoveryRate: 0.15, // CRA recovery-tax page: "You must repay 15% of that amount"
-  gisAnnualMaxSingle: 13_304.88, // ESDC: $1,108.74/mo single × 12
+  gisAnnualMaxSingle: 13_666.8, // ESDC: $1,138.90/mo single × 12, including top-up
   gisTaperRate: 0.5,
-  gisEmploymentExclusion: 5_000, // ESDC footnote 6 (first tier; 50% band to $15,000 follows)
+  gisEmploymentExclusion: 5_000,
+  gisEmploymentBandRate: 0.5,
+  gisTopUp: 2_124,
+  gisTopUpExemption: 2_000,
+  gisTopUpRate: 0.25,
+  onAgeCredit: 6_342,
+  onAgeCreditThreshold: 47_210,
+  onPensionCredit: 1_796,
+  onTaxReduction: 300,
+  onLiftMax: 875,
+  onLiftRate: 0.0505,
+  onLiftReductionRate: 0.05,
+  onLiftThreshold: 32_500,
   rrifFactors: [
     // "All other RRIFs" column of the official prescribed-factors chart.
     [71, 0.0528],
@@ -181,9 +193,13 @@ function refYear(yearOffset: number) {
     ageAmountThreshold: OFFICIAL.ageAmountThreshold * f,
     employmentCredit: OFFICIAL.employmentCredit * f,
     pensionCredit: OFFICIAL.pensionCredit, // fixed $2,000 by statute (ITA 118(3)) — not indexed
+    onAgeCredit: OFFICIAL.onAgeCredit * o,
+    onAgeCreditThreshold: OFFICIAL.onAgeCreditThreshold * o,
+    onPensionCredit: OFFICIAL.onPensionCredit * o,
+    onTaxReduction: OFFICIAL.onTaxReduction * o,
     fedBrackets: OFFICIAL.fedBrackets.map(([t, r]) => ({ threshold: t * f, rate: r })),
     onBpa: OFFICIAL.onBpa * o,
-    onBrackets: OFFICIAL.onBrackets.map(([t, r]) => ({ threshold: t * o, rate: r })),
+    onBrackets: OFFICIAL.onBrackets.map(([t, r], i) => ({ threshold: i >= 3 ? t : t * o, rate: r })),
     onSurtax: OFFICIAL.onSurtax.map(([r, t]) => ({ rate: r, threshold: t * o })),
     oasThreshold: OFFICIAL.oasRecoveryThreshold * f,
   };
@@ -230,10 +246,32 @@ export function refTax(shape: RefShape, yearOffset: number): RefTax {
 
   // Ontario: progressive tax − BPA credit → "basic provincial tax payable"; the surtax
   // then applies to that basic tax (T4032-ON): 20% over $5,818 plus 36% over $7,446.
-  const onBase = Math.max(0, progressive(taxable, cy.onBrackets) - LOWEST_ON_RATE * cy.onBpa);
+  const onAge =
+    shape.age >= 65 ? Math.max(0, cy.onAgeCredit - 0.15 * Math.max(0, taxable - cy.onAgeCreditThreshold)) : 0;
+  const onPension = Math.min(cy.onPensionCredit, Math.max(0, shape.pensionIncome));
+  const onBase = Math.max(0, progressive(taxable, cy.onBrackets) - LOWEST_ON_RATE * (cy.onBpa + onAge + onPension));
   let surtax = 0;
   for (const ladder of cy.onSurtax) surtax += ladder.rate * Math.max(0, onBase - ladder.threshold);
-  const on = onBase + surtax;
+  const beforeReduction = onBase + surtax;
+  const reduction = Math.min(beforeReduction, Math.max(0, 2 * cy.onTaxReduction - beforeReduction));
+  const liftAvailable = Math.max(
+    0,
+    Math.min(OFFICIAL.onLiftMax, OFFICIAL.onLiftRate * shape.employmentIncome) -
+      OFFICIAL.onLiftReductionRate * Math.max(0, taxable - OFFICIAL.onLiftThreshold),
+  );
+  const lift = Math.min(liftAvailable, Math.max(0, beforeReduction - reduction));
+  const healthBands = [
+    { over: 20_000, base: 0, rate: 0.06, cap: 300 },
+    { over: 36_000, base: 300, rate: 0.06, cap: 450 },
+    { over: 48_000, base: 450, rate: 0.25, cap: 600 },
+    { over: 72_000, base: 600, rate: 0.25, cap: 750 },
+    { over: 200_000, base: 750, rate: 0.25, cap: 900 },
+  ];
+  const healthBand = healthBands.filter((band) => taxable > band.over).at(-1);
+  const healthPremium = healthBand
+    ? Math.min(healthBand.cap, healthBand.base + healthBand.rate * (taxable - healthBand.over))
+    : 0;
+  const on = beforeReduction - reduction - lift + healthPremium;
 
   // OAS recovery tax: 15% of net-income excess over the threshold (once OAS is in pay).
   const claw = shape.age >= 65 ? OFFICIAL.oasRecoveryRate * Math.max(0, taxable - cy.oasThreshold) : 0;
@@ -247,12 +285,19 @@ export function refTax(shape: RefShape, yearOffset: number): RefTax {
  * call-site convention, independently verified: simulate passes cpp / prior-year RRSP·RRIF
  * withdrawals / employment income / (other streams + prior-year realized non-reg gains),
  * holds OAS separately, and never passes it — GisIncomeSources has no OAS field.
- * Known divergence from official law (documented, unchanged): the engine omits the 50%
- * band on employment income between $5,000 and $15,000 (v1 counts everything above
- * $5,000) — flagged in cross-check.md. */
+ */
 export function refGis(cpp: number, employment: number, rrspRrifWithdrawals: number, otherTaxable: number): number {
-  const income = cpp + rrspRrifWithdrawals + otherTaxable + Math.max(0, employment - OFFICIAL.gisEmploymentExclusion);
-  return Math.max(0, OFFICIAL.gisAnnualMaxSingle - OFFICIAL.gisTaperRate * Math.max(0, income));
+  const employmentIncome =
+    // The half-exempt band is $10,000 wide ($5,000 to $15,000): counted = 50% of it, then all of the excess.
+    Math.min(10_000, Math.max(0, employment - OFFICIAL.gisEmploymentExclusion)) * OFFICIAL.gisEmploymentBandRate +
+    Math.max(0, employment - 15_000);
+  const income = cpp + rrspRrifWithdrawals + otherTaxable + employmentIncome;
+  const base = Math.max(0, OFFICIAL.gisAnnualMaxSingle - OFFICIAL.gisTopUp - OFFICIAL.gisTaperRate * income);
+  const topUp = Math.max(
+    0,
+    OFFICIAL.gisTopUp - OFFICIAL.gisTopUpRate * Math.max(0, income - OFFICIAL.gisTopUpExemption),
+  );
+  return base + topUp;
 }
 
 // ---------------------------------------------------------------------------
@@ -328,9 +373,9 @@ describe("external cross-check — published government constants vs ca-2026.jso
   it("RRIF minimum factor at 72 equals the official 5.40% (handoff item b)", () => {
     const n = tables.rrif.minimumFactors.find((f) => f.age === 72)!;
     expect(n.factor).toBe(0.054);
-    const due = rrifMinimum(72, 100_000, tables);
-    expect(due!.factor).toBe(0.054);
-    expect(due!.minimum).toBeCloseTo(5_400, 2);
+    const due = rrifMinimum(100_000, 72, tables);
+    expect(due.factor).toBe(0.054);
+    expect(due.minimum).toBeCloseTo(5_400, 2);
   });
 
   it("FULL official RRIF prescribed-factor schedule (All other RRIFs) — encodes official truth", () => {
@@ -412,7 +457,7 @@ describe("external cross-check — golden plan vs official-formula independent r
     // M2: analytic income-stream expectations, asserted — not voided.
     expect(y.income.employment).toBe(employment);
     expect(y.income.cpp).toBe(8_000); // raiseRate 0 → plain 8,000.00
-    expect(y.income.oas).toBe(OFFICIAL.oasAnnualMax); // raiseRate 0 → plain 8,907.72
+    expect(y.income.oas).toBe(8_907.72); // configured stream amount; the data maximum does not overwrite user input
 
     const rrsp = y.withdrawals.rrsp;
     const other = y.income.cpp + y.income.oas + y.income.other;
@@ -423,7 +468,7 @@ describe("external cross-check — golden plan vs official-formula independent r
       employmentIncome: y.income.employment,
       otherTaxableIncome: other,
       rrspWithdrawals: rrsp,
-      pensionIncome: age >= 65 ? rrsp : 0,
+      pensionIncome: age >= 72 ? rrsp : 0,
       capitalGains,
       age,
     };
@@ -446,7 +491,7 @@ describe("external cross-check — golden plan vs official-formula independent r
     expect(roundCent(ref.federal)).toBeCloseTo(13_157.59, 2);
     expect(roundCent(ref.provincial)).toBeCloseTo(5_827.02, 2);
     expect(roundCent(ref.surtax)).toBeCloseTo(1.8, 2);
-    expect(roundCent(ref.total)).toBeCloseTo(18_986.41, 2);
+    expect(roundCent(ref.total)).toBeCloseTo(19_736.41, 2);
   });
 
   it("engine year-1 tax matches the independent official-formula figure to the cent", () => {
@@ -466,7 +511,7 @@ describe("external cross-check — golden plan vs official-formula independent r
     expect(y.tax.federal).toBeCloseTo(ref.federal, 1);
     expect(y.tax.provincial).toBeCloseTo(ref.provincial, 1);
     expect(y.tax.surtax).toBeCloseTo(ref.surtax, 1);
-    expect(y.tax.total).toBeCloseTo(18_986.41, 1);
+    expect(y.tax.total).toBeCloseTo(19_736.41, 1);
   });
 
   it("first three retirement years (65–67) without employment income: taxes and net income within 10% of the independent reference", () => {
@@ -526,5 +571,15 @@ describe("external cross-check — golden plan vs official-formula independent r
       );
     }
     expect(byAge.has(64)).toBe(true); // sanity: rows above consumed real engine years
+  });
+});
+
+describe("refGis employment band (OAS Act s.2: first $5,000 exempt, half of the next $10,000 exempt)", () => {
+  it.each([
+    [5_000, 0],
+    [15_000, 5_000],
+    [20_000, 10_000],
+  ])("employment %i counts %i toward the income test", (employment, counted) => {
+    expect(refGis(0, employment, 0, 0)).toBeCloseTo(refGis(counted, 0, 0, 0), 8);
   });
 });
