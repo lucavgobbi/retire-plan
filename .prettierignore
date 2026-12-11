@@ -4,3 +4,7 @@
 
 # Local workspace export.
 /sample-scenario.json
+
+# Written by the Python scenario validator (python3 -m validator check --write).
+/tools/scenario-validator/expected/
+/tools/scenario-validator/fixtures/
