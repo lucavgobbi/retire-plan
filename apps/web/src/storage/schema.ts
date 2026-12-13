@@ -536,6 +536,9 @@ export function validatePlanShape(value: unknown): string[] {
           if (item.untilAge !== undefined && !isInteger(item.untilAge)) {
             errors.push(`${label} untilAge must be a whole number of years.`);
           }
+          if (item.accountId !== undefined && !isNonEmptyString(item.accountId)) {
+            errors.push(`${label} accountId must be a non-empty string when set.`);
+          }
           break;
         }
       }

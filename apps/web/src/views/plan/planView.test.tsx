@@ -469,6 +469,36 @@ describe("PlanView", () => {
     expect(screen.queryByRole("button", { name: /save|add item/i })).toBeNull();
   });
 
+  it("sends a savings step to one chosen account or spreads it across the type", () => {
+    const workspace = createEmptyWorkspace();
+    const mix = { equity: 0.6, bond: 0.4, cash: 0 };
+    workspace.plan.accounts = [
+      { id: "rrsp-a", type: "rrsp", balance: 0, name: "Personal RRSP", assetMix: mix },
+      { id: "rrsp-b", type: "rrsp", balance: 0, assetMix: mix },
+      { id: "tfsa-a", type: "tfsa", balance: 0, assetMix: mix },
+    ];
+    workspace.plan.savingsPolicy = [{ id: "s", target: "rrsp", priority: 1, perYearCap: 10_000 }];
+    renderPlan(undefined, workspace);
+    fireEvent.click(screen.getByRole("tab", { name: "Savings" }));
+    const card = screen.getByRole("region", { name: "Savings step 1 summary" });
+    expect(card.textContent).toContain("All RRSP accounts");
+    fireEvent.click(within(card).getByRole("button", { name: /edit/i }));
+
+    const destination = screen.getByLabelText("Destination account") as HTMLSelectElement;
+    expect([...destination.options].map((option) => option.text)).toEqual([
+      "All RRSP accounts",
+      "Personal RRSP",
+      "RRSP account 2",
+    ]);
+    fireEvent.change(destination, { target: { value: "rrsp-a" } });
+    expect(planState().savingsPolicy[0]).toMatchObject({ target: "rrsp", accountId: "rrsp-a" });
+
+    fireEvent.change(screen.getByLabelText("Savings target"), { target: { value: "tfsa" } });
+    expect(planState().savingsPolicy[0]!.accountId).toBeUndefined();
+    fireEvent.change(screen.getByLabelText("Savings target"), { target: { value: "mortgage-prepay" } });
+    expect(screen.queryByLabelText("Destination account")).toBeNull();
+  });
+
   it("uses CPP and OAS guides to apply one gross annual amount at the configured start age", () => {
     const workspace = createEmptyWorkspace();
     workspace.plan.incomes = [

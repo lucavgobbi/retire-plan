@@ -440,8 +440,11 @@ series, including its cash-class rate, is applied only to invested accounts.
 - **GIS:** the prior year's cash interest counts in the GIS income test
   (`prevCashInterest`), mirroring prior-year realized gains; principal
   withdrawals do not.
-- **Savings deposit order:** general savings deposits are proportional to
-  balances after withdrawals, with the first account used when all are empty.
+- **Savings deposit order:** a savings step with a destination account
+  (`accountId`) lands entirely in that account; it is skipped in years when the
+  account is missing, of another type, or (for an RRSP) already converted.
+  Steps without one are proportional to balances after withdrawals (before
+  targeted deposits land), with the first account used when all are empty.
   Employment deposits go to their selected accounts. Withdrawals and direct
   asset-sale transfers remain proportional by balance.
 - **Withdrawal order:** a plan's `withdrawalOrder` contains tfsa/nonreg/rrsp
