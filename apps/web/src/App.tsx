@@ -48,7 +48,9 @@ export function AppShell({
   useEffect(() => {
     if (activeRunId !== null && routeRef.current !== "Compare") setRoute("Projection");
   }, [activeRunId]);
-  useEffect(() => {
+  // Layout effect: focus lands in the same commit that shows Projection, so nothing
+  // (a user, or a test waiting on the chart) can observe the view before focus moves.
+  useLayoutEffect(() => {
     if (route !== "Projection") return;
     const target =
       document.querySelector<HTMLElement>("#projection-panel-cashflow:not([hidden]) #projection-year-table") ??
