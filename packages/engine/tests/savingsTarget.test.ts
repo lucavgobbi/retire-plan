@@ -39,7 +39,9 @@ const byId = (year: ReturnType<typeof run>[number]) =>
 
 describe("savings steps with a destination account", () => {
   it("lands every year in the chosen RRSP while employment deposits go to theirs, sharing one room", () => {
-    const input = plan({ savingsPolicy: [{ id: "a", target: "rrsp", priority: 1, perYearCap: 10_000, accountId: "A" }] });
+    const input = plan({
+      savingsPolicy: [{ id: "a", target: "rrsp", priority: 1, perYearCap: 10_000, accountId: "A" }],
+    });
     input.incomes[0]!.employmentContribution = {
       accountId: "B",
       personal: { mode: "fixed", value: 4_000 },
@@ -79,7 +81,9 @@ describe("savings steps with a destination account", () => {
 
   it("books a legacy match from a targeted step in that account", () => {
     const input = plan({
-      savingsPolicy: [{ id: "m", target: "rrsp-match", priority: 1, perYearCap: 2_000, matchRate: 0.5, accountId: "B" }],
+      savingsPolicy: [
+        { id: "m", target: "rrsp-match", priority: 1, perYearCap: 2_000, matchRate: 0.5, accountId: "B" },
+      ],
     });
     input.accounts = [account("A", "rrsp", 5_000), account("B", "rrsp", 0), account("taxable", "nonreg")];
     const year = run(input)[0]!;
@@ -89,7 +93,9 @@ describe("savings steps with a destination account", () => {
   });
 
   it("targets one TFSA among several", () => {
-    const input = plan({ savingsPolicy: [{ id: "t", target: "tfsa", priority: 1, perYearCap: 4_000, accountId: "t2" }] });
+    const input = plan({
+      savingsPolicy: [{ id: "t", target: "tfsa", priority: 1, perYearCap: 4_000, accountId: "t2" }],
+    });
     input.accounts = [account("t1", "tfsa", 10_000), account("t2", "tfsa", 0), account("taxable", "nonreg")];
     const accounts = byId(run(input)[0]!);
     expect(accounts.t1!.contributions).toBe(0);
@@ -97,11 +103,17 @@ describe("savings steps with a destination account", () => {
   });
 
   it("skips a step whose RRSP has converted and lets the surplus flow on, without a warning", () => {
-    const input = plan({ savingsPolicy: [{ id: "a", target: "rrsp", priority: 1, perYearCap: 10_000, accountId: "A" }] });
+    const input = plan({
+      savingsPolicy: [{ id: "a", target: "rrsp", priority: 1, perYearCap: 10_000, accountId: "A" }],
+    });
     input.profile = { currentAge: 60, endAge: 61, birthYear: 1966, province: "ON" };
     input.incomes[0]!.startAge = 60;
     input.expenses[0]!.startAge = 60;
-    input.accounts = [account("A", "rrsp", 1_000, { rrifConversionAge: 55 }), account("B", "rrsp"), account("taxable", "nonreg")];
+    input.accounts = [
+      account("A", "rrsp", 1_000, { rrifConversionAge: 55 }),
+      account("B", "rrsp"),
+      account("taxable", "nonreg"),
+    ];
     const year = run(input)[0]!;
     expect(year.contributions.rrsp).toBe(0);
     expect(byId(year).taxable!.contributions).toBeGreaterThan(0);
@@ -113,7 +125,9 @@ describe("savings steps with a destination account", () => {
       const input = plan({ savingsPolicy: [{ id: "a", target: "rrsp", priority: 1, perYearCap: 10_000, accountId }] });
       const year = run(input)[0]!;
       expect(year.contributions.rrsp).toBe(0);
-      expect(year.warnings).toContainEqual(expect.stringContaining("Savings step 1: the selected RRSP account is unavailable"));
+      expect(year.warnings).toContainEqual(
+        expect.stringContaining("Savings step 1: the selected RRSP account is unavailable"),
+      );
     }
   });
 
