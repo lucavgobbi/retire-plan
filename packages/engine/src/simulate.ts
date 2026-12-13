@@ -25,7 +25,7 @@ import { DEFAULT_RRIF_CONVERSION_AGE, isRrifYear, rrifMinimum } from "./benefits
 import { oasForAge } from "./benefits/oas";
 import { tfsaRoomNextYear, rrspRoomEarn } from "./accounts/rooms";
 import { mortgageYear } from "./mortgage";
-import { allocateSurplus, matchedDeposit } from "./accounts/flows";
+import { allocateSurplus, matchedDeposit, type TargetedDeposit } from "./accounts/flows";
 
 /** Storage-boundary rounding: money leaves the engine as whole cents. */
 function roundCent(x: number): number {
@@ -501,6 +501,23 @@ export function simulate(
     const eligibleRrspAccounts = accounts.filter(
       (account) => account.type === "rrsp" && age <= account.rrifConversionAge,
     );
+    // Accounts a savings step may name: unique ids only, and RRSPs only before conversion.
+    const targetableAccounts = new Map<string, AccountState["type"]>();
+    for (const account of accounts) {
+      const unique = accounts.filter((other) => other.id === account.id).length === 1;
+      if (unique && (account.type !== "rrsp" || eligibleRrspAccounts.includes(account)))
+        targetableAccounts.set(account.id, account.type);
+    }
+    for (const step of plan.savingsPolicy) {
+      if (step.accountId === undefined || step.target === "mortgage-prepay") continue;
+      if (step.untilAge !== undefined && age > step.untilAge) continue;
+      const type = step.target === "rrsp-match" ? "rrsp" : step.target;
+      const matches = accounts.filter((account) => account.id === step.accountId);
+      if (matches.length !== 1 || matches[0]!.type !== type)
+        warnings.push(
+          `Savings step ${step.priority}: the selected ${type.toUpperCase()} account is unavailable, so the step was skipped. Choose another account or "All ${type.toUpperCase()} accounts" in Savings.`,
+        );
+    }
 
     // Mandatory RRIF and proactive draws use only the balance available before savings.
     const rrspAtStart = sumType(accounts, "rrsp");
@@ -680,6 +697,7 @@ export function simulate(
           plannedRrspDraw > 0,
           matchLimit,
           surplusWithoutProactiveDraw,
+          targetableAccounts,
         );
       const allocation = cash >= obligation ? allocate(remainingRooms) : undefined;
       // First year with no entered NOA limit: would the same surplus have funded an RRSP step if room were free?
@@ -866,6 +884,7 @@ export function simulate(
       legacyMatch,
       eligibleRrspAccounts,
       rrifMinimums,
+      allocation?.targeted ?? [],
     );
     for (const { account, personal, company, match } of employmentDeposits.deposits) {
       const detail = accountDetails.get(account)!;
@@ -1142,6 +1161,7 @@ function applyFlows(
   employerMatch: number,
   eligibleRrspAccounts: AccountState[],
   rrifMinimums: Map<AccountState, number>,
+  targeted: TargetedDeposit[],
 ): void {
   for (const type of accountTypes) {
     const withdrawal = withdrawals[type] ?? 0;
@@ -1161,7 +1181,11 @@ function applyFlows(
       details.get(account)!.withdrawals = drawAmounts[index]!;
     });
 
-    const contribution = contributions[type] ?? 0;
+    // Deposits from steps naming an account land there; only the rest is spread by balance.
+    const direct = targeted.filter((deposit) => deposit.type === type);
+    const directTotal = direct.reduce((sum, { amount }) => sum + amount, 0);
+    const directMatch = direct.reduce((sum, { match }) => sum + match, 0);
+    const contribution = roundCent((contributions[type] ?? 0) - directTotal);
     const deposits = distributeAccountFlow(
       accounts,
       type,
@@ -1169,7 +1193,7 @@ function applyFlows(
       false,
       type === "rrsp" ? eligibleRrspAccounts : undefined,
     );
-    const match = type === "rrsp" ? employerMatch : 0;
+    const match = type === "rrsp" ? roundCent(employerMatch - directMatch) : 0;
     const gross = reportCents(
       deposits.map(({ amount }) => amount),
       contribution,
@@ -1188,6 +1212,13 @@ function applyFlows(
       detail.contributions = gross[index]!;
       if (accountMatch !== 0) detail.employerRrspMatch = accountMatch;
     });
+    for (const { accountId, amount, match: depositMatch } of direct) {
+      const account = accounts.find((candidate) => candidate.id === accountId)!;
+      const detail = details.get(account)!;
+      account.balance += amount;
+      detail.contributions = roundCent(detail.contributions + amount);
+      if (depositMatch !== 0) detail.employerRrspMatch = roundCent((detail.employerRrspMatch ?? 0) + depositMatch);
+    }
   }
 }
 

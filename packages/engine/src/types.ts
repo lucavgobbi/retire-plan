@@ -102,6 +102,13 @@ export interface SavingsPolicyStep {
   perYearCap?: number;
   untilAge?: number;
   matchRate?: number;
+  /**
+   * Optional destination account. Absent: the deposit is spread across every account of the
+   * target's type (by balance). Present: the whole step lands in this account, which must be
+   * a unique account of the target's type (an unconverted RRSP for rrsp/rrsp-match); otherwise
+   * the step is skipped that year. Not allowed on mortgage-prepay.
+   */
+  accountId?: string;
 }
 
 /**
@@ -605,6 +612,15 @@ export function validatePlan(plan: Plan): string[] {
     }
     if (step.untilAge !== undefined && step.untilAge <= 0) {
       errors.push(`Savings step "${step.id}" untilAge must be a positive age (got ${step.untilAge}).`);
+    }
+    if (step.accountId !== undefined) {
+      if (typeof step.accountId !== "string" || step.accountId === "") {
+        errors.push(`Savings step "${step.id}" accountId must be a non-empty string when set.`);
+      } else if (step.target === "mortgage-prepay") {
+        errors.push(
+          `Savings step "${step.id}" cannot target an account: mortgage prepayment has no destination account.`,
+        );
+      }
     }
   }
 

@@ -20,6 +20,19 @@ export interface AllocateSurplusResult {
   cash: number;
   /** Employer money added by rrsp-match steps. */
   employerMatch: number;
+  /**
+   * Deposits from steps with an `accountId`, already included in `contributions`
+   * (and `employerMatch`): the caller lands them in that account instead of spreading them.
+   */
+  targeted: TargetedDeposit[];
+}
+
+export interface TargetedDeposit {
+  accountId: string;
+  type: "tfsa" | "rrsp" | "nonreg" | "cash";
+  /** Gross amount landed, including `match`. */
+  amount: number;
+  match: number;
 }
 
 export interface FundDeficitInput {
@@ -86,6 +99,8 @@ export function matchedDeposit(employeeLimit: number, grossLimit: number, rate: 
  * - `mortgage-prepay` is capped at the outstanding mortgage balance.
  * - Policy steps and the default sweep accept only whole cents.
  * - Any surplus no step consumed is swept to a non-reg account if available, otherwise held as idle cash.
+ * - A step with `accountId` runs only when `targetableAccounts` maps that id to the step's account type;
+ *   its deposit is also reported in `targeted`.
  * - `rooms`/`balances` are read-only inputs; the caller replays mutated balances.
  */
 export function allocateSurplus(
@@ -100,6 +115,8 @@ export function allocateSurplus(
   suppressOrdinaryRrsp = false,
   matchLimit = Number.POSITIVE_INFINITY,
   surplusWithoutProactiveDraw = Number.POSITIVE_INFINITY,
+  /** Accounts a step may name in `accountId`, by id: unique, and for RRSPs not yet converted. */
+  targetableAccounts: ReadonlyMap<string, AccountType> = new Map(),
 ): AllocateSurplusResult {
   const contributions = zeroContributions();
   const amountsOut = zeroAmounts();
@@ -110,6 +127,10 @@ export function allocateSurplus(
   let employerMatch = 0;
   const steps = [...policy].sort((a, b) => a.priority - b.priority);
   let reachedPrepay = false;
+  const targeted: TargetedDeposit[] = [];
+  const target = (step: SavingsPolicyStep, type: TargetedDeposit["type"], amount: number, match = 0) => {
+    if (step.accountId !== undefined && amount > 0) targeted.push({ accountId: step.accountId, type, amount, match });
+  };
 
   policyLoop: for (const step of steps) {
     if (remaining <= 0) break;
@@ -121,6 +142,10 @@ export function allocateSurplus(
     ) {
       continue;
     }
+    if (step.accountId !== undefined) {
+      const type = step.target === "rrsp-match" ? "rrsp" : step.target;
+      if (targetableAccounts.get(step.accountId) !== type) continue;
+    }
 
     switch (step.target) {
       case "tfsa": {
@@ -129,6 +154,7 @@ export function allocateSurplus(
         amountsOut.tfsa += take;
         newRooms.tfsa -= take;
         remaining -= take;
+        target(step, "tfsa", take);
         break;
       }
       case "rrsp":
@@ -149,6 +175,7 @@ export function allocateSurplus(
         newRooms.rrsp -= landed;
         remaining -= employee; // the employer match is additive, not surplus
         employerMatch += match;
+        target(step, "rrsp", landed, match);
         break;
       }
       case "nonreg": {
@@ -156,6 +183,7 @@ export function allocateSurplus(
         contributions.nonreg += take;
         amountsOut.nonreg += take;
         remaining -= take;
+        target(step, "nonreg", take);
         break;
       }
       case "cash": {
@@ -165,6 +193,7 @@ export function allocateSurplus(
         contributions.cash = (contributions.cash ?? 0) + take;
         amountsOut.cash = (amountsOut.cash ?? 0) + take;
         remaining -= take;
+        target(step, "cash", take);
         break;
       }
       case "mortgage-prepay": {
@@ -197,6 +226,7 @@ export function allocateSurplus(
     sweptToNonreg: swept,
     cash: remaining,
     employerMatch,
+    targeted,
   };
 }
 
