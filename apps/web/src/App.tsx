@@ -133,6 +133,18 @@ export function AppShell({
             </svg>
             <span>github.com/lucavgobbi</span>
           </a>
+          <span className="app-footer-separator" aria-hidden="true">
+            |
+          </span>
+          <a
+            className="app-footer-link"
+            href="https://www.buymeacoffee.com/lucavgobbi"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Buy me a coffee (opens in a new tab)"
+          >
+            Buy me a coffee
+          </a>
         </div>
       </footer>
       {wizard && (
